@@ -1,0 +1,36 @@
+'use client'
+
+import { useState } from 'react'
+import { colors, type Color, type Dice, type GameState } from '@/game'
+import type { TableScene } from '@/scene/table-scene'
+import { MatchTable } from '@/ui/match/match-table'
+import styles from './page.module.css'
+import { turnOwner, useLocalMatch } from './use-local-match'
+
+type Seat = Color | 'sira'
+type Props = { start: GameState; script: readonly Dice[]; delay: number; initialSeat: Seat }
+
+const publish = (scene: TableScene | null) => { window.masa = scene }
+const seats: Record<Seat, string> = { A: 'Beyaz', B: 'Siyah', sira: 'Sıradaki' }
+
+export function LocalMatch({ start, script, delay, initialSeat }: Props) {
+  const match = useLocalMatch(start, script, delay)
+  const [seat, setSeat] = useState(initialSeat)
+  const [viewer, setViewer] = useState<Color>(initialSeat === 'B' ? 'B' : 'A')
+  const owner = turnOwner(match.state)
+  const wanted = seat === 'sira' ? owner ?? viewer : seat
+  if (wanted !== viewer) setViewer(wanted)
+  return (
+    <MatchTable
+      {...match}
+      viewer={viewer}
+      seats={colors}
+      onScene={publish}
+      menu={(
+        <select className={styles.seat} aria-label="Bakış" value={seat} onChange={event => setSeat(event.target.value as Seat)}>
+          {Object.entries(seats).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      )}
+    />
+  )
+}

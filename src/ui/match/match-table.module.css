@@ -1,0 +1,179 @@
+/* Masa tüm ekranı kaplar, üst şerit ve alt panel üstünde durur. Panelin boyu sabittir, seçim yapınca masa oynamaz. */
+.match {
+  --top: 3.5rem;
+  --panel: 15rem;
+
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  --table-inset: calc(var(--top) + var(--safe-top)) calc(0.25rem + var(--safe-right))
+    calc(var(--panel) + var(--safe-bottom)) calc(0.25rem + var(--safe-left));
+}
+
+.top,
+.panel {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding-inline: calc(var(--space-4) + var(--safe-left)) calc(var(--space-4) + var(--safe-right));
+  pointer-events: none;
+}
+
+.top > *,
+.panel > * {
+  pointer-events: auto;
+}
+
+.top {
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: calc(var(--top) + var(--safe-top));
+  padding-top: var(--safe-top);
+}
+
+.panel {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 34rem;
+  height: calc(var(--panel) + var(--safe-bottom));
+  margin-inline: auto;
+  padding-bottom: calc(var(--space-3) + var(--safe-bottom));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.25rem;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: 1.2;
+}
+
+.player span {
+  display: grid;
+}
+
+.player small {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.disc {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+}
+
+.disc[data-renk='A'] {
+  background: #f6ecd8;
+}
+
+.disc[data-renk='B'] {
+  background: #171413;
+}
+
+/* Sırası gelen oyuncunun pulu halkalanır. */
+.player[data-sirada='true'] .disc {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.status {
+  color: var(--color-text-muted);
+  text-wrap: balance;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.result {
+  font-size: 2rem;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.actions button {
+  flex: 1;
+  padding-inline: var(--space-2);
+}
+
+/* Rusça onay metni dar ekranda tek satırda kalsın. */
+.actions button:last-child {
+  flex-grow: 1.9;
+}
+
+.actions button:disabled {
+  border-color: transparent;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  filter: none;
+  cursor: default;
+}
+
+/* Yatayda masa solda, panel sağ başparmağın altında tam boy durur. */
+@media (min-aspect-ratio: 1/1) {
+  .match {
+    --panel: clamp(15rem, 26vw, 22rem);
+    --table-inset: calc(0.5rem + var(--safe-top)) calc(var(--panel) + var(--safe-right))
+      calc(0.5rem + var(--safe-bottom)) calc(0.5rem + var(--safe-left));
+  }
+
+  .top,
+  .panel {
+    left: auto;
+    width: calc(var(--panel) + var(--safe-right));
+    margin: 0;
+    padding-inline: var(--space-3) calc(var(--space-4) + var(--safe-right));
+  }
+
+  .panel {
+    top: calc(var(--top) + var(--safe-top));
+    justify-content: center;
+    height: auto;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+
+  .actions button {
+    flex-basis: 100%;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (min-width: 64rem) {
+  .player,
+  .status {
+    font-size: 1.25rem;
+  }
+
+  .player small {
+    font-size: 1rem;
+  }
+}

@@ -29,6 +29,10 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Motor `@/game` üzerinden kullanılır. Kaydedilen eylemler açılış, zar ve turdur. Pas ayrı eylem değildir, hamlesiz zardan türer. Tarayıcıdaki taslak ve sunucudaki karar aynı `playSteps` işlevinden geçer.
 - Sahne düz `three` ile `src/scene` altında. React Three Fiber yok, React yalnız `TableCanvas` üzerinden durum verir. Three.js `import()` ile iner, statik içe aktarımı lint engeller.
 - Kamera iki oyuncu için aynıdır. Yön `slotOf` ile eşlenir, 1. yer hep bakanın yakın sağı ve cebidir. Çizim yalnız değişimde yapılır, masanın girmeyeceği alan `--table-inset` ile verilir.
+- Onaylanmamış tur `src/play/draft.ts` içinde saf bir taslaktır, yalnız motorun izin verdiği adımları biriktirir. Aynı hedefe sonucu farklı yollar varsa oyuncuya sorulur, sonuç aynıysa sorulmaz.
+- Maç ekranı `src/ui/match/match-table.tsx`. Durumu, zarı ve pası dışarıdan alır, dışarıya yalnız "zar at" ve tamamlanmış tur verir. Yerel deneme `/onizleme/oyun` ve çevrimiçi maç aynı bileşeni kullanır.
+- Zar fizik değil, sonu belli harekettir. Üst yüz atıştan önce bilinir, sonuç gelmeden zar havada döner. Zarlar sağ kanadın orta şeridinde durur, buraya pul girmez.
+- Masada görünen her hareket `setPath` ile verilen ara tahtalardan türer. Zar, uçan pul inmeden atılmaz. Azaltılmış harekette geçişler anlıktır.
 - En çok zar zorunluluğu son pulda da geçerlidir. 5. hanede tek pul ve 6-1 ile önce 1, sonra 6 oynanır, el yine o turda biter.
 - Kayıt biçimi `RULES_VERSION` taşır. `parseState` sonucu tahtadan yeniden hesaplar, kayıttaki puana güvenmez.
 

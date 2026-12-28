@@ -29,7 +29,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/game/**'],
+    files: ['src/{game,play}/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [serverOnly, notInEngine] }],
       'no-restricted-globals': ['error', 'Date', 'performance', 'crypto', 'process', 'window', 'document', 'fetch', 'setTimeout'],

@@ -44,16 +44,19 @@ export function slotAxis(slot: Slot): { x: number; side: 1 | -1 } {
   return { x: column < 6 ? -start - (5.5 - column) : start + column - 5.5, side: slot <= 12 ? 1 : -1 }
 }
 
+/** Seçilebilen fiziksel yer: hane numarası, bir rengin barı veya cebi. */
+export type Spot = number | `bar${Color}` | `off${Color}`
+
 /** `y` pulun değdiği yüzeydir. `upright` cepte yan duran puldur. */
-export type Placement = { x: number; y: number; z: number; upright: boolean }
+export type Placement = { x: number; y: number; z: number; upright: boolean; spot: Spot }
 /** Beşten büyük yığının sayısı, `y` en üstteki pulun yüzeyi. */
 export type Badge = { x: number; y: number; z: number; count: number }
 export type Placements = { checkers: Record<Color, Placement[]>; badges: Badge[] }
 
 /** Beşerli katlar halinde yatay yığın. */
-function stack(count: number, spot: (index: number) => { x: number; z: number }, floor: number): Placement[] {
+function stack(spot: Spot, count: number, at: (index: number) => { x: number; z: number }, floor: number): Placement[] {
   return Array.from({ length: count }, (_, i) => ({
-    ...spot(i % PER_ROW), y: floor + Math.floor(i / PER_ROW) * CHECKER.height, upright: false,
+    spot, ...at(i % PER_ROW), y: floor + Math.floor(i / PER_ROW) * CHECKER.height, upright: false,
   }))
 }
 
@@ -72,17 +75,41 @@ export function placeCheckers(board: Board, viewer: Color): Placements {
     for (let point = 1; point <= 24; point++) {
       const { x, side } = slotAxis(slotOf(viewer, point))
       const first = TABLE.halfDepth - EDGE - CHECKER.radius
-      add(color, stack(countAt(board, color, point), i => ({ x, z: side * (first - i * STEP) }), TABLE.inlay))
+      add(color, stack(point, countAt(board, color, point), i => ({ x, z: side * (first - i * STEP) }), TABLE.inlay))
     }
     // Bakanın kırıkları ve topladıkları yakın yarıda, rakibinkiler uzak yarıda durur.
     const side = color === viewer ? 1 : -1
-    add(color, stack(board.bar[color], i => ({ x: 0, z: side * (0.8 + i * STEP) }), BRIDGE_TOP))
+    add(color, stack(`bar${color}`, board.bar[color], i => ({ x: 0, z: side * (0.8 + i * STEP) }), BRIDGE_TOP))
     add(color, Array.from({ length: board.off[color] }, (_, i) => ({
       x: (TABLE.trayStart + TABLE.trayEnd) / 2,
       y: 0,
       z: side * (TABLE.halfDepth - EDGE - CHECKER.height / 2 - i * UPRIGHT_STEP),
       upright: true,
+      spot: `off${color}` as const,
     })))
   }
   return { checkers, badges }
+}
+
+/** Bir pul daha gelse nereye oturacağı. Rakibin tek pulu varsa onun yeri. */
+export function landing(board: Board, viewer: Color, color: Color, spot: Spot): Placement {
+  const point = typeof spot === 'number' ? spot : null
+  const next: Board = {
+    points: board.points.map((count, i) => (i + 1 === point ? countAt(board, color, point) * (color === 'A' ? 1 : -1) + (color === 'A' ? 1 : -1) : count)),
+    bar: { ...board.bar, ...(spot === `bar${color}` && { [color]: board.bar[color] + 1 }) },
+    off: { ...board.off, ...(spot === `off${color}` && { [color]: board.off[color] + 1 }) },
+  }
+  return placeCheckers(next, viewer).checkers[color].findLast(placement => placement.spot === spot)!
+}
+
+/** Boş yerin dokunulacak orta noktası. */
+export function spotCenter(viewer: Color, spot: Spot): { x: number; y: number; z: number } {
+  if (typeof spot === 'number') {
+    const { x, side } = slotAxis(slotOf(viewer, spot))
+    return { x, y: 0, z: side * 3.6 }
+  }
+  const side = spot.endsWith(viewer) ? 1 : -1
+  return spot.startsWith('bar')
+    ? { x: 0, y: TABLE.rimTop, z: side * 2.7 }
+    : { x: (TABLE.trayStart + TABLE.trayEnd) / 2, y: 0, z: side * 3 }
 }

@@ -1,5 +1,4 @@
 import { BufferAttribute, Color, LatheGeometry, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
-import type { Color as Side } from '@/game'
 import { CHECKER, type Placement } from './layout'
 
 const { radius: R, height: H } = CHECKER
@@ -43,14 +42,21 @@ export function checkerGeometry(palette: Record<Tone, string>): LatheGeometry {
 
 const axis = { y: new Vector3(0, 1, 0), x: new Vector3(1, 0, 0) }
 const one = new Vector3(1, 1, 1)
+const lay = new Quaternion().setFromAxisAngle(axis.x, Math.PI / 2)
 
-/** Pulun dünya matrisi. Her pul kendi ekseninde farklı döner, sedef desenleri tekrar etmez. */
-export function checkerMatrix({ x, y, z, upright }: Placement, index: number, side: Side): Matrix4 {
-  const spin = new Quaternion().setFromAxisAngle(axis.y, (index * 2.399 + (side === 'A' ? 0 : 1.1)) % (2 * Math.PI))
-  if (!upright) return new Matrix4().compose(new Vector3(x, y, z), spin, one)
-  const lay = new Quaternion().setFromAxisAngle(axis.x, Math.PI / 2)
-  return new Matrix4().compose(new Vector3(x, y + R, z - H / 2), lay.multiply(spin), one)
+export type CheckerPose = { position: Vector3; rotation: Quaternion }
+
+/** Pulun duruşu. Dönüşü yerinden türer, sedef deseni her pulda farklı ama yerinde duran pulda sabittir. */
+export function checkerPose({ x, y, z, upright }: Placement): CheckerPose {
+  const noise = Math.sin(x * 12.9898 + z * 78.233 + y * 37.719) * 43758.5453
+  const spin = new Quaternion().setFromAxisAngle(axis.y, (noise - Math.floor(noise)) * 2 * Math.PI)
+  return upright
+    ? { position: new Vector3(x, y + R, z - H / 2), rotation: lay.clone().multiply(spin) }
+    : { position: new Vector3(x, y, z), rotation: spin }
 }
+
+export const poseMatrix = ({ position, rotation }: CheckerPose): Matrix4 => new Matrix4().compose(position, rotation, one)
+export const checkerMatrix = (placement: Placement): Matrix4 => poseMatrix(checkerPose(placement))
 
 /** Yüzeye değen pulun altındaki yumuşak kararma. Üst katlarda gerekmez. */
 export function contactMatrix({ x, y, z, upright }: Placement): Matrix4 {

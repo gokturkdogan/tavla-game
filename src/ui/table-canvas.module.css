@@ -7,6 +7,14 @@
   padding: var(--table-inset, 0.5rem);
 }
 
+/* Masada kaydırma, yakınlaştırma ve metin seçimi pul sürüklemeyle karışmasın. */
+.table[data-dokunulur] {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .table canvas {
   position: absolute;
   inset: 0;

@@ -1,20 +1,39 @@
 import {
-  AmbientLight, CylinderGeometry, DirectionalLight, DynamicDrawUsage, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
-  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
-  WebGLRenderer, type BufferGeometry, type Material,
+  AmbientLight, CylinderGeometry, DirectionalLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
+  Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three'
 import { brand } from '@/brand'
-import { colors, opponent, type Board, type Color as Side } from '@/game'
+import { opponent, type Board, type Color as Side } from '@/game'
 import { frameCamera, toPixels, type Frame, type View } from './camera'
-import { checkerGeometry, checkerMatrix, contactMatrix } from './checkers'
+import { CheckerLayer } from './checker-layer'
+import { checkerGeometry } from './checkers'
+import { DiceLayer, dieGeometry, type Roll } from './dice'
 import { studioEnvironment } from './environment'
-import { outer, placeCheckers, TABLE, type Badge } from './layout'
+import { CHECKER, landing, outer, placeCheckers, spotCenter, TABLE, type Badge, type Spot } from './layout'
+import { MarkLayer, noMarks, type Marks } from './marks'
+import { boardsBetween } from './path'
+import { createPicker } from './picking'
 import { buildTable } from './table'
 import { badgeTexture, feltTextures, pearlTexture, shadowTexture, woodTextures } from './textures'
 
 export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number }
+/** Sonuç bilinmiyorken zarlar bu renklerle havada döner. */
+export type Waiting = { readonly waiting: readonly [Side, Side] }
+type Point = { x: number; y: number }
+/** Tüm ekran noktaları tarayıcı penceresine göredir, `clientX` ve `clientY` gibi. */
 export type TableScene = {
-  setBoard: (board: Board, viewer: Side) => void
+  /** Son öğe gösterilecek tahtadır. Ekrandaki tahtadan oraya ara tahtalar üzerinden, adım adım gidilir. */
+  setPath: (path: readonly Board[], viewer: Side) => void
+  setMarks: (marks: Marks, player: Side, hover?: Spot | null) => void
+  /** `done` zarlar durunca bir kez çağrılır. Aynı `id` yeniden atılmaz. */
+  setRoll: (roll: Roll | Waiting | null, animate: boolean, done?: () => void) => void
+  pick: (at: Point) => Spot | null
+  locate: (spot: Spot) => Point
+  /** Yerin üst pulunu ekran noktasının altına taşır. */
+  drag: (player: Side, spot: Spot, at: Point) => void
+  /** Sürüklenen pulu yerine geri uçurur. */
+  release: () => void
   setFrame: (frame: Frame, view: View) => void
   /** Son çizimin maliyeti. `frames` boşta artmamalıdır. */
   stats: () => SceneStats
@@ -24,6 +43,9 @@ export type TableScene = {
 const CHECKERS = 15
 /** Rozetin okunur kaldığı en küçük CSS piksel boyu ve sahnedeki en küçük boyu. */
 const BADGE = { pixels: 19, units: 0.78 }
+
+/** Sürüklenen pulun taban yüksekliği, duran zarların üstünden geçer. */
+const DRAG_HEIGHT = 0.7
 
 /**
  * Masayı verilen canvas'a kurar. Çizim yalnız bir şey değişince yapılır, React durumuna dokunmaz.
@@ -97,9 +119,7 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
   const checkerMesh = (side: Side) => {
     const { palette, material } = checkers[side]
     const mesh = own(new InstancedMesh(own(checkerGeometry(palette)), own(new MeshPhysicalMaterial({ ...material, vertexColors: true })), CHECKERS))
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     mesh.castShadow = mesh.receiveShadow = true
-    mesh.frustumCulled = false
     scene.add(mesh)
     return mesh
   }
@@ -121,9 +141,17 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
   const contacts = own(new InstancedMesh(floor, own(new MeshBasicMaterial({
     color: '#020807', map: contact, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   })), CHECKERS * 2))
-  contacts.instanceMatrix.setUsage(DynamicDrawUsage)
-  contacts.frustumCulled = false
   scene.add(contacts)
+
+  const pulls = new CheckerLayer(meshes, contacts)
+  const marks = new MarkLayer(scene)
+  marks.resources.forEach(own)
+  const dieMaterial = own(new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.2 }))
+  const dice = new DiceLayer(scene, {
+    A: { geometry: own(dieGeometry('#f3e7cf', '#1c1613')), material: dieMaterial },
+    B: { geometry: own(dieGeometry('#2a1f1a', '#f3dfb4')), material: dieMaterial },
+  })
+  const picker = own(createPicker())
 
   const key = new DirectionalLight('#fff0da', 3)
   key.position.set(-8, 15, -7)
@@ -137,19 +165,76 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
 
   const badgeMaterials = new Map<number, SpriteMaterial>()
   const badges: { sprite: Sprite; badge: Badge }[] = []
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
   let frame: Frame | null = null
   let request = 0
   let frames = 0
 
+  let viewer: Side = 'A'
+  /** Turun başından ekrandaki tahtaya kadar gösterilenler ve sırada bekleyenler. */
+  let shown: readonly Board[] = []
+  let queue: Board[] = []
+  let marked: { marks: Marks; player: Side; hover: Spot | null } = { marks: noMarks, player: 'A', hover: null }
+  let rollId: number | null = null
+  let rollDone: (() => void) | undefined
+  /** Sıradaki atış, son pul inmeden başlamaz. */
+  let nextRoll: { roll: Roll; animate: boolean } | null = null
+  /** Bir şey yer değiştirdi, gölgeler ve pul matrisleri yenilenecek. */
+  let stale = true
+
+  function showNext(now: number, animate: boolean) {
+    const board = queue.shift()!
+    const before = pulls.placed.badges
+    const known = shown.indexOf(board)
+    shown = known >= 0 ? shown.slice(0, known + 1) : [...shown, board]
+    pulls.show(placeCheckers(board, viewer), now, animate)
+    const same = (a: Badge, b: Badge) => a.x === b.x && a.z === b.z && a.count === b.count
+    setBadges(pulls.moving ? pulls.placed.badges.filter(badge => before.some(old => same(old, badge))) : pulls.placed.badges)
+  }
+
+  function advance(now: number) {
+    const moved = pulls.moving
+    pulls.update(now)
+    if (moved && !pulls.moving) setBadges(pulls.placed.badges)
+    if (!pulls.moving && queue.length > 0) {
+      showNext(now, true)
+      pulls.update(now)
+    }
+    if (nextRoll && !pulls.moving) {
+      dice.throw(nextRoll.roll, now, nextRoll.animate)
+      nextRoll = null
+    }
+    dice.update(now)
+    const { marks: wanted, player, hover } = marked
+    const resting = !pulls.moving && !dice.rolling && shown.length > 0
+    marks.show(resting ? wanted : noMarks, hover, pulls.dragged, spot => pulls.top(player, spot), spot => landing(shown.at(-1)!, viewer, player, spot))
+  }
+
   const render = () => {
     request = 0
     if (!frame) return
+    const active = pulls.moving || queue.length > 0 || nextRoll !== null || dice.rolling
+    if (active || stale) {
+      stale = false
+      advance(performance.now())
+      renderer.shadowMap.needsUpdate = true
+    }
     renderer.info.reset()
     renderer.render(scene, camera)
     frames++
+    if (active) invalidate()
+    if (!dice.rolling && !nextRoll && rollDone) {
+      const done = rollDone
+      rollDone = undefined
+      done()
+    }
   }
-  const invalidate = () => {
+  function invalidate() {
     if (request === 0) request = requestAnimationFrame(render)
+  }
+  const change = () => {
+    stale = true
+    invalidate()
   }
 
   function sizeBadges() {
@@ -170,31 +255,88 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
     return material
   }
 
+  function setBadges(next: readonly Badge[]) {
+    for (const { sprite } of badges.splice(0)) scene.remove(sprite)
+    for (const badge of next) {
+      const sprite = new Sprite(badgeMaterial(badge.count))
+      sprite.position.set(badge.x, badge.y + 0.05, badge.z)
+      sprite.renderOrder = 10
+      scene.add(sprite)
+      badges.push({ sprite, badge })
+    }
+    sizeBadges()
+  }
+
+  const ray = new Raycaster()
+  const dragPlane = new Plane(new Vector3(0, 1, 0), -DRAG_HEIGHT - CHECKER.height / 2)
+  /** Pencere noktasını canvas sınırlarına göre -1..1 aralığına çevirir. */
+  function toView({ x, y }: Point): Vector2 {
+    const box = canvas.getBoundingClientRect()
+    return new Vector2((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2)
+  }
+
   return {
-    setBoard(board, viewer) {
-      const placed = placeCheckers(board, viewer)
-      for (const side of colors) {
-        placed.checkers[side].forEach((placement, i) => meshes[side].setMatrixAt(i, checkerMatrix(placement, i, side)))
-        meshes[side].instanceMatrix.needsUpdate = true
-      }
-      const grounded = [...placed.checkers.A, ...placed.checkers.B].filter(({ y }) => y <= TABLE.inlay || (y >= TABLE.rimTop && y < TABLE.rimTop + 0.1))
-      grounded.forEach((placement, i) => contacts.setMatrixAt(i, contactMatrix(placement)))
-      contacts.count = grounded.length
-      contacts.instanceMatrix.needsUpdate = true
-
+    setPath(path, from) {
+      const turned = from !== viewer
+      viewer = from
       for (const { side, disc } of markers) disc.material = markerMaterials[side === 1 ? viewer : opponent(viewer)]
-
-      for (const { sprite } of badges.splice(0)) scene.remove(sprite)
-      for (const badge of placed.badges) {
-        const sprite = new Sprite(badgeMaterial(badge.count))
-        sprite.position.set(badge.x, badge.y + 0.05, badge.z)
-        sprite.renderOrder = 10
-        scene.add(sprite)
-        badges.push({ sprite, badge })
+      if (shown.length === 0 || turned || calm.matches) {
+        queue = path.slice(-1)
+        showNext(performance.now(), false)
+        shown = path
+      } else {
+        const steps = boardsBetween(shown, path)
+        // Elle taşınan pul bırakıldığı yerden doğruca hedefe iner.
+        queue = pulls.dragged ? steps.slice(-1) : [...steps]
+        if (queue.length === 0) shown = path
       }
-      sizeBadges()
-      renderer.shadowMap.needsUpdate = true
-      invalidate()
+      change()
+    },
+
+    setMarks(next, player, hover = null) {
+      marked = { marks: next, player, hover }
+      pulls.raise(player, next.selected)
+      change()
+    },
+
+    setRoll(roll, animate, done) {
+      const thrown = roll && 'id' in roll ? roll : null
+      if (roll && 'waiting' in roll && !calm.matches) dice.wait(roll.waiting, performance.now())
+      else if (!thrown) dice.clear()
+      else if (thrown.id !== rollId) nextRoll = { roll: thrown, animate: animate && !calm.matches }
+      if (!thrown) nextRoll = null
+      rollId = thrown?.id ?? null
+      rollDone = done
+      change()
+    },
+
+    pick(at) {
+      if (!frame) return null
+      const { x, y } = toView(at)
+      return picker.pick(camera, x, y, pulls.placed, viewer, pulls.dragged)
+    },
+
+    locate(spot) {
+      const box = canvas.getBoundingClientRect()
+      if (!frame) return { x: box.left, y: box.top }
+      const { x, y, z } = spotCenter(viewer, spot)
+      const at = toPixels(camera, frame, x, y, z)
+      return { x: box.left + at.x, y: box.top + at.y }
+    },
+
+    drag(player, spot, at) {
+      ray.setFromCamera(toView(at), camera)
+      const hit = ray.ray.intersectPlane(dragPlane, new Vector3())
+      if (!hit) return
+      const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
+      pulls.drag(player, spot, new Vector3(limit(hit.x, outer.left, outer.right), DRAG_HEIGHT, limit(hit.z, -outer.depth, outer.depth)))
+      change()
+    },
+
+    release() {
+      pulls.release(performance.now(), !calm.matches)
+      pulls.raise(marked.player, marked.marks.selected)
+      change()
     },
 
     setFrame(next, view) {

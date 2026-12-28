@@ -1,12 +1,11 @@
 # Çalışma durumu
 
-- Tamamlanan fazlar · 01, 02, 03, 04, 05
-- Yollar · src/scene/{layout,camera,table,checkers,environment,textures,noise,mesh-builder,table-scene}.ts, src/ui/table-canvas.tsx, src/app/onizleme/masa, scripts/{onizleme,marka/masa}.mjs, tests/scene, tests/e2e/masa.onizleme.spec.ts
-- Doğrulandı · Kontroller, derleme ve E2E (ekran kartı ve yazılım çiziciyle). Pul çakışması, köşe izdüşümü, boşta çizim, kaynak sızıntısı, bağlam kaybı ve WebGL yokluğu testte. İki oyuncu yönü 320×568, 390×844, 844×390 ve 1440×900 boyutlarında incelendi
-- Ölçüm · En çok 20 çizim çağrısı, 88 bin üçgen. Gerçek telefonda kare hızı ölçülmedi
-- Bilgi · Sahne değişince `pnpm marka:masa` ile lobi görselini yenile. Zar yok, faz 06'da eklenecek
-- Bağlanacak · Seçim, zar ve hamle arayüzü faz 06 (`playSteps`, `slotOf`, `toPixels`), sunucu maçı faz 10
-- Açık · CI ilk push'ta denenecek. Çentik testi WebKit'te atlanıyor. 3D masa WebKit'te bir kez elle açıldı, testleri Chromium'da. Gerçek iPhone'da bakılacak
-- Kullanıcı kontrolü bekliyor · `pnpm dev`, ardından /onizleme/masa, /onizleme/marka, /onizleme/giris, /onizleme/lobi
-- Dış bağımlılık · 06–07 için Neon veya e-posta anahtarı gerekmez
-- Sonraki komut · `/tavla-faz 06`
+- Tamamlanan fazlar · 01, 02, 03, 04, 05, 06
+- Yollar · src/play/draft.ts, src/scene/{picking,path,checker-layer,dice,dice-motion,marks,table-scene}.ts, src/ui/match, src/ui/table-canvas.tsx, src/app/onizleme/oyun, scripts/hareket.mjs, tests/{play,scene}, tests/e2e/oyun.onizleme.spec.ts
+- Doğrulandı · 36 zar çifti, iki yönde 24/24 hane, pul ve zar çarpışması, dokunma, sürükleme, kesinti, geri alma, bar, pas, yol sorusu, toplama ve açılıştan sona tam el testte. Ekranlar 320×568, 390×844, 844×390 ve 1440×900 boyutlarında incelendi
+- Bilgi · `/onizleme/oyun?sahne=kirik|toplama|kapali|ikiyol|son&zar=31,66&bakis=A|B|sira&gecikme=800`. Hareket kareleri `pnpm shots:hareket`
+- Bağlanacak · Ses faz 07, sunucu maçı faz 10 (`MatchTable` aynı kalır, `useLocalMatch` yerini sunucu durumuna bırakır)
+- Açık · CI ilk push'ta denenecek. Oyun testleri Chromium'da, WebKit'te bir hamle elle denendi. Gerçek telefonda dokunma ve kare hızı ölçülmedi
+- Kullanıcı kontrolü bekliyor · `pnpm dev`, telefonda aynı ağdan `http://<bilgisayar-ip>:3000/onizleme/oyun`
+- Dış bağımlılık · 07 için Neon veya e-posta anahtarı gerekmez
+- Sonraki komut · `/tavla-faz 07`

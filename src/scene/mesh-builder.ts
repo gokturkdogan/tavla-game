@@ -29,14 +29,14 @@ export class MeshBuilder {
   }
 
   /** Hazır bir three geometrisini yerine koyarak ekler ve kaynağını bırakır. */
-  add(geometry: BufferGeometry, matrix: Matrix4): this {
+  add(geometry: BufferGeometry, matrix: Matrix4, tint: Point = [1, 1, 1]): this {
     const start = this.positions.length / 3
     geometry.applyMatrix4(matrix)
     const { position, normal, uv } = geometry.attributes
     this.positions.push(...position!.array)
     this.normals.push(...normal!.array)
     this.uvs.push(...uv!.array)
-    for (let i = 0; i < position!.count; i++) this.shades.push(1, 1, 1)
+    for (let i = 0; i < position!.count; i++) this.shades.push(...tint)
     const index = geometry.index?.array ?? Array.from({ length: position!.count }, (_, i) => i)
     for (const i of index) this.indices.push(start + i)
     geometry.dispose()

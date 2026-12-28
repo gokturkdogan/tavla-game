@@ -50,8 +50,11 @@ describe('pul yerleşimi', () => {
     expect(slotAxis(1)).toEqual({ x: expect.closeTo(6.13), side: 1 })
     expect([slotAxis(24).side, slotAxis(13).side, slotAxis(12).side]).toEqual([-1, -1, 1])
     expect(slotAxis(13).x).toBeCloseTo(slotAxis(12).x)
+    const where = (list: Placement[]) => list.map(({ x, y, z, upright }) => ({ x, y, z, upright }))
+      .sort((a, b) => a.x - b.x || a.z - b.z || a.y - b.y)
     const mirrored = placeCheckers(mirrorBoard(boards['karışık']!), 'B').checkers
-    expect({ A: mirrored.B, B: mirrored.A }).toEqual(placeCheckers(boards['karışık']!, 'A').checkers)
+    const own = placeCheckers(boards['karışık']!, 'A').checkers
+    expect([where(mirrored.B), where(mirrored.A)]).toEqual([where(own.A), where(own.B)])
   })
 })
 

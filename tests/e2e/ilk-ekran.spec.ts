@@ -86,4 +86,5 @@ test('sekme ve telefon simgeleri açılır, önizleme yayında yoktur', async ({
   expect(await missingImages(page)).toEqual([])
   expect(await page.evaluate(() => [...document.fonts].filter(font => font.status === 'loaded').length)).toBeGreaterThanOrEqual(2)
   expect((await request.get('/onizleme/marka')).status()).toBe(404)
+  expect((await request.get('/onizleme/oyun')).status()).toBe(404)
 })

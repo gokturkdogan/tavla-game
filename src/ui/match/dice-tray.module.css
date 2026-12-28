@@ -1,0 +1,73 @@
+.tray {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.die {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.25rem;
+  width: var(--tap-target);
+  height: 3.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+}
+
+button.die:enabled {
+  cursor: pointer;
+}
+
+.die[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.die[data-bitti='true'] .face {
+  opacity: 0.4;
+}
+
+.face {
+  display: block;
+  width: 2.125rem;
+  height: 2.125rem;
+}
+
+.face rect {
+  fill: #f3e7cf;
+  stroke: #caa76a;
+}
+
+.face circle {
+  fill: #1c1613;
+}
+
+.face[data-renk='B'] rect {
+  fill: #2a1f1a;
+}
+
+.face[data-renk='B'] circle {
+  fill: #f3dfb4;
+}
+
+.uses {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* Dolu nokta kalan, çizgi harcanan haktır. */
+.uses i {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.uses i[data-harcandi='true'] {
+  height: 0.125rem;
+  margin-block: 0.15625rem;
+  border-radius: 1px;
+  background: var(--color-text-muted);
+}

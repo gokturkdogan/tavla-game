@@ -1,19 +1,31 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type HTMLAttributes } from 'react'
 import type { Board, Color } from '@/game'
 import { hata } from '@/i18n/messages/hata'
 import { mac } from '@/i18n/messages/mac'
 import type { View } from '@/scene/camera'
-import type { TableScene } from '@/scene/table-scene'
+import type { Roll } from '@/scene/dice'
+import type { Spot } from '@/scene/layout'
+import type { Marks } from '@/scene/marks'
+import type { TableScene, Waiting } from '@/scene/table-scene'
 import { useText } from './locale-provider'
 import styles from './table-canvas.module.css'
 
+type PointerHandlers = Pick<HTMLAttributes<HTMLElement>, `onPointer${'Down' | 'Move' | 'Up' | 'Cancel' | 'Leave'}` | 'onLostPointerCapture'>
 type Props = {
-  board: Board
+  /** Son öğe gösterilecek tahtadır, öncekiler oraya hangi adımlarla gelindiğidir. */
+  path: readonly Board[]
   /** Masaya hangi oyuncunun yerinden bakıldığı. */
   viewer: Color
   view?: View
+  marks?: { readonly player: Color; readonly marks: Marks; readonly hover: Spot | null }
+  roll?: Roll | Waiting | null
+  /** Bu atış daha önce bitti, zarlar hareketsiz konur. */
+  rested?: boolean
+  /** Zarlar durunca, masa açılamadıysa hemen çağrılır. */
+  onRest?: () => void
+  pointer?: PointerHandlers
   /** Yalnız ölçüm ve test içindir. Sahne kapanınca null gelir. */
   onScene?: (scene: TableScene | null) => void
 }
@@ -25,7 +37,7 @@ const MAX_RESTARTS = 3
  * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
  * Three.js ilk gösterimde ayrı parça olarak iner.
  */
-export function TableCanvas({ board, viewer, view = 'capraz', onScene }: Props) {
+export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, pointer, onScene }: Props) {
   const t = useText(mac)
   const errorText = useText(hata)
   const host = useRef<HTMLDivElement>(null)
@@ -64,8 +76,20 @@ export function TableCanvas({ board, viewer, view = 'capraz', onScene }: Props) 
   }, [scene, onScene])
 
   useEffect(() => {
-    scene?.setBoard(board, viewer)
-  }, [scene, board, viewer])
+    scene?.setPath(path, viewer)
+  }, [scene, path, viewer])
+
+  const settled = useEffectEvent(() => onRest?.())
+  const throwNow = useEffectEvent((table: TableScene) => table.setRoll(roll, !rested, settled))
+  const rollKey = roll && ('id' in roll ? roll.id : 'waiting')
+  useEffect(() => {
+    if (scene) throwNow(scene)
+    else if (failed) settled()
+  }, [scene, failed, rollKey])
+
+  useEffect(() => {
+    if (marks) scene?.setMarks(marks.marks, marks.player, marks.hover)
+  }, [scene, marks])
 
   useEffect(() => {
     const element = host.current
@@ -83,7 +107,16 @@ export function TableCanvas({ board, viewer, view = 'capraz', onScene }: Props) 
   }, [scene, view])
 
   return (
-    <div ref={host} className={styles.table} role="img" aria-label={t('masa')} data-hazir={scene !== null || failed}>
+    <div
+      ref={host}
+      className={styles.table}
+      role="img"
+      aria-label={t('masa')}
+      data-hazir={scene !== null || failed}
+      data-dokunulur={pointer ? '' : undefined}
+      onContextMenu={pointer && (event => event.preventDefault())}
+      {...pointer}
+    >
       {!scene && <p className={styles.note} role="status">{failed ? errorText('masaAcilmadi') : t('masaKuruluyor')}</p>}
     </div>
   )

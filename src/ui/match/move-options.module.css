@@ -1,0 +1,81 @@
+.options,
+.sources {
+  display: flex;
+  gap: var(--space-2);
+  min-height: 4rem;
+}
+
+.options button,
+.sources button {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  align-content: center;
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.25rem;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.options button[data-tur='kir'] {
+  border-color: var(--color-error);
+  border-style: dashed;
+}
+
+.options small {
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+
+.options .back {
+  border-color: var(--color-line);
+  background: none;
+}
+
+.dice {
+  display: flex;
+  gap: 0.125rem;
+  margin-bottom: 0.125rem;
+}
+
+.dice svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Pul seçimi masada yapılır. Klavye ve ekran okuyucu için düğmeler odaklanınca görünür. */
+.sources button {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.sources button:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 4rem;
+  border: 1px solid var(--color-accent);
+  clip-path: none;
+}
+
+@media (min-aspect-ratio: 1/1) and (min-width: 64rem) {
+  .options button {
+    font-size: 1.0625rem;
+  }
+
+  .options small {
+    font-size: 0.9375rem;
+  }
+}
