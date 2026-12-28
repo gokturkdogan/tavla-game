@@ -39,6 +39,8 @@ Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kö
 - Kısa `CLAUDE.md` yüklenir. Fazların, kararların ve README'nin tamamı otomatik içe aktarılmaz. İlerleme için [STATE](docs/STATE.md), ürün varsayımları için [DECISIONS](docs/DECISIONS.md) kullanılır.
 - Altı `paths` kuralı ilgili dosyalarla çalışırken devreye girer. Üç manuel skill çağrılana kadar görev metnini bağlama eklemez. Aynı talimatları her oturumda yeniden yapıştırman gerekmez.
 - Proje ayarları otomatik belleği ve hazır Git bağlamını bu repoda kapatır. Bu nedenle kısa Git durumu gerektiğinde alınır. Başarılı uzun kabuk çıktılarında desteklenen sürümler için 6.000 karakter sınırı seçildi. Ayar eski sürümde tanınmıyorsa 01'de uyarlanır. Hatalarda yalnız ilgili satırları incele.
+- Bu repoda claude.ai bağlayıcıları, ilgisiz skill'ler ve kullanılmayan araçlar kapalıdır. Bir bağlayıcı gerekirse `.claude/settings.json` içindeki `disableClaudeAiConnectors` alanını kaldır. Bağlam 200.000 token'a yaklaşınca otomatik özetlenir.
+- `/tavla-faz` durum, kısa Git özeti ve faz metnini tek adımda getirir. Ekran görüntülerini `gorsel-kontrol` ajanı ayrı bağlamda inceler. Faz sonunda commit önerilir, onayın olmadan atılmaz.
 - Bağlam büyüdüğünde görevi devret ve yeni oturum aç. Gerçek kullanımı Claude Code'da `/context` ve `/usage` ile izle. Karakter sayısı token sayısı değildir. Model ve global kullanıcı ayarları değiştirilmez.
 
 ## Neon ve diğer servisler

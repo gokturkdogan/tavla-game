@@ -3,6 +3,36 @@
   "includeGitInstructions": false,
   "bashOutputMaxChars": 6000,
   "respectGitignore": true,
+  "disableClaudeAiConnectors": true,
+  "deniedMcpServers": [
+    {
+      "serverName": "localization-mcp"
+    }
+  ],
+  "autoCompactWindow": 200000,
+  "skillOverrides": {
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:xlsx": "off",
+    "dataviz": "off",
+    "claude-api": "off",
+    "claude-approvals": "off",
+    "eval-builder": "off",
+    "plugin-authoring": "off",
+    "keybindings-help": "off",
+    "schedule": "off",
+    "loop": "off"
+  },
   "permissions": {
     "deny": [
       "Read(.env)",
@@ -16,7 +46,15 @@
       "Read(secrets/**)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
-      "Read(.claude/settings.local.json)"
+      "Read(.claude/settings.local.json)",
+      "Read(pnpm-lock.yaml)",
+      "Read(drizzle/meta/**)",
+      "Workflow",
+      "ScheduleWakeup",
+      "ReportFindings",
+      "ListAgents",
+      "ShareOnboardingGuide",
+      "mcp__claude-artifacts"
     ]
   }
 }
