@@ -8,6 +8,9 @@ export const mac = defineCatalog(
     siraSende: 'Sıra sende',
     onceKirik: 'Önce kırık pulu gir',
     tekrarOyna: 'Tekrar oyna',
+    kazancNormal: 'Normal galibiyet',
+    kazancMars: 'Mars',
+    kazancKatmerli: 'Katmerli mars',
   },
   {
     zarAt: 'Бросить кости',
@@ -16,5 +19,8 @@ export const mac = defineCatalog(
     siraSende: 'Ваш ход',
     onceKirik: 'Сначала верните шашку с бара',
     tekrarOyna: 'Сыграть ещё раз',
+    kazancNormal: 'Обычная победа',
+    kazancMars: 'Марс',
+    kazancKatmerli: 'Кокс',
   },
 )

@@ -25,7 +25,10 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Maç dışı ekranlar `src/ui/screen.tsx` iskeletini kullanır. Çalışmayan eylem yayına çıkmaz, önizlemede kalır. Masa görseli dikey ve yatay iki kadrajdır, faz 05 aynı dosyaları gerçek sahneden üretir.
 - Marka adı ve ana renkler `src/brand.ts`, avatar kimlikleri `src/avatars.ts`. Simge ve avatarlar elle değil `pnpm marka` ile değişir.
 - Başlık Cormorant 600, gövde Onest. `page.dev.tsx` önizlemeleri yalnız `next dev`'de açılır.
-- Sunucu modülleri `server-only` ve lint sınırıyla istemciden ayrı. `src/game` React, Next ve Three içe aktaramaz.
+- Sunucu modülleri `server-only` ve lint sınırıyla istemciden ayrı. `src/game` React, Next ve Three içe aktaramaz, saat ve rastgelelik kullanamaz.
+- Motor `@/game` üzerinden kullanılır. Kaydedilen eylemler açılış, zar ve turdur. Pas ayrı eylem değildir, hamlesiz zardan türer. Tarayıcıdaki taslak ve sunucudaki karar aynı `playSteps` işlevinden geçer.
+- En çok zar zorunluluğu son pulda da geçerlidir. 5. hanede tek pul ve 6-1 ile önce 1, sonra 6 oynanır, el yine o turda biter.
+- Kayıt biçimi `RULES_VERSION` taşır. `parseState` sonucu tahtadan yeniden hesaplar, kayıttaki puana güvenmez.
 
 ## Sır yönetimi
 

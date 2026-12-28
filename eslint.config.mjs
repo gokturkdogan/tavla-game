@@ -21,6 +21,10 @@ export default defineConfig([
   },
   {
     files: ['src/game/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [serverOnly, notInEngine] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [serverOnly, notInEngine] }],
+      'no-restricted-globals': ['error', 'Date', 'performance', 'crypto', 'process', 'window', 'document', 'fetch', 'setTimeout'],
+      'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'Zar motora dışarıdan gelir.' }],
+    },
   },
 ])
