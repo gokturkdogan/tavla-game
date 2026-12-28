@@ -20,6 +20,15 @@ export default defineConfig([
     rules: { 'no-restricted-imports': ['error', { patterns: [serverOnly] }] },
   },
   {
+    // Three.js yalnız masa açılınca import() ile iner. Tip içe aktarımı serbesttir.
+    files: ['src/{ui,app}/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { patterns: [{
+        group: ['three', 'three/*', '@/scene/*'], allowTypeImports: true, message: 'Sahneyi import() ile tembel yükle.',
+      }] }],
+    },
+  },
+  {
     files: ['src/game/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [serverOnly, notInEngine] }],

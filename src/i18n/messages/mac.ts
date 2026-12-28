@@ -2,6 +2,8 @@ import { defineCatalog } from '../catalog'
 
 export const mac = defineCatalog(
   {
+    masa: 'Tavla masası',
+    masaKuruluyor: 'Masa kuruluyor…',
     zarAt: 'Zar at',
     hamleyiOnayla: 'Hamleyi onayla',
     geriAl: 'Geri al',
@@ -13,6 +15,8 @@ export const mac = defineCatalog(
     kazancKatmerli: 'Katmerli mars',
   },
   {
+    masa: 'Доска для нардов',
+    masaKuruluyor: 'Расставляем доску…',
     zarAt: 'Бросить кости',
     hamleyiOnayla: 'Подтвердить ход',
     geriAl: 'Отменить',

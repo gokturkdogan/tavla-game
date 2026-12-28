@@ -1,4 +1,4 @@
-export { colors, initialBoard, opponent, pipCount, relative } from './board'
+export { colors, countAt, initialBoard, opponent, pipCount, relative } from './board'
 export type { Board, Color, Dice, Die, Step } from './board'
 export { encodeState, isDie, parseAction, parseState, RULES_VERSION } from './codec'
 export { applyAction, initialState, replay } from './game'

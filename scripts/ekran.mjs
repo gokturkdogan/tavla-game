@@ -1,13 +1,11 @@
 // Seçilen ekranları her boyut ve dilde çeker, etiketli tek karede birleştirir.
 // pnpm shots [--yol /,/onizleme/marka] [--boyut 390x844,844x390] [--dil tr,ru] [--ad giris] [--tam] [--url http://localhost:3000]
-import { spawn } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { chromium } from '@playwright/test'
+import { sayfaHazir, sunucuAc, tarayiciAc } from './onizleme.mjs'
 
 const kok = fileURLToPath(new URL('../', import.meta.url))
-const PORT = 3200
 /** Aynı anda açılan sayfa sayısı. */
 const ESZAMANLI = 4
 const DILLER = { tr: 'tr-TR', ru: 'ru-RU' }
@@ -36,26 +34,10 @@ function dur(mesaj) {
   process.exit(2)
 }
 
-const hazir = async url => (await fetch(url).catch(() => null))?.ok ?? false
-
-async function sunucuAc() {
-  const cikti = []
-  const surec = spawn('next', ['dev', '-p', String(PORT)], { cwd: kok, stdio: ['ignore', 'pipe', 'pipe'] })
-  surec.stdout.on('data', x => cikti.push(x))
-  surec.stderr.on('data', x => cikti.push(x))
-  const url = 'http://localhost:' + PORT
-  for (let i = 0; i < 120 && surec.exitCode === null; i++) {
-    if (await hazir(url)) return { url, kapat: () => surec.kill() }
-    await new Promise(resolve => setTimeout(resolve, 250))
-  }
-  surec.kill()
-  throw new Error('Geliştirme sunucusu açılmadı. Açık bir `pnpm dev` varsa --url http://localhost:3000 ekle.\n' + Buffer.concat(cikti).toString().slice(-800))
-}
-
-const sunucu = values.url ? { url: values.url, kapat() {} } : await sunucuAc()
+const sunucu = await sunucuAc(values.url)
 let tarayici
 try {
-  tarayici = await chromium.launch()
+  tarayici = await tarayiciAc()
   const isler = parcala(values.yol).flatMap(yol => diller.flatMap(dil => boyutlar.map(boyut => ({ yol, dil, boyut }))))
   const kareler = []
   const cek = async ({ yol, dil, boyut }, sira) => {
@@ -63,8 +45,7 @@ try {
     const sayfa = await baglam.newPage()
     const yanit = await sayfa.goto(sunucu.url + yol, { waitUntil: 'networkidle' })
     if (!yanit?.ok()) throw new Error(`${yol} ${yanit?.status()} döndürdü.`)
-    await sayfa.addStyleTag({ content: 'nextjs-portal{display:none}' })
-    await sayfa.evaluate(() => document.fonts.ready)
+    await sayfaHazir(sayfa)
     const tasma = await sayfa.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     const etiket = `${yol} · ${dil} · ${boyut.width}×${boyut.height}${tasma > 0 ? ` · ${tasma} px yatay taşma` : ''}`
     if (tasma > 0) console.log('UYARI · ' + etiket)

@@ -8,7 +8,6 @@ import sharp from 'sharp'
 import { brand } from '../../src/brand.ts'
 import { amblemler } from './amblem.mjs'
 import { avatarKimlikleri, avatarSvg } from './avatarlar.mjs'
-import { masaGorunumleri, masaSvg } from './masa.mjs'
 
 const kok = new URL('../../', import.meta.url)
 
@@ -52,9 +51,6 @@ export const icoBoyutlari = [16, 32, 48]
 const png = (svg, boyut) =>
   sharp(Buffer.from(svg), { density: 72 * boyut / 96 }).resize(boyut, boyut).png({ compressionLevel: 9 }).toBuffer()
 
-/** Gölge geçişleri katman çizgisi bırakmasın diye saydamlık kayıpsız saklanır. */
-const masaWebp = gorunum => sharp(Buffer.from(masaSvg(gorunum))).webp({ quality: 78, alphaQuality: 100, effort: 6 }).toBuffer()
-
 /** ICO kabı: 6 bayt başlık, her boyut için 16 bayt kayıt, ardından PNG verileri. */
 function ico(resimler) {
   const bas = Buffer.alloc(6 + 16 * resimler.length)
@@ -76,13 +72,11 @@ function ico(resimler) {
 
 async function uret() {
   const pngler = Object.entries(pngDosyalari).map(async ([yol, [svg, boyut]]) => [yol, await png(svg, boyut)])
-  const masalar = Object.entries(masaGorunumleri).map(async ([yol, gorunum]) => [yol, await masaWebp(gorunum)])
   const icoVerisi = Promise.all(icoBoyutlari.map(async boyut => ({ boyut, veri: await png(amblemler.kucuk, boyut) })))
   const dosyalar = [
     ...Object.entries(svgDosyalari()),
     ...await Promise.all(pngler),
     ['src/app/favicon.ico', ico(await icoVerisi)],
-    ...await Promise.all(masalar),
   ]
   await Promise.all(dosyalar.map(async ([yol, veri]) => {
     const hedef = new URL(yol, kok)

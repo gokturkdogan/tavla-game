@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import type { ReactNode } from 'react'
 import { ortak } from '@/i18n/messages/ortak'
 import { Emblem } from './emblem'
@@ -20,10 +21,15 @@ export function Screen({ title, text, profile, children }: Props) {
         {profile}
       </header>
       <main className={styles.main}>
-        <picture className={styles.table}>
-          <source media="(min-aspect-ratio: 1/1)" srcSet="/brand/masa-yatay.webp" width={1280} height={1000} />
-          <img src="/brand/masa-dikey.webp" alt={t('masaGorseli')} width={1200} height={1080} fetchPriority="high" />
-        </picture>
+        <Image
+          className={styles.table}
+          src="/brand/masa.webp"
+          alt={t('masaGorseli')}
+          width={1280}
+          height={960}
+          unoptimized
+          priority
+        />
         <div className={styles.intro}>
           <h1>{title}</h1>
           <p>{text}</p>

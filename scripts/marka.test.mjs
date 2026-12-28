@@ -7,7 +7,7 @@ import { avatarIds } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
-import { masaGorunumleri } from './marka/masa.mjs'
+import { masaGorseli } from './marka/masa.mjs'
 import { icoBoyutlari, pngDosyalari, svgDosyalari } from './marka/uret.mjs'
 
 const oku = yol => readFileSync(new URL('../' + yol, import.meta.url))
@@ -41,13 +41,19 @@ test('PNG simgeler gerçek boyutta, iOS ve maskable zemini opak', async () => {
   }
 })
 
-test('masa görselleri saydam zeminli, doğru boyutta ve ilk açılış için hafif', async () => {
-  for (const [yol, gorunum] of Object.entries(masaGorunumleri)) {
-    const veri = oku(yol)
-    const { format, width, height, hasAlpha } = await sharp(veri).metadata()
-    assert.deepEqual([format, width, height, hasAlpha], ['webp', gorunum.width, gorunum.height, true], yol)
-    assert.ok(veri.length < 160_000, `${yol} ${veri.length} bayt`)
-  }
+test('masa görseli saydam zeminli, doğru boyutta ve ilk açılış için hafif', async () => {
+  const { yol, ...boyut } = masaGorseli
+  const veri = oku(yol)
+  const { format, width, height } = await sharp(veri).metadata()
+  assert.deepEqual({ format, width, height }, { format: 'webp', ...boyut })
+  const { isOpaque, channels } = await sharp(veri).stats()
+  assert.equal(isOpaque, false)
+  assert.ok(channels[0].stdev > 20, 'boş kare')
+  // Gölge dosya sınırında kesilirse sayfada kutu izi görünür.
+  const alfa = await sharp(veri).extractChannel('alpha').raw().toBuffer()
+  const kenar = alfa.filter((_, i) => i < width || i >= alfa.length - width || i % width === 0 || i % width === width - 1)
+  assert.ok(Math.max(...kenar) <= 2, 'kenarda alfa ' + Math.max(...kenar))
+  assert.ok(veri.length < 160_000, veri.length + ' bayt')
 })
 
 test('favicon.ico her boyut için ayrı görüntü taşır', async () => {

@@ -5,7 +5,9 @@ const start = `next start -p ${port}`
 // Önizleme sayfaları yalnız next dev'de bulunur. Yerelde açık bir `pnpm dev` varsa o kullanılır.
 const previewPort = Number(process.env.ONIZLEME_PORT ?? 3000)
 const preview = `http://localhost:${previewPort}`
-const previewSpec = /onizleme\.spec\.ts/
+const previewSpec = /onizleme\.spec\.ts$/
+// Mac'te 3D masa ekran kartıyla çizilir ve testler hızlanır. CI yazılım çizicisini kullanır.
+const gpu = process.platform === 'darwin' && !process.env.CI ? ['--use-angle=metal'] : []
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -18,7 +20,7 @@ export default defineConfig({
   projects: [
     { name: 'mobil-chromium', testIgnore: previewSpec, use: { ...devices['Pixel 7'] } },
     { name: 'mobil-webkit', testIgnore: previewSpec, use: { ...devices['iPhone 15'] } },
-    { name: 'onizleme', testMatch: previewSpec, use: { ...devices['Pixel 7'], baseURL: preview } },
+    { name: 'onizleme', testMatch: previewSpec, use: { ...devices['Pixel 7'], baseURL: preview, launchOptions: { args: gpu } } },
   ],
   webServer: [
     {

@@ -1,0 +1,21 @@
+/* İç boşluk dışarıdan --table-inset ile gelir, sahne masayı bu alanın dışına taşırmaz. */
+.table {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--table-inset, 0.5rem);
+}
+
+.table canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.note {
+  max-width: 24rem;
+  color: var(--color-text-muted);
+  text-align: center;
+}

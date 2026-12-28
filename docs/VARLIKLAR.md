@@ -4,7 +4,9 @@
 | --- | --- | --- |
 | Amblem, uygulama simgeleri, favicon | Bu proje için çizildi · `scripts/marka/amblem.mjs` | Projeye ait |
 | 16 avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/avatarlar.mjs` | Projeye ait |
-| Masa görselleri · `public/brand/masa-*.webp` | Bu proje için çizildi · `scripts/marka/masa.mjs`. Faz 05'te gerçek sahne karesiyle değişecek | Projeye ait |
+| Masa görseli · `public/brand/masa.webp` | Projenin 3D sahnesinden çekilir · `pnpm marka:masa` | Projeye ait |
+| Ahşap, keçe ve sedef dokuları | Çalışırken üretilir, dosyası yoktur · `src/scene/textures.ts` | Projeye ait |
+| three | [npm · three](https://www.npmjs.com/package/three) | MIT |
 | Marka yazısı · `public/brand/marka-yazisi-*.svg` | Cormorant 600 harf çizgilerinden üretilir | SIL OFL 1.1 |
 | Cormorant 600 · başlık | [google/fonts · cormorant](https://github.com/google/fonts/tree/main/ofl/cormorant) | SIL OFL 1.1 · `src/app/fonts/cormorant-OFL.txt` |
 | Onest 400–700 · gövde | [google/fonts · onest](https://github.com/google/fonts/tree/main/ofl/onest) | SIL OFL 1.1 · `src/app/fonts/onest-OFL.txt` |

@@ -19,19 +19,22 @@
     "check": "pnpm -s repo:check && pnpm -s test:repo && pnpm -s lint && pnpm -s typecheck && pnpm -s test",
     "phase": "node scripts/faz.mjs",
     "marka": "node scripts/marka/uret.mjs",
+    "marka:masa": "node scripts/marka/masa.mjs",
     "shots": "node scripts/ekran.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
     "fontkit": "3.1.1",
