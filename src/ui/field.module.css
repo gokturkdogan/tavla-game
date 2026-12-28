@@ -1,0 +1,54 @@
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: inherit;
+  /* 16 px altı iOS'ta odaklanınca sayfayı büyütür. */
+  font: inherit;
+}
+
+.input[aria-invalid='true'] {
+  border: 2px solid var(--color-error);
+}
+
+/* Altı rakam tek bakışta sayılsın. */
+.input[inputmode='numeric'] {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4em;
+}
+
+/* Boşken de yer tutar, hata çıkınca düğme parmağın altından kaymaz. */
+.note {
+  min-height: 1.5em;
+  font-size: 0.9375rem;
+}
+
+.error {
+  color: var(--color-error);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-height: 30rem) {
+  .input {
+    min-height: var(--tap-target);
+  }
+}

@@ -3,36 +3,28 @@
   gap: var(--space-2);
 }
 
-.form label {
-  font-weight: 600;
+.address {
+  overflow-wrap: anywhere;
 }
 
-.input {
-  width: 100%;
-  min-width: 0;
-  min-height: 3.25rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: inherit;
-  /* 16 px altı iOS'ta odaklanınca sayfayı büyütür. */
-  font: inherit;
-}
-
-.input[aria-invalid='true'] {
-  border: 2px solid var(--color-error);
-}
-
-/* Boşken de yer tutar, hata çıkınca düğme parmağın altından kaymaz. */
-.form .error {
-  min-height: 1.5em;
-  color: var(--color-error);
+.more {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
   font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-height: 30rem) {
-  .input {
-    min-height: var(--tap-target);
-  }
+/* 320 px ekranda Rusça süreli yazı tek satırda kalır. */
+.more button {
+  padding-inline: 0.25rem;
+}
+
+/* Yalnız ekran okuyucu içindir, gören oyuncu sayacın yenilendiğini görür. */
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

@@ -9,6 +9,9 @@ const previewSpec = /onizleme\.spec\.ts$/
 // Mac'te 3D masa ekran kartıyla çizilir ve testler hızlanır. CI yazılım çizicisini kullanır.
 const gpu = process.platform === 'darwin' && !process.env.CI ? ['--use-angle=metal'] : []
 
+// Bu testler sunucu verisi kullanmaz. Boş değerler `.env.local` içindeki canlı veritabanı ve posta anahtarlarının yüklenmesini önler.
+const env = Object.fromEntries(['DATABASE_URL', 'DATABASE_URL_DIRECT', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL', 'GMAIL_USER', 'GMAIL_APP_PASSWORD'].map(name => [name, '']))
+
 export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: '.artifacts/test-results',
@@ -30,12 +33,14 @@ export default defineConfig({
       reuseExistingServer: false,
       stdout: 'pipe',
       timeout: 120_000,
+      env,
     },
     {
       command: `next dev -p ${previewPort}`,
       url: `${preview}/onizleme/giris`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+      env,
     },
   ],
 })

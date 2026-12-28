@@ -10,6 +10,28 @@ export const phoneSizes = [
 /** Yatay taşma, kesilen yazı ve kadraj dışında veya 44 px altında kalan hedef olmamalı. Next geliştirici düğmesi sayılmaz. */
 export async function expectFits(page: Page, size: { width: number; height: number }) {
   const label = `${size.width}×${size.height}`
+  await expectNoClipping(page, size)
+  for (const target of await page.locator('header, main').locator('button, input').all()) {
+    await expect(target, label).toBeInViewport({ ratio: 1 })
+    const { height } = (await target.boundingBox())!
+    expect(height, label).toBeGreaterThanOrEqual(44)
+    expect(height, `${label} uzayan hedef`).toBeLessThanOrEqual(64)
+  }
+}
+
+/** Kayan uzun sayfada hedeflere kaydırarak ulaşılır. Boyut kuralı aynıdır. */
+export async function expectReachable(page: Page, size: { width: number; height: number }) {
+  await expectNoClipping(page, size)
+  const problems = await page.locator('header, main').locator('button:visible, input:visible').evaluateAll(targets => targets.flatMap(target => {
+    target.scrollIntoView({ block: 'center', behavior: 'instant' })
+    const { left, right, top, bottom, width, height } = target.getBoundingClientRect()
+    const reachable = left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight
+    return reachable && Math.min(width, height) >= 44 ? [] : [`${target.outerHTML.slice(0, 80)} ${width}×${height}`]
+  }))
+  expect(problems, `${size.width}×${size.height}`).toEqual([])
+}
+
+async function expectNoClipping(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size)
   const clipped = await page.evaluate(() => {
     const wide = document.documentElement.scrollWidth > window.innerWidth ? ['sayfa'] : []
@@ -17,13 +39,7 @@ export async function expectFits(page: Page, size: { width: number; height: numb
       .filter(element => element.scrollWidth > element.clientWidth + 1)
     return [...wide, ...texts.map(element => element.innerText)]
   })
-  expect(clipped, `${label} taşan metin`).toEqual([])
-  for (const target of await page.locator('header, main').locator('button, input').all()) {
-    await expect(target, label).toBeInViewport({ ratio: 1 })
-    const { height } = (await target.boundingBox())!
-    expect(height, label).toBeGreaterThanOrEqual(44)
-    expect(height, `${label} uzayan hedef`).toBeLessThanOrEqual(64)
-  }
+  expect(clipped, `${size.width}×${size.height} taşan metin`).toEqual([])
 }
 
 export const missingImages = (page: Page) => page.evaluate(async () => {

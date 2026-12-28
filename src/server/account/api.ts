@@ -1,0 +1,119 @@
+import 'server-only'
+import { isAPIError } from 'better-auth/api'
+import { parseCookies } from 'better-auth/cookies'
+import { isLocale, localeCookie, resolveLocale } from '@/i18n/locale'
+import type { ErrorKey } from '@/i18n/messages/hata'
+import { loginPolicy } from '@/login-policy'
+import { clientIp, readFields, reply, RequestError, requireSameOrigin } from '@/server/http'
+import { loginCodeMail } from '@/server/mail/login-code'
+import type { Limit } from './limits'
+import { readProfile, writeLocale, writeProfile, type Profile } from './profile'
+import type { Services } from './services'
+
+const HOUR = 60 * 60
+const limits = {
+  codeByIp: { name: 'kod-ip', max: 20, seconds: HOUR },
+  codeWait: { name: 'kod-bekleme', max: 1, seconds: loginPolicy.resendSeconds },
+  codeByEmail: { name: 'kod-adres', max: 6, seconds: HOUR },
+  signInByIp: { name: 'giris-ip', max: 30, seconds: HOUR / 6 },
+  profile: { name: 'profil', max: 20, seconds: HOUR / 6 },
+} as const satisfies Record<string, Limit>
+
+// HTML e-posta alanının kuralı, ek olarak alan adında nokta aranır.
+const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+
+function readEmail(value: string): string {
+  const email = value.trim().toLowerCase()
+  if (email.length > 254 || !EMAIL.test(email)) throw new RequestError(400, 'epostaGecersiz')
+  return email
+}
+
+const cookieLocale = (headers: Headers) => {
+  const saved = parseCookies(headers.get('cookie') ?? '').get(localeCookie)
+  return isLocale(saved) ? saved : undefined
+}
+
+/** `POST /api/giris/kod`. Adresin kayıtlı olup olmadığı yanıttan, süreden veya sınırdan anlaşılmaz. */
+export async function requestCode({ auth, limiter, mailer, baseUrl }: Services, request: Request): Promise<Response> {
+  requireSameOrigin(request, baseUrl)
+  const email = readEmail((await readFields(request, ['eposta'])).eposta)
+  if (!mailer) throw new RequestError(503, 'girisKapali')
+  await limiter.take(limits.codeByIp, clientIp(request.headers))
+  await limiter.take(limits.codeWait, email)
+  await limiter.take(limits.codeByEmail, email)
+  await limiter.prune()
+
+  const code = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } })
+  const locale = resolveLocale(cookieLocale(request.headers), request.headers.get('accept-language'))
+  try {
+    await mailer(loginCodeMail(email, code, locale))
+  } catch {
+    await limiter.release(limits.codeWait, email)
+    throw new RequestError(502, 'postaGitmedi')
+  }
+  return reply({ tamam: true })
+}
+
+const signInErrors: Readonly<Record<string, ErrorKey>> = {
+  INVALID_OTP: 'kodYanlis',
+  OTP_EXPIRED: 'kodSuresi',
+  TOO_MANY_ATTEMPTS: 'kodHakki',
+}
+
+/** `POST /api/giris`. Oturum belirteci yalnız HttpOnly çerezle gider, yanıt gövdesine yazılmaz. */
+export async function signIn({ auth, limiter, baseUrl }: Services, request: Request): Promise<Response> {
+  requireSameOrigin(request, baseUrl)
+  const { eposta, kod } = await readFields(request, ['eposta', 'kod'])
+  const email = readEmail(eposta)
+  if (!/^\d+$/.test(kod) || kod.length !== loginPolicy.codeLength) throw new RequestError(400, 'kodEksik')
+  await limiter.take(limits.signInByIp, clientIp(request.headers))
+  try {
+    const { headers } = await auth.api.signInEmailOTP({ body: { email, otp: kod }, headers: request.headers, returnHeaders: true })
+    return reply({ tamam: true }, 200, headers)
+  } catch (error) {
+    const key = isAPIError(error) ? signInErrors[String(error.body?.code)] : undefined
+    if (key) throw new RequestError(400, key)
+    throw error
+  }
+}
+
+/** `POST /api/oturum`. Eskiyen oturumu ve çerezini uzatır, cihazda seçilen dili profile taşır. */
+export async function refreshSession({ auth, database, baseUrl }: Services, request: Request): Promise<Response> {
+  requireSameOrigin(request, baseUrl)
+  const { headers, response } = await auth.api.getSession({ headers: request.headers, method: 'POST', returnHeaders: true })
+  if (!response) throw new RequestError(401, 'oturumYok')
+  const locale = cookieLocale(request.headers)
+  if (locale) await writeLocale(database, response.user.id, locale)
+  return reply({ tamam: true }, 200, headers)
+}
+
+/** `DELETE /api/oturum`. Oturum sunucuda da silinir, çalınmış çerez işe yaramaz. */
+export async function signOut({ auth, baseUrl }: Services, request: Request): Promise<Response> {
+  requireSameOrigin(request, baseUrl)
+  const { headers } = await auth.api.signOut({ headers: request.headers, returnHeaders: true })
+  return reply({ tamam: true }, 200, headers)
+}
+
+/** `PUT /api/profil`. */
+export async function saveProfile(services: Services, request: Request): Promise<Response> {
+  requireSameOrigin(request, services.baseUrl)
+  const userId = await requireUser(services, request.headers)
+  const fields = await readFields(request, ['ad', 'avatar', 'dil'])
+  await services.limiter.take(limits.profile, userId)
+  await writeProfile(services.database, userId, fields)
+  return reply({ tamam: true })
+}
+
+async function requireUser({ auth }: Services, headers: Headers): Promise<string> {
+  const session = await auth.api.getSession({ headers })
+  if (!session) throw new RequestError(401, 'oturumYok')
+  return session.user.id
+}
+
+/** Eşleşme, oda ve maç rotalarının girişi. Profili bitmemiş üye buradan geçemez. */
+export async function requirePlayer(services: Services, headers: Headers): Promise<{ readonly userId: string; readonly profile: Profile }> {
+  const userId = await requireUser(services, headers)
+  const profile = await readProfile(services.database, userId)
+  if (!profile) throw new RequestError(403, 'profilEksik')
+  return { userId, profile }
+}

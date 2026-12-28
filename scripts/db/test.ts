@@ -1,67 +1,61 @@
-// Veritabanı testleri. Her koşu kendi veritabanlarını açar ve siler, var olan veritabanına dokunmaz.
-// Kullanım: node scripts/db/test.ts yerel | neon
-// yerel · Geçici bir PostgreSQL 18 kapsayıcısı, Neon ile aynı ana sürüm (Docker). neon · TEST_DATABASE_URL.
-import { execFileSync, spawn } from 'node:child_process'
+// Veritabanı isteyen komutlar. Her koşu kendi veritabanını açar ve siler, var olana dokunmaz.
+// Kullanım: node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | dev
+// yerel · Docker'da geçici PostgreSQL ile vitest. neon · Aynı testler, TEST_DATABASE_URL üzerinde.
+// e2e · Üretim derlemesi ve geçici veritabanı ile Playwright. dev · Geçici veritabanı ile next dev.
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { readConnection, sameTarget } from '../../src/server/env.ts'
+import { describe } from './admin.ts'
+import { prepareApp, startLocal } from './local.ts'
 
-const IMAGE = 'postgres:18-alpine'
-const target = process.argv[2]
-if (target !== 'yerel' && target !== 'neon') {
-  console.error('Kullanım · node scripts/db/test.ts yerel | neon')
+const [target, ...rest] = process.argv.slice(2)
+
+const jobs: Record<string, () => Promise<number>> = {
+  yerel: async () => vitest(await startLocal()),
+  neon: async () => vitest(separateServer()),
+  e2e: async () => run('playwright', ['test', '--config', 'playwright.db.config.ts', ...rest], await appEnv()),
+  dev: async () => run('next', ['dev', ...rest], await appEnv()),
+}
+
+const job = target && Object.hasOwn(jobs, target) ? jobs[target] : undefined
+if (!job) {
+  console.error('Kullanım · node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | dev')
   process.exit(2)
 }
-
-let container = ''
-const removeContainer = () => {
-  if (container) execFileSync('docker', ['rm', '-f', container], { stdio: 'ignore' })
-  container = ''
-}
-process.on('exit', removeContainer)
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(130))
-
 try {
-  const url = target === 'yerel' ? await startLocal() : await neonUrl()
-  process.exitCode = await run(url)
+  process.exitCode = await job()
 } catch (error) {
-  console.error('HATA · ' + (error instanceof Error ? error.message : 'bilinmeyen hata'))
+  const text = describe(error)
+  console.error('HATA · ' + (text.startsWith('Beklenmeyen') && error instanceof Error ? error.message : text))
   process.exitCode = 1
 }
 
-function run(url: string): Promise<number> {
-  const child = spawn('vitest', ['run', '--config', 'vitest.db.config.ts'], { stdio: 'inherit', env: { ...process.env, SEDEF_DB_TEST_URL: url } })
+function run(command: string, args: string[], env: Record<string, string>): Promise<number> {
+  const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, ...env } })
   return new Promise((resolve, reject) => child.on('error', reject).on('close', code => resolve(code ?? 1)))
 }
 
-/** Veri bellekte durur, kapı yalnız bu bilgisayara açıktır, parola her koşuda yenidir. */
-async function startLocal(): Promise<string> {
-  const password = randomBytes(18).toString('hex')
-  try {
-    container = execFileSync('docker', [
-      'run', '--rm', '--detach', '--label', 'sedef=test-db', '--publish', '127.0.0.1::5432', '--tmpfs', '/var/lib/postgresql',
-      '--env', 'POSTGRES_PASSWORD', IMAGE, '-c', 'fsync=off', '-c', 'max_connections=200',
-    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, POSTGRES_PASSWORD: password } }).trim()
-  } catch {
-    throw new Error('Docker kapsayıcısı başlatılamadı. Docker açık mı?')
-  }
-  const port = execFileSync('docker', ['port', container, '5432/tcp'], { encoding: 'utf8' }).trim().split(':').at(-1)
-  // İlk kurulum sırasında sunucu yalnız soketten dinler, TCP yanıtı kurulumun bittiğini gösterir.
-  for (let attempt = 0; attempt < 120; attempt++) {
-    try {
-      execFileSync('docker', ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'], { stdio: 'ignore' })
-      return `postgresql://postgres:${password}@127.0.0.1:${port}/postgres`
-    } catch {
-      await sleep(250)
-    }
-  }
-  throw new Error('PostgreSQL kapsayıcısı 30 saniyede hazır olmadı')
+function vitest(url: string): Promise<number> {
+  return run('vitest', ['run', '--config', 'vitest.db.config.ts', ...rest], { SEDEF_DB_TEST_URL: url })
 }
 
-async function neonUrl(): Promise<string> {
-  const { readConnection, sameTarget } = await import('../../src/server/env.ts')
+/** Boş değerler `.env.local` içindeki gerçek ayarların kullanılmasını engeller. Kodlar gerçek e-posta ile gitmez. */
+async function appEnv(): Promise<Record<string, string>> {
+  const url = await startLocal()
+  return {
+    DATABASE_URL: await prepareApp(readConnection('TEST_DATABASE_URL', { TEST_DATABASE_URL: url })),
+    DATABASE_URL_DIRECT: '',
+    BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+    BETTER_AUTH_URL: '',
+    GMAIL_USER: '',
+    GMAIL_APP_PASSWORD: '',
+  }
+}
+
+/** Aynı sunucudaki başka bir veritabanı yeterince ayrı değildir, roller sunucu genelindedir. */
+function separateServer(): string {
   const connection = readConnection('TEST_DATABASE_URL')
   for (const name of ['DATABASE_URL', 'DATABASE_URL_DIRECT'] as const) {
-    // Aynı sunucudaki başka bir veritabanı da yeterince ayrı değildir, roller sunucu genelindedir.
     if (process.env[name] && sameTarget({ ...connection, database: '' }, { ...readConnection(name), database: '' })) {
       throw new Error('TEST_DATABASE_URL canlı sunucuyu gösteriyor. Neon üzerinde ayrı bir dal kullan')
     }

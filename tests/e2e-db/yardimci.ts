@@ -1,0 +1,36 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { expect, type Page } from '@playwright/test'
+import type { SentMail } from '../sahte-gmail.ts'
+
+export const newEmail = () => `oyuncu-${randomBytes(6).toString('hex')}@example.test`
+/** Koşular ve tarayıcılar arasında çakışmayan ad. Harfe çevrilir, çünkü benzer rakam ve harfler aynı ad sayılır. */
+export const newName = (prefix: string) => prefix + [...randomBytes(8)].map(byte => 'abcdefgh'[byte % 8]).join('')
+
+export function mailsTo(email: string): SentMail[] {
+  const file = new URL('../../.artifacts/e2e-posta/' + encodeURIComponent(email), import.meta.url)
+  return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line) as SentMail) : []
+}
+export const lastCode = (email: string) => /\d{6}/.exec(mailsTo(email).at(-1)!.subject)![0]
+
+export const texts = {
+  tr: { email: 'E-posta adresin', send: 'Kodu gönder', code: 'Giriş kodu', signIn: 'Giriş yap', name: 'Takma ad', next: 'Devam et', setup: 'Masada kim olacaksın?' },
+  ru: { email: 'Ваша электронная почта', send: 'Получить код', code: 'Код для входа', signIn: 'Войти', name: 'Псевдоним', next: 'Продолжить', setup: 'Кем вы будете за доской?' },
+}
+
+export async function signIn(page: Page, email: string, t = texts.tr) {
+  await page.goto('/')
+  await page.getByLabel(t.email).fill(email)
+  await page.getByRole('button', { name: t.send }).click()
+  await expect(page.getByLabel(t.code)).toBeFocused()
+  await page.getByLabel(t.code).fill(lastCode(email))
+  await page.getByRole('button', { name: t.signIn, exact: true }).click()
+}
+
+export async function join(page: Page, email: string, name: string, t = texts.tr) {
+  await signIn(page, email, t)
+  await expect(page.getByRole('heading', { name: t.setup })).toBeVisible()
+  await page.getByLabel(t.name).fill(name)
+  await page.getByRole('button', { name: t.next }).click()
+  await expect(page.getByRole('heading', { name: 'Sedef' })).toBeVisible()
+}

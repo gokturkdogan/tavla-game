@@ -1,8 +1,19 @@
 'use client'
 
+import { useState } from 'react'
 import { LoginScreen } from '@/ui/login-screen'
 
-/** Yalnız geliştirmede açılan giriş yerleşimi. Kod gönderimi faz 09'da bağlanır. */
+const wait = () => new Promise(resolve => setTimeout(resolve, 300))
+
+/** Yalnız geliştirmede açılan giriş yerleşimi. Sunucuya gitmez, geçerli kod 123456'dır. */
 export default function LoginPreview() {
-  return <LoginScreen onSubmit={() => {}} />
+  const [signedIn, setSignedIn] = useState(false)
+  if (signedIn) return <p role="status">Giriş tamam</p>
+  return (
+    <LoginScreen
+      requestCode={async () => { await wait(); return null }}
+      signIn={async (_, code) => { await wait(); return code === '123456' ? null : { key: 'kodYanlis' } }}
+      onSignedIn={() => setSignedIn(true)}
+    />
+  )
 }

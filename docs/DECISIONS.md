@@ -12,7 +12,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 - Sedef geçici marka. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
 - Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
-- Şifresiz e-posta kodu, Better Auth, Resend veya uyumlu sağlayıcı. Takma ad ve 16 yerel avatar.
+- Şifresiz e-posta kodu, Better Auth, gönderim Gmail SMTP ile. Takma ad ve 16 yerel avatar.
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
 - Dikey ve yatay telefonda oynanır. Çevrimdışı ekran desteklenir. Canlı maç bağlantı ister.
 
@@ -20,7 +20,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 - Node 26 LTS ve pnpm 10. Node sürümü `pnpm-workspace.yaml`, pnpm sürümü `package.json` içinde sabit. Vercel ikisini de destekler.
 - TypeScript 6.0 ve ESLint 9. Next lint eklentileri TypeScript 7 ve ESLint 10'u henüz tam desteklemiyor. Destek gelince yükselt.
-- Dil URL'de değil, `sedef-dil` çerezinde. Seçim yoksa tarayıcı dili, o da yoksa TR. Dil değişince sayfa yenilenmez. Çerez yalnız açık seçimde yazılır, girişten sonra da profil dilinden önce gelir.
+- Dil URL'de değil, `sedef-dil` çerezinde. Seçim yoksa tarayıcı dili, o da yoksa TR. Dil değişince sayfa yenilenmez. Çerez yalnız açık seçimde yazılır, girişten sonra da profil dilinden önce gelir ve profile yazılır.
 - Metinler `src/i18n/messages/` altında ekran bazlı kataloglarda. Ayrı i18n paketi yok, çoğul, sayı ve tarih `Intl` ile. Ekran yalnız kendi kataloğunu `useText` ile alır, hata metin değil anahtar olarak tutulur.
 - Maç dışı ekranlar `src/ui/screen.tsx` iskeletini kullanır. Çalışmayan eylem yayına çıkmaz, önizlemede kalır. Masa görseli `pnpm marka:masa` ile gerçek 3D sahneden çekilir, elle çizilmez.
 - Marka adı ve ana renkler `src/brand.ts`, avatar kimlikleri `src/avatars.ts`. Simge ve avatarlar elle değil `pnpm marka` ile değişir.
@@ -49,6 +49,16 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Uygulama `sedef_uygulama` yetkisiyle çalışır, şema değiştiremez. Koltuk, olay ve makbuz satırlarını değiştiremez.
 - İstatistik için ayrı sayaç yok, biten maçlardan hesaplanır. Oda kodunun yalnız özeti saklanır.
 - Migration hiçbir derleme veya deploy adımına bağlı değildir. Hedef elle yazılır, tanınmayan nesne varsa yazma durur. Kurulum sırası `docs/VERITABANI.md`.
+
+## Üyelik
+
+- Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Dört dar rota (`/api/giris/kod`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.
+- Oturum belirteci yalnız HttpOnly çerezdedir, yanıt gövdesinde dönmez. 30 gün geçerlidir, kullanıldıkça günde bir uzar. Kod HMAC ile saklanır.
+- Üyelik isteyen sayfa içeriğini `Gate` içine koyar. Sunucuda üyelik isteyen her işlem `requirePlayer` ile başlar, profil bitmeden 403 döner.
+- Rakibe açık alanlar yalnız ad, avatar ve dildir. E-posta profil türünde yer almaz.
+- E-posta, kod istenirken seçili olan dille gider. Ses tercihi cihazda kalır.
+- Kodlar kişisel bir Gmail hesabından uygulama şifresiyle gider (`nodemailer`). Alan adı istemez, günde 500 e-posta sınırı vardır. Gönderici tek dosyadadır, sağlayıcı değişirse yalnız `mailer.ts` değişir.
+- Politika, kurulum ve ad normalizasyonu `docs/HESAP.md`.
 
 ## Sır yönetimi
 

@@ -9,16 +9,16 @@ import { useText } from './locale-provider'
 import styles from './screen.module.css'
 import { leaveTable } from './table-handoff'
 
-type Props = { title: string; text: ReactNode; profile?: ReactNode; children?: ReactNode }
+type Props = { title: string; text: ReactNode; profile?: ReactNode; picture?: boolean; children?: ReactNode }
 
-/** Maç dışındaki ekranların iskeleti: üstte amblem, dil ve profil, ortada masa ve metin, altta eylemler. */
-export function Screen({ title, text, profile, children }: Props) {
+/** Maç dışındaki ekranların iskeleti: üstte amblem, dil ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
+export function Screen({ title, text, profile, picture = true, children }: Props) {
   const t = useText(ortak)
   const table = useRef<HTMLImageElement>(null)
   // Ekran kapanırken masanın yeri maça kalır.
   useLayoutEffect(() => {
-    const image = table.current!
-    return () => leaveTable(image)
+    const image = table.current
+    if (image) return () => leaveTable(image)
   }, [])
   return (
     <div className={styles.screen}>
@@ -27,8 +27,8 @@ export function Screen({ title, text, profile, children }: Props) {
         <LanguageSwitch />
         {profile}
       </header>
-      <main className={styles.main}>
-        <Image
+      <main className={picture ? styles.main : `${styles.main} ${styles.plain}`}>
+        {picture && <Image
           ref={table}
           className={styles.table}
           src="/brand/masa.webp"
@@ -37,7 +37,7 @@ export function Screen({ title, text, profile, children }: Props) {
           height={960}
           unoptimized
           priority
-        />
+        />}
         <div className={styles.intro}>
           <h1>{title}</h1>
           <p>{text}</p>

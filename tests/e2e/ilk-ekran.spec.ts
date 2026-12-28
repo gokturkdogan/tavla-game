@@ -17,7 +17,7 @@ test.describe('Türkçe tarayıcı', () => {
     expect(response?.headers()['content-type']).toMatch(/charset=utf-8/i)
     expect(await response?.text()).toContain('<html lang="tr"')
     await expect(page).toHaveTitle('Sedef · Tavla')
-    await expect(page.getByText('İki kişilik tavla, telefonunda.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Masaya otur')
     expect(external).toEqual([])
     expect(problems).toEqual([])
   })
@@ -54,6 +54,20 @@ test.describe('desteklenmeyen dil', () => {
   test('Türkçeye döner', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
+  })
+})
+
+test.describe('betik yüklenmeden', () => {
+  test.use({ locale: 'tr-TR', javaScriptEnabled: false })
+
+  test('gönderilen form e-postayı adrese yazmaz', async ({ page }) => {
+    await page.goto('/')
+    await page.getByLabel('E-posta adresin').fill('oyuncu@example.test')
+    const sent = page.waitForRequest(request => request.isNavigationRequest() && request.method() === 'POST')
+    await page.getByRole('button', { name: 'Kodu gönder' }).click()
+    await sent
+    await page.waitForLoadState()
+    expect(page.url()).not.toContain('oyuncu')
   })
 })
 

@@ -1,5 +1,6 @@
 import { HomeScreen } from '@/ui/home-screen'
+import { Gate } from './gate'
 
 export default function Page() {
-  return <HomeScreen />
+  return <Gate>{({ name, avatar }) => <HomeScreen player={{ name, avatar }} />}</Gate>
 }

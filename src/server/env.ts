@@ -13,7 +13,7 @@ export type Connection = Required<Pick<ClientConfig, 'host' | 'port' | 'user' | 
 /** Mesajında yalnız anahtar adı ve neden bulunur. Adres, kullanıcı ve parola asla yazılmaz. */
 export class EnvError extends Error {
   override name = 'EnvError'
-  constructor(key: ConnectionName, reason: string) {
+  constructor(key: string, reason: string) {
     super(`${key} · ${reason}`)
   }
 }
@@ -63,4 +63,32 @@ function decode(part: string): string {
   } catch {
     return ''
   }
+}
+
+export type AccountEnv = {
+  readonly secret: string
+  /** Uygulamanın tek güvenilir kökü, örneğin `https://ornek.com`. */
+  readonly baseUrl: string
+  /** Yoksa gerçek e-posta gönderilemez. */
+  readonly gmail: { readonly user: string; readonly appPassword: string } | null
+}
+
+export function readAccountEnv(env: Readonly<Record<string, string | undefined>> = process.env): AccountEnv {
+  const read = (name: string) => env[name]?.trim() || null
+  const secret = read('BETTER_AUTH_SECRET')
+  if (!secret) throw new EnvError('BETTER_AUTH_SECRET', 'tanımlı değil')
+  if (secret.length < 32) throw new EnvError('BETTER_AUTH_SECRET', 'en az 32 karakter olmalı')
+
+  const address = read('BETTER_AUTH_URL') ?? (env.NODE_ENV === 'development' ? 'http://localhost:3000' : null)
+  if (!address) throw new EnvError('BETTER_AUTH_URL', 'tanımlı değil')
+  const url = URL.canParse(address) ? new URL(address) : null
+  if (!url || !/^https?:$/.test(url.protocol) || url.href !== url.origin + '/') throw new EnvError('BETTER_AUTH_URL', 'yalnız kök adres olmalı, örneğin https://ornek.com')
+  if (url.protocol === 'http:' && !LOOPBACK.has(url.hostname)) throw new EnvError('BETTER_AUTH_URL', 'https olmalı')
+
+  // Google şifreyi dörtlü gruplar hâlinde gösterir, boşluklarıyla yapıştırılabilir.
+  const [user, appPassword] = [read('GMAIL_USER'), read('GMAIL_APP_PASSWORD')?.replace(/\s/g, '')]
+  if (!user && !appPassword) return { secret, baseUrl: url.origin, gmail: null }
+  if (!user || !/^[^\s@<>]+@[^\s@<>]+$/.test(user)) throw new EnvError('GMAIL_USER', 'gönderen hesabın tam adresi olmalı')
+  if (!appPassword || !/^[a-z]{16}$/i.test(appPassword)) throw new EnvError('GMAIL_APP_PASSWORD', '16 harfli uygulama şifresi olmalı, hesap parolası kullanılamaz')
+  return { secret, baseUrl: url.origin, gmail: { user, appPassword } }
 }

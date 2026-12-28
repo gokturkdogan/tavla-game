@@ -34,7 +34,7 @@
   flex: 1 1 0;
   align-self: center;
   width: calc(100% + 2 * var(--space-4));
-  min-height: 8rem;
+  min-height: 5rem;
   height: 0;
   max-width: none;
   max-height: calc(min(100vw, 36rem) * 0.75);
@@ -107,4 +107,10 @@
   .actions {
     gap: var(--space-2);
   }
+}
+
+/* Masasız uzun form her yönde tek sütundur ve sayfa kayar. */
+.main.plain {
+  display: block;
+  max-width: 34rem;
 }

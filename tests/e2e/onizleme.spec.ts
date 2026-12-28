@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectFits, missingImages, phoneSizes } from './yardimci'
+import { expectFits, expectReachable, missingImages, phoneSizes } from './yardimci'
 
 const desktop = { width: 1280, height: 800 }
 
@@ -7,7 +7,7 @@ for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
 
-    for (const path of ['/onizleme/giris', '/onizleme/lobi']) {
+    for (const path of ['/onizleme/giris', '/onizleme/lobi', '/onizleme/profil']) {
       test(`${path} her boyutta sığar, görseller yüklenir`, async ({ page }) => {
         const problems: string[] = []
         page.on('pageerror', error => problems.push(error.message))
@@ -15,10 +15,40 @@ for (const locale of ['tr-TR', 'ru-RU']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(0, 2))
         expect(await missingImages(page)).toEqual([])
-        for (const size of [...phoneSizes, desktop]) await expectFits(page, size)
+        for (const size of [...phoneSizes, desktop]) await (path === '/onizleme/profil' ? expectReachable : expectFits)(page, size)
         expect(problems).toEqual([])
       })
     }
+  })
+}
+
+const codeStep = [
+  { locale: 'tr-TR', send: 'Kodu gönder', title: 'Kodu yaz', enter: 'Giriş yap', wrong: /^Bu kod geçerli değil/ },
+  { locale: 'ru-RU', send: 'Получить код', title: 'Введите код', enter: 'Войти', wrong: /^Код не подошёл/ },
+]
+for (const { locale, send, title, enter, wrong } of codeStep) {
+  test.describe(`kod adımı ${locale}`, () => {
+    test.use({ locale })
+
+    for (const [address, expectLayout] of [
+      ['ayse.yilmaz@example.com', expectFits],
+      ['cok.uzun.bir.eposta.adresi.olan.oyuncu@posta.example.com', expectReachable],
+    ] as const) test(`${address} ve hata her boyutta sığar, doğru kod girişi bitirir`, async ({ page }) => {
+      await page.goto('/onizleme/giris')
+      await page.getByRole('textbox').fill(address)
+      await page.getByRole('button', { name: send }).click()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+      const code = page.getByRole('textbox')
+      await expect(code).toHaveAttribute('inputmode', 'numeric')
+      await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+      await code.fill('000000')
+      await page.getByRole('button', { name: enter }).click()
+      await expect(code).toHaveAccessibleDescription(wrong)
+      for (const size of [...phoneSizes, desktop]) await expectLayout(page, size)
+      await code.fill('123456')
+      await page.getByRole('button', { name: enter }).click()
+      await expect(page.getByRole('status')).toHaveText('Giriş tamam')
+    })
   })
 }
 

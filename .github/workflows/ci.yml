@@ -28,6 +28,7 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e --project=mobil-chromium --project=onizleme
+      - run: pnpm test:e2e:db --project=mobil-chromium
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

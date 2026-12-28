@@ -53,7 +53,7 @@ Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kö
 | `DATABASE_URL_DIRECT` | Havuz kapalıyken alınan doğrudan URI, yalnız migration işinde |
 | `TEST_DATABASE_URL` | Teste ayrılmış bağımsız veritabanı |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | 09'da güvenli oturum sırrı ve uygulama adresi |
-| `RESEND_API_KEY`, `EMAIL_FROM` | 09'da gerçek kod gönderimi için doğrulanmış gönderici |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | 09'da kodları gönderen Gmail hesabı ve uygulama şifresi |
 | `ABLY_API_KEY` | 12'de isteğe bağlı bildirim sağlayıcısı. Boşsa HTTP ile sürüm sorgulanır. |
 
 DB alanlarına yalnız bağlantı URI'si girilir. `psql` komutunu ve etrafındaki kabuk tırnaklarını ekleme. Bu paketi açmak veya repo testlerini çalıştırmak dış servise bağlanmaz.

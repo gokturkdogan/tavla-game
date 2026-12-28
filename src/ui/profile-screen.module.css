@@ -1,0 +1,87 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.avatars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border: 0;
+}
+
+.avatars legend {
+  padding: 0 0 var(--space-2);
+  font-weight: 600;
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--tap-target);
+  padding: 0.25rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.avatar img {
+  width: 100%;
+  max-width: 4rem;
+  height: auto;
+}
+
+/* Radyo bütün kutuyu kaplar, dokunma ve klavye tarayıcının kendi davranışıdır. */
+.avatar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.avatar:has(:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+/* Seçim yalnız renkle değil işaretle de görünür. */
+.avatar:has(:checked)::after {
+  content: '✓';
+  position: absolute;
+  right: 0.125rem;
+  bottom: 0.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.avatar:has(:focus-visible) {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.more {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 34rem) {
+  .avatars {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}
