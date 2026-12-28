@@ -13,7 +13,8 @@ const [target, ...rest] = process.argv.slice(2)
 const jobs: Record<string, () => Promise<number>> = {
   yerel: async () => vitest(await startLocal()),
   neon: async () => vitest(separateServer()),
-  e2e: async () => run('playwright', ['test', '--config', 'playwright.db.config.ts', ...rest], await appEnv()),
+  // Testler maçı sunucu işleviyle açar, bu yüzden Playwright süreci de sunucu koşuluyla çalışır.
+  e2e: async () => run('playwright', ['test', '--config', 'playwright.db.config.ts', ...rest], { ...await appEnv(), NODE_OPTIONS: '--conditions=react-server' }),
   dev: async () => run('next', ['dev', ...rest], await appEnv()),
 }
 

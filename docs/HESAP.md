@@ -45,6 +45,7 @@ Gönderim başarısızsa sunucu kaydında yalnız kod görünür.
 | Kod isteği | IP başına saatte 20 | aynı |
 | Giriş denemesi | IP başına 10 dakikada 30 | aynı |
 | Profil kaydı | Üye başına 10 dakikada 20 | aynı |
+| Maç komutu | Üye başına dakikada 120 | `src/server/match/api.ts` |
 
 Sayaçlar veritabanındadır, bütün sunucu örnekleri paylaşır. Adres ve IP yalnız gizli anahtarla özetlenmiş hâlde saklanır.
 

@@ -52,8 +52,8 @@ export function requireSameOrigin(request: Request, baseUrl: string): void {
   if (origin !== baseUrl && !local) throw new RequestError(403, 'beklenmeyen')
 }
 
-/** Tam olarak istenen metin alanlarını taşıyan küçük bir JSON gövdesi okur. Fazla veya eksik alan reddedilir. */
-export async function readFields<const Name extends string>(request: Request, names: readonly Name[]): Promise<Record<Name, string>> {
+/** Küçük bir JSON nesnesi okur. Alanları çağıran denetler. */
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
   const invalid = new RequestError(400, 'beklenmeyen')
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') throw new RequestError(415, 'beklenmeyen')
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) throw new RequestError(413, 'beklenmeyen')
@@ -66,9 +66,15 @@ export async function readFields<const Name extends string>(request: Request, na
     throw invalid
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw invalid
+  return body as Record<string, unknown>
+}
+
+/** Tam olarak istenen metin alanlarını taşıyan gövdeyi okur. Fazla veya eksik alan reddedilir. */
+export async function readFields<const Name extends string>(request: Request, names: readonly Name[]): Promise<Record<Name, string>> {
+  const body = await readJson(request)
   const entries = Object.entries(body)
   const complete = entries.length === names.length && entries.every(([name, value]) => names.some(expected => expected === name) && typeof value === 'string')
-  if (!complete) throw invalid
+  if (!complete) throw new RequestError(400, 'beklenmeyen')
   return body as Record<Name, string>
 }
 

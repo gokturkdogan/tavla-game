@@ -1,11 +1,12 @@
 import 'server-only'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { colors, encodeState, parseState, type Color, type WinKind } from '@/game'
+import { matchPolicy } from '@/match-policy'
 import type { Database, Transaction } from '@/server/db/client'
 import { matchEvents, matches, matchPlayers, playerSlots } from '@/server/db/schema'
 import { applyEvent, parseEvent, startPosition, type MatchEvent, type Position } from './events'
 
-const points = { normal: 1, mars: 2, katmerli: 3 } as const satisfies Record<WinKind, number>
+export const points = { normal: 1, mars: 2, katmerli: 3 } as const satisfies Record<WinKind, number>
 
 export type StoredMatch = Position & { readonly id: string; readonly revision: number; readonly deadlineAt: Date | null }
 
@@ -31,22 +32,41 @@ export async function createMatch(tx: Transaction, players: Readonly<Record<Colo
   return matchId
 }
 
-/** Maç satırını işlem bitene kadar kilitler. Aynı maça yazan her yol önce buradan geçer. */
-export async function lockMatch(tx: Transaction, id: string): Promise<StoredMatch | null> {
-  const [row] = await tx.select().from(matches).where(eq(matches.id, id)).for('update')
-  if (!row) return null
+/** Kaydı motorun türlerine çevirir. */
+export function toStored(row: typeof matches.$inferSelect): StoredMatch {
   const state = parseState(row.state)
   if (!state) throw new CorruptMatchError('Maç durumu okunamadı')
-  const { winner, winKind, endReason, revision, deadlineAt } = row
+  const { id, winner, winKind, endReason, revision, deadlineAt } = row
   const ending = winner && winKind && endReason ? { winner, kind: winKind, reason: endReason } : null
   return { id, state, ending, revision, deadlineAt }
 }
 
+/** Maç satırını işlem bitene kadar kilitler. Aynı maça yazan her yol önce buradan geçer. */
+export async function lockMatch(tx: Transaction, id: string): Promise<StoredMatch | null> {
+  const [row] = await tx.select().from(matches).where(eq(matches.id, id)).for('update')
+  return row ? toStored(row) : null
+}
+
+/** Milisaniyeye aşağı yuvarlanan veritabanı saati. Kilitle aynı sorguda okunmaz, orada bekleyişten önceki an gelebilir. */
+export const clock = sql<Date>`date_trunc('milliseconds', clock_timestamp())`.mapWith(matches.createdAt)
+
+export async function databaseNow(tx: Transaction): Promise<Date> {
+  const [row] = await tx.select({ now: clock }).from(sql`(select 1) as bir`)
+  return row!.now
+}
+
+/** Süre yalnız sıra el değiştirince baştan başlar. Zar atmak veya yeniden bağlanmak uzatmaz. */
+function nextDeadline(match: StoredMatch, { state, ending }: Position, now: Date): Date | null {
+  if (ending || !('player' in state)) return null
+  const sameTurn = 'player' in match.state && match.state.player === state.player
+  return sameTurn ? match.deadlineAt : new Date(now.getTime() + matchPolicy.turnSeconds * 1000)
+}
+
 /**
- * Kilitli maça olayları işler. Olaylar, yeni durum, sürüm, sonuç ve biten maçın yer kayıtları tek işlemde yazılır.
- * `deadlineAt` sıradaki turun son anıdır, maç biterse veya açılış sürerse kullanılmaz.
+ * Kilitli maça olayları işler. Olaylar, yeni durum, sürüm, son tarih, sonuç ve biten maçın yer kayıtları tek işlemde yazılır.
+ * `now` kilit alındıktan sonraki `databaseNow` değeridir.
  */
-export async function recordEvents(tx: Transaction, match: StoredMatch, events: readonly MatchEvent[], deadlineAt: Date): Promise<StoredMatch> {
+export async function recordEvents(tx: Transaction, match: StoredMatch, events: readonly MatchEvent[], now: Date): Promise<StoredMatch> {
   let position: Position = match
   for (const event of events) {
     const next = applyEvent(position, event)
@@ -55,7 +75,7 @@ export async function recordEvents(tx: Transaction, match: StoredMatch, events: 
   }
   const { state, ending } = position
   const revision = match.revision + events.length
-  const deadline = ending || state.phase === 'opening' ? null : deadlineAt
+  const deadlineAt = nextDeadline(match, position, now)
 
   await tx.insert(matchEvents).values(events.map((payload, index) => ({ matchId: match.id, revision: match.revision + index + 1, payload })))
   // Yer kaydı yalnız aktif maça bağlanabildiği için maç kapanmadan önce bırakılır.
@@ -63,13 +83,13 @@ export async function recordEvents(tx: Transaction, match: StoredMatch, events: 
   const updated = await tx.update(matches).set({
     revision,
     state: encodeState(state),
-    deadlineAt: deadline,
+    deadlineAt,
     ...(ending && {
       status: 'finished' as const, winner: ending.winner, winKind: ending.kind, points: points[ending.kind], endReason: ending.reason, finishedAt: sql`now()`,
     }),
   }).where(and(eq(matches.id, match.id), eq(matches.revision, match.revision))).returning({ id: matches.id })
   if (updated.length !== 1) throw new Error('Maç sürümü kilit altındayken değişti')
-  return { id: match.id, state, ending, revision, deadlineAt: deadline }
+  return { id: match.id, state, ending, revision, deadlineAt }
 }
 
 /** Maçı yalnız olaylardan yeniden kurar. Kayıtlı `state` ile aynı sonucu vermelidir. */

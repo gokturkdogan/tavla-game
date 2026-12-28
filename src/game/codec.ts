@@ -59,6 +59,13 @@ function parseStep(value: unknown): Step | null {
   return { from, to, die }
 }
 
+/** Bir turda en çok dört adım olur. Yasal olup olmadığına bakmaz. */
+export function parseSteps(value: unknown): Step[] | null {
+  if (!Array.isArray(value) || value.length > 4) return null
+  const steps = value.map(parseStep)
+  return steps.every(step => step !== null) ? steps : null
+}
+
 /** Yalnız biçimi denetler. Eylemin o anda yasal olup olmadığına `applyAction` karar verir. */
 export function parseAction(value: unknown): Action | null {
   if (!isFields(value)) return null
@@ -69,7 +76,6 @@ export function parseAction(value: unknown): Action | null {
   }
   if (!isColor(player)) return null
   if (type === 'roll') return isDice(dice) ? { type, player, dice: [dice[0], dice[1]] } : null
-  if (type !== 'turn' || !Array.isArray(value.steps) || value.steps.length > 4) return null
-  const steps = value.steps.map(parseStep)
-  return steps.every(step => step !== null) ? { type, player, steps } : null
+  const steps = type === 'turn' && parseSteps(value.steps)
+  return steps ? { type: 'turn', player, steps } : null
 }

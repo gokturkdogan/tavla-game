@@ -19,6 +19,8 @@ export const texts = {
 }
 
 export async function signIn(page: Page, email: string, t = texts.tr) {
+  // Her tarayıcı ayrı ağdan gelir. Yoksa bütün testler aynı IP'nin saatlik kod sınırını paylaşırdı.
+  await page.context().setExtraHTTPHeaders({ 'x-real-ip': `10.${[...randomBytes(3)].join('.')}` })
   await page.goto('/')
   await page.getByLabel(t.email).fill(email)
   await page.getByRole('button', { name: t.send }).click()

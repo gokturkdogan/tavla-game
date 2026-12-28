@@ -1,5 +1,6 @@
 'use client'
 
+import { matchPolicy } from '@/match-policy'
 import { LobbyScreen } from '@/ui/lobby-screen'
 
 const nothing = () => {}
@@ -9,7 +10,7 @@ export default function LobbyPreview() {
   return (
     <LobbyScreen
       player={{ name: 'Işıl Щукина', avatar: 'tilki' }}
-      turnSeconds={90}
+      turnSeconds={matchPolicy.turnSeconds}
       onQuickMatch={nothing}
       onPlayFriend={nothing}
       onOpenProfile={nothing}

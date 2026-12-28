@@ -50,6 +50,17 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - İstatistik için ayrı sayaç yok, biten maçlardan hesaplanır. Oda kodunun yalnız özeti saklanır.
 - Migration hiçbir derleme veya deploy adımına bağlı değildir. Hedef elle yazılır, tanınmayan nesne varsa yazma durur. Kurulum sırası `docs/VERITABANI.md`.
 
+## Maç sunucusu
+
+- İstemci yalnız niyet gönderir: `roll`, `submitTurn`, `resign`, `checkTimeout`. Her komut rastgele `commandId` ve `expectedRevision` taşır. Zar, tahta, puan veya saat alanı içeren istek 400 alır.
+- Sıra sabittir: üyelik, maç kilidi, makbuz, veritabanı saati, sürüm, süre, aşama ve sıra. Karar saf `decide` işlevindedir, yazma tek işlemdedir. Yanıt commit'ten sonra gider.
+- Yinelenen komut ve her ret (409, 422) maçın güncel görüntüsünü taşır. İstemci küçük `revision` değerini yok sayar. Makbuz yalnız uygulanan komuta yazılır.
+- Maç `startMatch` ile açılır. İki oyuncunun eşleşmesi hazır olmak sayılır, açılış zarları ve ilk süre aynı işlemde yazılır.
+- Tur süresi `src/match-policy.ts` içindedir (90 sn). Yalnız sıra el değiştirince yenilenir. Son tarihin kendisi geç sayılır. Geç hamle süre kaybını kaydettirir ve 409 alır.
+- Sürekli çalışan zamanlayıcı yoktur. Görünür istemci `checkTimeout` yollar, yeni eşleşme isteği önce `settleOverdue` çağırır. GET hiçbir şey yazmaz.
+- Teslim olan veya süresi dolan taraf hiç pul toplamadıysa mars, topladıysa normal kaybeder. Katmerli mars yalnız tahtada biten elde verilir.
+- Olmayan maç ile başkasının maçı aynı 404 yanıtını alır. Görüntüde kullanıcı kimliği ve e-posta yoktur. İstemciye son tarih değil kalan milisaniye gider.
+
 ## Üyelik
 
 - Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Dört dar rota (`/api/giris/kod`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.

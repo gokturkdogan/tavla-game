@@ -20,7 +20,7 @@ beforeEach(async () => {
 
 const play = (choose: (match: StoredMatch) => MatchEvent[]) => transact(db.app, async tx => {
   const match = await lockMatch(tx, matchId)
-  return recordEvents(tx, match!, choose(match!), deadline())
+  return recordEvents(tx, match!, choose(match!), new Date())
 })
 const row = async () => (await db.app.select().from(matches).where(eq(matches.id, matchId)))[0]!
 const eventCount = () => db.app.$count(matchEvents, eq(matchEvents.matchId, matchId))
@@ -66,7 +66,7 @@ describe('yarım kalan yazma', () => {
     const before = await row()
     const failed = transact(db.app, async tx => {
       const match = await lockMatch(tx, matchId)
-      const finished = await recordEvents(tx, match!, [{ type: 'resign', player: 'A', kind: 'normal' }], deadline())
+      const finished = await recordEvents(tx, match!, [{ type: 'resign', player: 'A', kind: 'normal' }], new Date())
       expect(finished.ending).not.toBeNull()
       throw new Error('commit öncesi çöktü')
     })

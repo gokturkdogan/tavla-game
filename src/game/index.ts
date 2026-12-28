@@ -1,6 +1,6 @@
 export { colors, countAt, initialBoard, opponent, pipCount, relative } from './board'
 export type { Board, Color, Dice, Die, Step } from './board'
-export { encodeState, isDie, parseAction, parseState, RULES_VERSION } from './codec'
+export { encodeState, isDie, parseAction, parseState, parseSteps, RULES_VERSION } from './codec'
 export { applyAction, initialState, replay } from './game'
 export type { Action, ActionResult, GameError, GameState, ReplayResult, Result, WinKind } from './game'
 export { legalTurns, playSteps } from './moves'

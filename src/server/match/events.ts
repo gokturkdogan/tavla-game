@@ -1,4 +1,4 @@
-import { applyAction, colors, initialState, opponent, parseAction, type Action, type Color, type GameState, type WinKind } from '@/game'
+import { applyAction, colors, initialState, opponent, parseAction, type Action, type Board, type Color, type GameState, type WinKind } from '@/game'
 
 /** Tahta dışı bitiş. `player` kaybeden taraftır, `kind` rakibin kazandığı puanı belirler. */
 export type EndEvent = { readonly type: 'resign' | 'timeout'; readonly player: Color; readonly kind: WinKind }
@@ -8,6 +8,12 @@ export type Ending = { readonly winner: Color; readonly kind: WinKind; readonly 
 export type Position = { readonly state: GameState; readonly ending: Ending | null }
 
 export const startPosition: Position = { state: initialState, ending: null }
+
+/**
+ * Teslim olan veya süresi dolan tarafın kaybı. Hiç pul toplamadıysa mars, topladıysa normal sayılır, böylece marstan
+ * teslim olarak kaçılamaz. Katmerli mars yalnız tahtada biten elde verilir.
+ */
+export const concededKind = (board: Board, loser: Color): WinKind => (board.off[loser] > 0 ? 'normal' : 'mars')
 
 /** Eylemi veya bitişi uygular. Bitmiş maçta ve kurala uymayan eylemde null döner. */
 export function applyEvent({ state, ending }: Position, event: MatchEvent): Position | null {
