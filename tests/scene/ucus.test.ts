@@ -45,8 +45,8 @@ const steps = starts.flatMap(([name, board]) => colors.flatMap(player => dice.fl
 /** Geçişi 10 ms'lik karelerle oynatır, bittiği anı döndürür. */
 function run(before: Board, after: Board, each: (now: number, all: Pose[]) => void): number {
   const { layer: pulls, meshes } = layer()
-  pulls.show(placeCheckers(before, 'A'), 0, false)
-  pulls.show(placeCheckers(after, 'A'), 0, true)
+  pulls.show(placeCheckers(before, 'A'), 0, 'kur')
+  pulls.show(placeCheckers(after, 'A'), 0, 'uc')
   for (let now = 0; ; now += 10) {
     pulls.update(now)
     each(now, poses(meshes))
@@ -89,7 +89,7 @@ describe('pul hareketi', () => {
 
   test('hareketsiz geçiş anında yerleşir, sürüklenen pul bırakılınca yerine döner', () => {
     const { layer: pulls, meshes } = layer()
-    pulls.show(placeCheckers(initialBoard, 'A'), 0, false)
+    pulls.show(placeCheckers(initialBoard, 'A'), 0, 'kur')
     pulls.update(0)
     const home = poses(meshes)
     pulls.drag('A', 8, new Vector3(1, 0.7, 1))
@@ -101,7 +101,7 @@ describe('pul hareketi', () => {
     expect(pulls.moving).toBe(false)
     expect(poses(meshes)).toEqual(home)
 
-    pulls.show(placeCheckers(steps[0]!.after, 'A'), 500, false)
+    pulls.show(placeCheckers(steps[0]!.after, 'A'), 500, 'koy')
     expect(pulls.moving).toBe(false)
   })
 })

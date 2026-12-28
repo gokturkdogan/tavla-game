@@ -42,6 +42,9 @@ export const mac = defineCatalog(
     vazgec: 'Vazgeç',
     kazandiA: 'Beyaz kazandı',
     kazandiB: 'Siyah kazandı',
+    kazandin: 'Kazandın',
+    kaybettin: 'Kaybettin',
+    rakipBulundu: 'Rakip bulundu',
     puan: { one: '{sayi} puan', other: '{sayi} puan' },
   },
   {
@@ -85,6 +88,9 @@ export const mac = defineCatalog(
     vazgec: 'Назад',
     kazandiA: 'Белые победили',
     kazandiB: 'Чёрные победили',
+    kazandin: 'Вы победили',
+    kaybettin: 'Вы проиграли',
+    rakipBulundu: 'Соперник найден',
     puan: { one: '{sayi} очко', few: '{sayi} очка', many: '{sayi} очков', other: '{sayi} очка' },
   },
 )

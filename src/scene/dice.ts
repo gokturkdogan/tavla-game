@@ -1,7 +1,8 @@
 import { Color, Matrix4, Mesh, Quaternion, RingGeometry, Vector3, type BufferGeometry, type Material, type Object3D } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Color as Side, Dice, Die } from '@/game'
-import { DIE_SIZE, faceNormals, restPoses, ROLL_MS, throwPose, tumble, variationOf, type DiePose } from './dice-motion'
+import { LATE_MS, type Contact } from './contact'
+import { DIE_SIZE, faceNormals, impacts, restPoses, ROLL_MS, throwPose, tumble, variationOf, type DiePose } from './dice-motion'
 import { MeshBuilder } from './mesh-builder'
 
 /** Bir atış. `id` her atışta değişir. Açılışta her zar başka renktedir. */
@@ -44,7 +45,7 @@ export function dieGeometry(body: string, pip: string): BufferGeometry {
 }
 
 type Look = Record<Side, { geometry: BufferGeometry; material: Material }>
-type Throw = { roll: Roll; start: [Quaternion, Quaternion]; at: number }
+type Throw = { roll: Roll; start: [Quaternion, Quaternion]; at: number; seen: number }
 
 /** İki zarın sahnedeki hali: yok, havada sonuç bekliyor, düşüyor veya duruyor. */
 export class DiceLayer {
@@ -52,7 +53,7 @@ export class DiceLayer {
   private waiting: number | null = null
   private thrown: Throw | null = null
 
-  constructor(scene: Object3D, private readonly look: Look) {
+  constructor(scene: Object3D, private readonly look: Look, private readonly touch: (contact: Contact) => void) {
     const die = () => {
       const mesh = new Mesh(look.A.geometry, look.A.material)
       mesh.castShadow = mesh.receiveShadow = true
@@ -88,12 +89,16 @@ export class DiceLayer {
     this.dress(colors)
   }
 
-  throw(roll: Roll, now: number, animate: boolean) {
+  /** `uc` atar, `koy` aynı sonucu hareketsiz verir ve teması bildirir, `kur` eski atışı sessizce yerine koyar. */
+  throw(roll: Roll, now: number, mode: 'uc' | 'koy' | 'kur') {
     const held = this.waiting === null ? 400 + (roll.id % 9) * 70 : now - this.waiting
     this.clear()
     this.dress(roll.colors)
-    if (animate) this.thrown = { roll, start: [tumble(0, held).rotation, tumble(1, held).rotation], at: now }
-    else this.settle(roll)
+    if (mode === 'uc') this.thrown = { roll, start: [tumble(0, held).rotation, tumble(1, held).rotation], at: now, seen: 0 }
+    else {
+      this.settle(roll)
+      if (mode === 'koy') this.meshes.forEach(({ position }, i) => this.touch({ kind: 'die', strength: 0.8 - i * 0.25, x: position.x, delay: i * 90 }))
+    }
   }
 
   clear() {
@@ -112,8 +117,15 @@ export class DiceLayer {
       return
     }
     if (!this.thrown) return
-    const { roll, start, at } = this.thrown
-    if (now - at >= ROLL_MS) return this.settle(roll)
-    for (const i of [0, 1] as const) this.place(i, throwPose(i, roll.dice[i], start[i], now - at, variationOf(roll.id, i)))
+    const { roll, start, at, seen } = this.thrown
+    const elapsed = now - at
+    this.thrown.seen = elapsed
+    for (const i of [0, 1] as const) {
+      // Seyrek karede üst üste binen çarpmalardan yalnız sonuncusu duyulur.
+      const impact = impacts(i).findLast(({ at }) => at > seen && at <= elapsed)
+      if (impact && elapsed - impact.at < LATE_MS) this.touch({ kind: 'die', strength: impact.strength, x: this.meshes[i].position.x })
+    }
+    if (elapsed >= ROLL_MS) return this.settle(roll)
+    for (const i of [0, 1] as const) this.place(i, throwPose(i, roll.dice[i], start[i], elapsed, variationOf(roll.id, i)))
   }
 }

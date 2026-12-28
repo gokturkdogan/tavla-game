@@ -1,12 +1,15 @@
 import { DynamicDrawUsage, type InstancedMesh, Vector3 } from 'three'
 import { colors, type Color as Side } from '@/game'
 import { checkerPose, contactMatrix, poseMatrix, type CheckerPose } from './checkers'
+import { LATE_MS, type Contact } from './contact'
 import { CHECKER, TABLE, type Placement, type Placements, type Spot } from './layout'
 
-type Flight = { side: Side; from: CheckerPose; to: Placement; start: number; duration: number; arc: number }
+type Flight = { side: Side; from: CheckerPose; to: Placement; start: number; duration: number; arc: number; contact: Contact }
 
 /** Bundan çok pul birden yer değiştiriyorsa bu bir hamle değil, yeni bir tahtadır. */
 const MAX_FLIGHTS = 3
+/** Çift zarla oynanan en kalabalık tur: dört pul ve dört kırık. */
+const MAX_TURN = 8
 const smooth = (t: number) => t * t * (3 - 2 * t)
 /** Dik kalkıp dik inen yay, pul yanındakinin içinden geçmeden havalanır. */
 const rise = (t: number) => 1 - (2 * t - 1) ** 4
@@ -19,7 +22,10 @@ export class CheckerLayer {
   private flights: Flight[] = []
   private held: { side: Side; placement: Placement; at: Vector3 | null } | null = null
 
-  constructor(private readonly meshes: Record<Side, InstancedMesh>, private readonly contacts: InstancedMesh) {
+  constructor(
+    private readonly meshes: Record<Side, InstancedMesh>, private readonly contacts: InstancedMesh,
+    private readonly touch: (contact: Contact) => void = () => {},
+  ) {
     for (const mesh of [meshes.A, meshes.B, contacts]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
       mesh.frustumCulled = false
@@ -56,11 +62,15 @@ export class CheckerLayer {
     const distance = Math.hypot(target.x - from.position.x, target.z - from.position.z)
     // Karşı sıraya geçen pul orta şeritteki zarların üstünden aşar.
     const crossing = from.position.z * target.z < 0 ? 0.4 : 0
-    return { side, from, to, start, duration: Math.min(280, 160 + distance * 11), arc: 0.52 + 0.03 * distance + crossing }
+    const contact: Contact = { kind: to.upright ? 'tray' : 'checker', strength: Math.min(1, 0.65 + distance * 0.04), x: to.x }
+    return { side, from, to, start, contact, duration: Math.min(280, 160 + distance * 11), arc: 0.52 + 0.03 * distance + crossing }
   }
 
-  /** Yeni yerleşime geçer. Yalnız yeri değişen pullar uçar, kırılan pul kıran pul inerken kalkar. */
-  show(next: Placements, now: number, animate: boolean) {
+  /**
+   * Yeni yerleşime geçer. `uc` yalnız yeri değişen pulları uçurur, kırılan pul kıran pul inerken kalkar.
+   * `koy` aynı hamleyi hareketsiz yapar, teması yine bildirir. `kur` hamle değil, yeni bir tahtadır.
+   */
+  show(next: Placements, now: number, mode: 'uc' | 'koy' | 'kur') {
     const flights: Flight[] = []
     const toBar: Flight[] = []
     const fromBar: Flight[] = []
@@ -82,10 +92,16 @@ export class CheckerLayer {
     // Kırma iki harekettir: kıran pul yaklaşınca kırılan kalkar. Geri alırken de sıra korunur.
     const second = toBar[0] ?? fromBar[0]
     const first = flights.find(flight => flight.side !== second?.side)
-    if (second && first) second.start += first.duration * 0.55
+    if (second && first) {
+      second.start += first.duration * 0.55
+      if (toBar.length > 0) first.contact = { ...first.contact, kind: 'hit', strength: 1 }
+    }
     this.placed = next
     this.held = null
-    this.flights = animate && flights.length <= MAX_FLIGHTS ? flights : []
+    this.flights = mode === 'uc' && flights.length <= MAX_FLIGHTS ? flights : []
+    // Birden çok pul birden konduysa tek temas yeter, kırma varsa o duyulur.
+    const loudest = flights.find(({ contact }) => contact.kind === 'hit') ?? flights[0]
+    if (mode === 'koy' && loudest && flights.length <= MAX_TURN) this.touch(loudest.contact)
   }
 
   /** Seçilen pulu yerinde hafifçe kaldırır. */
@@ -112,11 +128,17 @@ export class CheckerLayer {
     const { side, placement } = this.held
     const from = this.poseNow(side, placement, now)
     this.held = null
-    if (animate) this.flights.push(this.fly(side, from, placement, now))
+    if (!animate) return
+    const flight = this.fly(side, from, placement, now)
+    this.flights.push({ ...flight, contact: { ...flight.contact, strength: 0.4 } })
   }
 
   update(now: number) {
-    this.flights = this.flights.filter(({ start, duration }) => now < start + duration)
+    this.flights = this.flights.filter(({ start, duration, contact }) => {
+      const late = now - start - duration
+      if (late >= 0 && late < LATE_MS) this.touch(contact)
+      return late < 0
+    })
     const busy = new Set<Placement>(this.flights.map(({ to }) => to))
     if (this.held) busy.add(this.held.placement)
     let grounded = 0

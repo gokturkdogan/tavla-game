@@ -8,3 +8,11 @@
   font: inherit;
   font-size: 0.875rem;
 }
+
+/* Dar yan panelde rakibin adına yer kalsın, seçici yalnız okunu gösterir. */
+@media (min-aspect-ratio: 1/1) and (max-width: 64rem) {
+  .seat {
+    width: var(--tap-target);
+    color: transparent;
+  }
+}

@@ -33,6 +33,9 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Maç ekranı `src/ui/match/match-table.tsx`. Durumu, zarı ve pası dışarıdan alır, dışarıya yalnız "zar at" ve tamamlanmış tur verir. Yerel deneme `/onizleme/oyun` ve çevrimiçi maç aynı bileşeni kullanır.
 - Zar fizik değil, sonu belli harekettir. Üst yüz atıştan önce bilinir, sonuç gelmeden zar havada döner. Zarlar sağ kanadın orta şeridinde durur, buraya pul girmez.
 - Masada görünen her hareket `setPath` ile verilen ara tahtalardan türer. Zar, uçan pul inmeden atılmaz. Azaltılmış harekette geçişler anlıktır.
+- Sesler dosya değil, `src/audio/synth.ts` içindeki tariflerden cihazda üretilir. Web Audio bağlamı ilk dokunuşta kurulur, tek yönetici `src/audio/sound.ts`. Tercih `sedef-ses` anahtarıyla cihazda kalır, ortam sesi varsayılan kapalı.
+- Temas sesi hamle olayından değil, sahnedeki temastan doğar. Onayla geri gelen aynı tahta bu yüzden ikinci kez çalmaz. Sıra, eşleşme ve sonuç maç kimliği taşıyan anahtarla bir kez çalar. Duyulamayan ses biriktirilmez.
+- Sonuç, son pul masaya inince yazılır ve duyulur. Lobiden maça geçişte canlı masa, görselin yerinden ve merceğinden başlar (`table-handoff.ts`, `glideCamera`). Görselin çekim payı değişirse `PICTURE_PAD` de değişir.
 - En çok zar zorunluluğu son pulda da geçerlidir. 5. hanede tek pul ve 6-1 ile önce 1, sonra 6 oynanır, el yine o turda biter.
 - Kayıt biçimi `RULES_VERSION` taşır. `parseState` sonucu tahtadan yeniden hesaplar, kayıttaki puana güvenmez.
 

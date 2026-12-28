@@ -238,6 +238,8 @@ test.describe('azaltılmış hareketle', () => {
         }
       }
       if (await button(page, 'Hamleyi onayla').count() > 0) await button(page, 'Hamleyi onayla').click()
+      // Sonuç, son pul masaya inince yazılır.
+      await expect(button(page, 'Zar at').or(button(page, 'Tekrar oyna'))).toBeEnabled()
     }
     await expect(page.getByRole('heading', { name: /kazandı/ })).toBeVisible()
     await expect(page.getByText(/^(Beyaz|Siyah)0 adım$/)).toHaveCount(1)

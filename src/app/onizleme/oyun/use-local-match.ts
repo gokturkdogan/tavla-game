@@ -22,6 +22,7 @@ function randomDie(): Die {
 export function useLocalMatch(start: GameState, script: readonly Dice[], delay: number) {
   const [{ state, roll, notice, thrown }, setLocal] = useState<Local>({ state: start, roll: null, notice: null, thrown: 0 })
   const [waiting, setWaiting] = useState(false)
+  const [id] = useState(() => `yerel ${Math.random()}`)
 
   const act = (action: Action, next: Roll | null) => {
     const result = applyAction(state, action)
@@ -49,7 +50,7 @@ export function useLocalMatch(start: GameState, script: readonly Dice[], delay: 
   }, [waiting])
 
   return {
-    state, roll, notice, waiting,
+    id, state, roll, notice, waiting,
     onRoll: () => (delay > 0 ? setWaiting(true) : throwDice()),
     onSubmit: (steps: readonly Step[]) => { if (state.phase === 'move') act({ type: 'turn', player: state.player, steps }, roll) },
     onRestart: () => setLocal({ state: initialState, roll: null, notice: null, thrown }),

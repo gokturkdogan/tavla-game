@@ -1,13 +1,14 @@
 import {
-  AmbientLight, CylinderGeometry, DirectionalLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  AdditiveBlending, AmbientLight, CylinderGeometry, DirectionalLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
   Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three'
 import { brand } from '@/brand'
 import { opponent, type Board, type Color as Side } from '@/game'
-import { frameCamera, toPixels, type Frame, type View } from './camera'
+import { frameCamera, glideCamera, toPixels, type Frame, type PictureBox, type View } from './camera'
 import { CheckerLayer } from './checker-layer'
 import { checkerGeometry } from './checkers'
+import type { Contact } from './contact'
 import { DiceLayer, dieGeometry, type Roll } from './dice'
 import { studioEnvironment } from './environment'
 import { CHECKER, landing, outer, placeCheckers, spotCenter, TABLE, type Badge, type Spot } from './layout'
@@ -15,7 +16,7 @@ import { MarkLayer, noMarks, type Marks } from './marks'
 import { boardsBetween } from './path'
 import { createPicker } from './picking'
 import { buildTable } from './table'
-import { badgeTexture, feltTextures, pearlTexture, shadowTexture, woodTextures } from './textures'
+import { badgeTexture, feltTextures, glintTexture, pearlTexture, shadowTexture, woodTextures } from './textures'
 
 export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number }
 /** Sonuç bilinmiyorken zarlar bu renklerle havada döner. */
@@ -24,7 +25,8 @@ type Point = { x: number; y: number }
 /** Tüm ekran noktaları tarayıcı penceresine göredir, `clientX` ve `clientY` gibi. */
 export type TableScene = {
   /** Son öğe gösterilecek tahtadır. Ekrandaki tahtadan oraya ara tahtalar üzerinden, adım adım gidilir. */
-  setPath: (path: readonly Board[], viewer: Side) => void
+  /** `done` son pul inince bir kez çağrılır. */
+  setPath: (path: readonly Board[], viewer: Side, done?: () => void) => void
   setMarks: (marks: Marks, player: Side, hover?: Spot | null) => void
   /** `done` zarlar durunca bir kez çağrılır. Aynı `id` yeniden atılmaz. */
   setRoll: (roll: Roll | Waiting | null, animate: boolean, done?: () => void) => void
@@ -35,6 +37,10 @@ export type TableScene = {
   /** Sürüklenen pulu yerine geri uçurur. */
   release: () => void
   setFrame: (frame: Frame, view: View) => void
+  /** Masa lobideki görselin yerinden kendi yerine süzülür. Kutu pencereye göredir. */
+  enter: (from: PictureBox) => void
+  /** El bitince pirinç üzerinde bir kez dolaşan ışık. */
+  glint: () => void
   /** Son çizimin maliyeti. `frames` boşta artmamalıdır. */
   stats: () => SceneStats
   dispose: () => void
@@ -46,12 +52,18 @@ const BADGE = { pixels: 19, units: 0.78 }
 
 /** Sürüklenen pulun taban yüksekliği, duran zarların üstünden geçer. */
 const DRAG_HEIGHT = 0.7
+const ENTER_MS = 900
+const GLINT_MS = 1300
+/** Bandın masaya göre darlığı ve eğikliği. */
+const BAND = { narrow: 2.6, tilt: 0.35 }
+/** Pirincin durağan parlaklığı. */
+const SHINE = 0.85
 
 /**
  * Masayı verilen canvas'a kurar. Çizim yalnız bir şey değişince yapılır, React durumuna dokunmaz.
  * WebGL 2 yoksa null döner.
  */
-export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
+export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact: Contact) => void = () => {}): TableScene | null {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })
   if (!context) return null
 
@@ -98,7 +110,8 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
   add(table.felt, new MeshStandardMaterial({ color: '#215761', map: cloth.color, normalMap: cloth.normal, roughness: 1, envMapIntensity: 0.7, vertexColors: true }))
   add(table.red, new MeshStandardMaterial({ color: '#ab5238', map: wood.veneer, ...grain, roughness: 1.4 }))
   add(table.light, new MeshStandardMaterial({ color: '#cfb583', map: wood.veneer, ...grain, roughness: 1.4 }))
-  const brass = own(new MeshStandardMaterial({ color: brand.colors.pirinc, metalness: 1, roughness: 0.34 }))
+  // Pirincin yansıması kendi ortam haritasından gelir, el sonunda yalnız o döner.
+  const brass = own(new MeshStandardMaterial({ color: brand.colors.pirinc, metalness: 1, roughness: 0.34, envMap: environment.texture, envMapIntensity: SHINE }))
   add(table.brass, brass)
   add(table.dark, new MeshStandardMaterial({ color: '#4b3315', metalness: 1, roughness: 0.5 }))
   add(table.arrow, new MeshStandardMaterial({ color: brand.colors.pirinc, roughness: 0.75, transparent: true, opacity: 0.75, depthWrite: false }))
@@ -143,15 +156,25 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
   })), CHECKERS * 2))
   scene.add(contacts)
 
-  const pulls = new CheckerLayer(meshes, contacts)
+  const pulls = new CheckerLayer(meshes, contacts, onContact)
   const marks = new MarkLayer(scene)
   marks.resources.forEach(own)
   const dieMaterial = own(new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.2 }))
   const dice = new DiceLayer(scene, {
     A: { geometry: own(dieGeometry('#f3e7cf', '#1c1613')), material: dieMaterial },
     B: { geometry: own(dieGeometry('#2a1f1a', '#f3dfb4')), material: dieMaterial },
-  })
+  }, onContact)
   const picker = own(createPicker())
+
+  // Pirinç rengi ışık bandı, yalnız el bitince görünür. Boştayken çizim çağrısı eklemez.
+  const band = own(glintTexture())
+  band.matrixAutoUpdate = false
+  const sweep = add(new PlaneGeometry(outer.right - outer.left, outer.depth * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({
+    color: '#ffc887', map: band, transparent: true, opacity: 0.42, blending: AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false,
+  }), { receive: false })
+  sweep.position.set((outer.left + outer.right) / 2, TABLE.rimTop, 0)
+  sweep.renderOrder = 5
+  sweep.visible = false
 
   const key = new DirectionalLight('#fff0da', 3)
   key.position.set(-8, 15, -7)
@@ -177,17 +200,21 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
   let marked: { marks: Marks; player: Side; hover: Spot | null } = { marks: noMarks, player: 'A', hover: null }
   let rollId: number | null = null
   let rollDone: (() => void) | undefined
+  let pathDone: (() => void) | undefined
+  let entry: { from: PictureBox; start: number } | null = null
+  let glintStart: number | null = null
+  let look: View = 'capraz'
   /** Sıradaki atış, son pul inmeden başlamaz. */
-  let nextRoll: { roll: Roll; animate: boolean } | null = null
+  let nextRoll: { roll: Roll; mode: 'uc' | 'koy' | 'kur' } | null = null
   /** Bir şey yer değiştirdi, gölgeler ve pul matrisleri yenilenecek. */
   let stale = true
 
-  function showNext(now: number, animate: boolean) {
+  function showNext(now: number, mode: 'uc' | 'koy' | 'kur') {
     const board = queue.shift()!
     const before = pulls.placed.badges
     const known = shown.indexOf(board)
     shown = known >= 0 ? shown.slice(0, known + 1) : [...shown, board]
-    pulls.show(placeCheckers(board, viewer), now, animate)
+    pulls.show(placeCheckers(board, viewer), now, mode)
     const same = (a: Badge, b: Badge) => a.x === b.x && a.z === b.z && a.count === b.count
     setBadges(pulls.moving ? pulls.placed.badges.filter(badge => before.some(old => same(old, badge))) : pulls.placed.badges)
   }
@@ -197,11 +224,11 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
     pulls.update(now)
     if (moved && !pulls.moving) setBadges(pulls.placed.badges)
     if (!pulls.moving && queue.length > 0) {
-      showNext(now, true)
+      showNext(now, 'uc')
       pulls.update(now)
     }
     if (nextRoll && !pulls.moving) {
-      dice.throw(nextRoll.roll, now, nextRoll.animate)
+      dice.throw(nextRoll.roll, now, nextRoll.mode)
       nextRoll = null
     }
     dice.update(now)
@@ -210,9 +237,30 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
     marks.show(resting ? wanted : noMarks, hover, pulls.dragged, spot => pulls.top(player, spot), spot => landing(shown.at(-1)!, viewer, player, spot))
   }
 
+  /** Masadan bağımsız ışık ve kamera hareketleri. Sürüyorsa true. */
+  function direct(now: number): boolean {
+    if (entry && frame) {
+      const t = Math.min(1, (now - entry.start) / ENTER_MS)
+      glideCamera(camera, frame, look, entry.from, t * t * t * (t * (6 * t - 15) + 10))
+      sizeBadges()
+      if (t === 1) entry = null
+    }
+    if (glintStart !== null) {
+      const t = Math.min(1, (now - glintStart) / GLINT_MS)
+      brass.envMapRotation.y = t === 1 ? 0 : t * t * (3 - 2 * t) * 2 * Math.PI
+      brass.envMapIntensity = SHINE + 4 * Math.sin(Math.PI * t)
+      // Bant soldan girer, sağdan çıkar. Uçlarda masanın tamamen dışındadır.
+      band.matrix.set(BAND.narrow, BAND.tilt, 1.05 - (BAND.narrow + BAND.tilt + 1.1) * t * t * (3 - 2 * t), 0, 1, 0, 0, 0, 1)
+      sweep.visible = t < 1
+      if (t === 1) glintStart = null
+    }
+    return entry !== null || glintStart !== null
+  }
+
   const render = () => {
     request = 0
     if (!frame) return
+    const directing = direct(performance.now())
     const active = pulls.moving || queue.length > 0 || nextRoll !== null || dice.rolling
     if (active || stale) {
       stale = false
@@ -222,7 +270,12 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
     renderer.info.reset()
     renderer.render(scene, camera)
     frames++
-    if (active) invalidate()
+    if (active || directing) invalidate()
+    if (!pulls.moving && queue.length === 0 && pathDone) {
+      const done = pathDone
+      pathDone = undefined
+      done()
+    }
     if (!dice.rolling && !nextRoll && rollDone) {
       const done = rollDone
       rollDone = undefined
@@ -276,13 +329,14 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
   }
 
   return {
-    setPath(path, from) {
+    setPath(path, from, done) {
+      pathDone = done
       const turned = from !== viewer
       viewer = from
       for (const { side, disc } of markers) disc.material = markerMaterials[side === 1 ? viewer : opponent(viewer)]
       if (shown.length === 0 || turned || calm.matches) {
         queue = path.slice(-1)
-        showNext(performance.now(), false)
+        showNext(performance.now(), shown.length > 0 && !turned ? 'koy' : 'kur')
         shown = path
       } else {
         const steps = boardsBetween(shown, path)
@@ -303,7 +357,7 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
       const thrown = roll && 'id' in roll ? roll : null
       if (roll && 'waiting' in roll && !calm.matches) dice.wait(roll.waiting, performance.now())
       else if (!thrown) dice.clear()
-      else if (thrown.id !== rollId) nextRoll = { roll: thrown, animate: animate && !calm.matches }
+      else if (thrown.id !== rollId) nextRoll = { roll: thrown, mode: !animate ? 'kur' : calm.matches ? 'koy' : 'uc' }
       if (!thrown) nextRoll = null
       rollId = thrown?.id ?? null
       rollDone = done
@@ -341,7 +395,9 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
 
     setFrame(next, view) {
       if (next.width < 1 || next.height < 1) return
+      if (frame && (frame.width !== next.width || frame.height !== next.height)) entry = null
       frame = next
+      look = view
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
       renderer.setSize(next.width, next.height, false)
       frameCamera(camera, next, view)
@@ -349,6 +405,20 @@ export function createTableScene(canvas: HTMLCanvasElement): TableScene | null {
       // Boyut değişince tuval silinir, boş kare görünmesin diye hemen çizilir.
       cancelAnimationFrame(request)
       render()
+    },
+
+    enter(from) {
+      if (!frame || calm.matches) return
+      const box = canvas.getBoundingClientRect()
+      entry = { from: { ...from, left: from.left - box.left, top: from.top - box.top }, start: performance.now() }
+      cancelAnimationFrame(request)
+      render()
+    },
+
+    glint() {
+      if (calm.matches) return
+      glintStart = performance.now()
+      invalidate()
     },
 
     stats: () => ({

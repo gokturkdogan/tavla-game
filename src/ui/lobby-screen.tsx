@@ -8,6 +8,7 @@ import { Button } from './button'
 import styles from './lobby-screen.module.css'
 import { useText } from './locale-provider'
 import { Screen } from './screen'
+import { useSoundReady } from './use-sound'
 
 type Props = {
   player: { name: string; avatar: AvatarId }
@@ -20,6 +21,7 @@ type Props = {
 export function LobbyScreen({ player, turnSeconds, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
   const t = useText(lobi)
   const profile = useText(profil)
+  useSoundReady()
   return (
     <Screen
       title={t('baslik')}

@@ -55,6 +55,11 @@ function lift(progress: number): number {
   return 4 * bounce.height * t * (1 - t)
 }
 
+/** Zarın keçeye değdiği anlar ve şiddetleri. İki zarın süresi farklı olduğundan aralıklar düzensizdir. */
+const strengths = [1, 0.55, 0.3, 0.14]
+export const impacts = (index: 0 | 1): { at: number; strength: number }[] =>
+  [0.34, ...bounces.map(({ to }) => to)].map((progress, i) => ({ at: progress * lanes[index].duration, strength: strengths[i]! }))
+
 /** Sonuç beklenirken havada dönen zar. Yüz belli olmaz, süre sınırı yoktur. */
 export function tumble(index: 0 | 1, elapsed: number): DiePose {
   const { rest, travel, spin, pace } = lanes[index]

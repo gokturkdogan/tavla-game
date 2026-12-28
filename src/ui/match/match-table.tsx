@@ -1,29 +1,42 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { sound } from '@/audio/sound'
 import { countAt, opponent, pipCount, type Board, type Color, type GameState, type Step } from '@/game'
 import { mac } from '@/i18n/messages/mac'
 import { emptyDraft, reduceDraft, viewDraft, type Draft, type DraftEvent, type From, type To, type Turn } from '@/play/draft'
 import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { MarkKind } from '@/scene/marks'
+import type { Contact } from '@/scene/contact'
 import type { TableScene } from '@/scene/table-scene'
+import { Avatar } from '../avatar'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
+import { SoundMenu } from '../sound-menu'
 import { TableCanvas } from '../table-canvas'
+import { useSoundReady } from '../use-sound'
+import { contactSound, cueOf } from './cues'
 import { DiceTray } from './dice-tray'
+import { MatchIntro, type Players } from './match-intro'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
 import { spotOf } from './spots'
 import { useTableInput } from './use-table-input'
 
 type Props = {
+  /** Maçın kimliği. Ses olayları bununla bir kez sayılır. */
+  id: string
   /** Kararı verilmiş durum. Yerel denemede motor, çevrimiçinde sunucu üretir. */
   state: GameState
   /** Durumu doğuran son atış. */
   roll: Roll | null
   notice: 'esit' | 'pas' | null
   viewer: Color
+  /** Verilmezse oyuncular renkleriyle anılır. */
+  players?: Players
+  /** Maç yeni eşleşti, önce oyuncular tanıtılır. */
+  announce?: boolean
   /** Bu cihazdan oynanan renkler. */
   seats: readonly Color[]
   /** Zar istendi, sonucu henüz gelmedi. */
@@ -39,6 +52,8 @@ type Props = {
 
 /** Ana düğmenin işi değişince kısa süre kapalı kalır, çift dokunuş iki ayrı kararı vermesin. */
 const GUARD_MS = 300
+/** Oyuncuların tanıtıldığı süre. Masa bu sırada lobideki yerinden oyun yerine süzülür. */
+const INTRO_MS = 1900
 function useGuard(task: string): boolean {
   const [ready, setReady] = useState('')
   useEffect(() => {
@@ -48,13 +63,15 @@ function useGuard(task: string): boolean {
   return ready === task
 }
 
-function PlayerTag({ color, board, active }: { color: Color; board: Board; active: boolean }) {
+function PlayerTag({ color, board, active, players }: { color: Color; board: Board; active: boolean; players: Players | undefined }) {
   const t = useText(mac)
+  const player = players?.[color]
   return (
     <div className={styles.player} data-sirada={active}>
-      <span className={styles.disc} data-renk={color} aria-hidden="true" />
-      <span>
-        <strong>{t(`renk${color}`)}</strong>
+      {player && <Avatar id={player.avatar} name="" size={40} />}
+      <span className={styles.disc} data-renk={color} role={player && 'img'} aria-label={player && t(`renk${color}`)} aria-hidden={!player} />
+      <span className={styles.name}>
+        <strong>{player?.name ?? t(`renk${color}`)}</strong>
         <small>{t('kalanYol', { sayi: pipCount(board, color) })}</small>
       </span>
     </div>
@@ -64,18 +81,29 @@ function PlayerTag({ color, board, active }: { color: Color; board: Board; activ
 const winText = { normal: 'kazancNormal', mars: 'kazancMars', katmerli: 'kazancKatmerli' } as const
 
 /** Oynanan maç ekranı: masa, zarlar, taslak hamle ve onay. Zar, pas ve sonuç yalnız dışarıdan gelir. */
-export function MatchTable({ state, roll, notice, viewer, seats, waiting, onRoll, onSubmit, onRestart, menu, onScene }: Props) {
+export function MatchTable({ id, players, announce = false, state, roll, notice, viewer, seats, waiting, onRoll, onSubmit, onRestart, menu, onScene }: Props) {
   const t = useText(mac)
   const scene = useRef<TableScene | null>(null)
   const [restedRoll, setRestedRoll] = useState<number | null>(null)
   const [stored, setStored] = useState<{ roll: number; draft: Draft } | null>(null)
   const [pointed, setPointed] = useState<From | To | null>(null)
+  const [arrived, setArrived] = useState<Board | null>(null)
+  const [greeted, setGreeted] = useState(!announce)
+  useSoundReady()
+  useEffect(() => {
+    if (greeted) return
+    sound().play('eslesme', { key: `${id} eslesme` })
+    const timer = setTimeout(() => setGreeted(true), INTRO_MS)
+    return () => clearTimeout(timer)
+  }, [id, greeted])
+  // Tanıtım, masa ekrana gelmeden bitmez.
+  const introduced = greeted && (!announce || arrived !== null)
 
   const rolling = waiting || (roll !== null && roll.id !== restedRoll)
   const turn = useMemo((): Turn | null => (state.phase === 'move' ? state : null), [state])
   const draft = turn && stored && stored.roll === roll?.id ? stored.draft : emptyDraft
   const view = useMemo(() => turn && viewDraft(turn, draft), [turn, draft])
-  const mayPlay = !rolling && turn !== null && seats.includes(turn.player)
+  const mayPlay = introduced && !rolling && turn !== null && seats.includes(turn.player)
   const player = mayPlay ? turn.player : null
 
   const dispatch = (event: DraftEvent) => {
@@ -107,6 +135,21 @@ export function MatchTable({ state, roll, notice, viewer, seats, waiting, onRoll
     }
   }, [player, viewer, view, draft.choice, lit])
 
+  // Önce hamle görünür: sıra ve sonuç, son pul masaya inince duyurulur.
+  const landed = introduced && !rolling && arrived === path.at(-1)
+  const over = state.phase === 'over' && landed
+  const cue = landed ? cueOf(state, roll, seats) : null
+  const [cueKey, cueSound] = [cue && `${id} ${cue.key}`, cue?.sound]
+  useEffect(() => {
+    if (cueKey && cueSound) sound().play(cueSound, { key: cueKey, delay: 260 })
+  }, [cueKey, cueSound])
+  useEffect(() => {
+    if (over) scene.current?.glint()
+  }, [over])
+  const hear = ({ kind, strength, x, delay }: Contact) => {
+    sound().play(contactSound[kind], { strength, delay, pan: x / 16 })
+  }
+
   const connect = (table: TableScene | null) => {
     scene.current = table
     onScene?.(table)
@@ -118,8 +161,14 @@ export function MatchTable({ state, roll, notice, viewer, seats, waiting, onRoll
   const task = rolling ? 'bekle' : `${state.phase} ${roll?.id ?? 0}`
   const ready = useGuard(task)
 
+  const submit = () => {
+    sound().play('kabul')
+    onSubmit(draft.moves.flat())
+  }
+
   const status = () => {
     if (rolling) return t('zarlarHavada')
+    if (state.phase === 'over' && !over) return ''
     if (state.phase === 'over') return `${t(winText[state.result.kind])} · ${t('puan', { sayi: state.result.points })}`
     if (state.phase === 'opening') return t(notice === 'esit' ? 'esitAcilis' : 'acilis')
     if (state.phase === 'roll') return t(notice === 'pas' ? `pas${opponent(state.player)}` : `sira${state.player}`)
@@ -132,6 +181,8 @@ export function MatchTable({ state, roll, notice, viewer, seats, waiting, onRoll
 
   // Oynanan zarlar bir sonraki atışa kadar kalır. Oynandıysa hakları bitmiş, pasta ve eşitlikte duruyor görünür.
   const remaining = view?.remaining ?? (notice && roll ? [...roll.dice, ...(roll.dice[0] === roll.dice[1] ? roll.dice : [])] : [])
+  const won = state.phase === 'over' ? state.result.winner : null
+  const verdict = won && (seats.length > 1 ? t(`kazandi${won}`) : t(seats.includes(won) ? 'kazandin' : 'kaybettin'))
   return (
     <main className={styles.match}>
       <TableCanvas
@@ -141,44 +192,53 @@ export function MatchTable({ state, roll, notice, viewer, seats, waiting, onRoll
         roll={waiting ? { waiting: acting ? [acting, acting] : ['A', 'B'] } : roll}
         rested={!rolling}
         onRest={() => { if (roll) setRestedRoll(roll.id) }}
+        onArrive={setArrived}
+        onContact={hear}
         pointer={pointer}
         onScene={connect}
       />
       <header className={styles.top}>
-        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} />
-        {menu}
+        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} players={players} />
+        <div className={styles.menu}>
+          {menu}
+          <SoundMenu />
+        </div>
       </header>
       <section className={styles.panel}>
-        <div className={styles.row}>
-          <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} />
-          <DiceTray
-            roll={roll}
-            rolling={rolling}
-            remaining={remaining}
-            chosen={draft.die}
-            onChoose={mayPlay ? die => dispatch({ type: 'die', die }) : undefined}
-          />
-        </div>
-        {state.phase === 'over' && !rolling && <h1 className={styles.result}>{t(`kazandi${state.result.winner}`)}</h1>}
-        <p className={styles.status} role="status">
-          {!rolling && roll && <span className={styles.spoken}>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </span>}
-          {status()}
-        </p>
-        {player && view && !view.complete && (
-          <MoveOptions player={player} view={view} choice={draft.choice} dispatch={dispatch} onPoint={setPointed} />
+        {!introduced && players ? <MatchIntro players={players} viewer={viewer} /> : (
+          <>
+            <div className={styles.row}>
+              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} players={players} />
+              <DiceTray
+                roll={roll}
+                rolling={rolling}
+                remaining={remaining}
+                chosen={draft.die}
+                onChoose={mayPlay ? die => dispatch({ type: 'die', die }) : undefined}
+              />
+            </div>
+            {over && <h1 className={styles.result}>{verdict}</h1>}
+            <p className={styles.status} role="status">
+              {!rolling && roll && <span className={styles.spoken}>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </span>}
+              {status()}
+            </p>
+            {player && view && !view.complete && (
+              <MoveOptions player={player} view={view} choice={draft.choice} dispatch={dispatch} onPoint={setPointed} />
+            )}
+            <div className={styles.actions}>
+              {turn && mayPlay && <Button tone="ikincil" disabled={!started} onClick={() => dispatch({ type: 'undo' })}>{t('geriAl')}</Button>}
+              {turn && mayPlay && (
+                <Button tone="ana" disabled={!ready || !view?.complete} onClick={submit}>{t('hamleyiOnayla')}</Button>
+              )}
+              {(rolling || state.phase === 'opening' || state.phase === 'roll') && (
+                <Button tone="ana" disabled={!ready || !mayRoll} onClick={onRoll}>{t('zarAt')}</Button>
+              )}
+              {over && onRestart && (
+                <Button tone="ana" disabled={!ready} onClick={onRestart}>{t('tekrarOyna')}</Button>
+              )}
+            </div>
+          </>
         )}
-        <div className={styles.actions}>
-          {turn && mayPlay && <Button tone="ikincil" disabled={!started} onClick={() => dispatch({ type: 'undo' })}>{t('geriAl')}</Button>}
-          {turn && mayPlay && (
-            <Button tone="ana" disabled={!ready || !view?.complete} onClick={() => onSubmit(draft.moves.flat())}>{t('hamleyiOnayla')}</Button>
-          )}
-          {(rolling || state.phase === 'opening' || state.phase === 'roll') && (
-            <Button tone="ana" disabled={!ready || !mayRoll} onClick={onRoll}>{t('zarAt')}</Button>
-          )}
-          {state.phase === 'over' && !rolling && onRestart && (
-            <Button tone="ana" disabled={!ready} onClick={onRestart}>{t('tekrarOyna')}</Button>
-          )}
-        </div>
       </section>
     </main>
   )

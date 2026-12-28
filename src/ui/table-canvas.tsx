@@ -1,16 +1,18 @@
 'use client'
 
-import { useEffect, useEffectEvent, useRef, useState, type HTMLAttributes } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react'
 import type { Board, Color } from '@/game'
 import { hata } from '@/i18n/messages/hata'
 import { mac } from '@/i18n/messages/mac'
-import type { View } from '@/scene/camera'
+import type { PictureBox, View } from '@/scene/camera'
+import type { Contact } from '@/scene/contact'
 import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { Marks } from '@/scene/marks'
 import type { TableScene, Waiting } from '@/scene/table-scene'
 import { useText } from './locale-provider'
 import styles from './table-canvas.module.css'
+import { takeTable } from './table-handoff'
 
 type PointerHandlers = Pick<HTMLAttributes<HTMLElement>, `onPointer${'Down' | 'Move' | 'Up' | 'Cancel' | 'Leave'}` | 'onLostPointerCapture'>
 type Props = {
@@ -25,6 +27,9 @@ type Props = {
   rested?: boolean
   /** Zarlar durunca, masa açılamadıysa hemen çağrılır. */
   onRest?: () => void
+  /** Son pul inince, masa açılamadıysa hemen çağrılır. */
+  onArrive?: (board: Board) => void
+  onContact?: (contact: Contact) => void
   pointer?: PointerHandlers
   /** Yalnız ölçüm ve test içindir. Sahne kapanınca null gelir. */
   onScene?: (scene: TableScene | null) => void
@@ -37,13 +42,23 @@ const MAX_RESTARTS = 3
  * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
  * Three.js ilk gösterimde ayrı parça olarak iner.
  */
-export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, pointer, onScene }: Props) {
+export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, onArrive, onContact, pointer, onScene }: Props) {
   const t = useText(mac)
   const errorText = useText(hata)
   const host = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<TableScene | null>(null)
   const [failed, setFailed] = useState(false)
   const [restarts, setRestarts] = useState(0)
+  /** Lobiden devralınan görsel. Sahne hazır olana kadar masanın yerini tutar, sonra canlı masaya dönüşür. */
+  const [picture, setPicture] = useState<PictureBox | null>(null)
+  const heard = useEffectEvent((contact: Contact) => onContact?.(contact))
+
+  useLayoutEffect(() => {
+    const box = takeTable()
+    // İlk boyamadan önce yerleşir, lobi ile maç arasında boş kare görünmez.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (box) setPicture(box)
+  }, [])
 
   useEffect(() => {
     // Bırakılan WebGL bağlamı aynı canvas'ta yeniden açılamaz, bu yüzden her kurulum kendi canvas'ını getirir.
@@ -57,7 +72,7 @@ export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null,
     }
     import('@/scene/table-scene').then(({ createTableScene }) => {
       if (closed) return
-      created = createTableScene(canvas)
+      created = createTableScene(canvas, contact => heard(contact))
       if (!created) return setFailed(true)
       canvas.addEventListener('webglcontextlost', lost)
       host.current?.append(canvas)
@@ -71,13 +86,16 @@ export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null,
     }
   }, [restarts])
 
+  const arrived = useEffectEvent((board: Board) => onArrive?.(board))
+
   useEffect(() => {
     onScene?.(scene)
   }, [scene, onScene])
 
   useEffect(() => {
-    scene?.setPath(path, viewer)
-  }, [scene, path, viewer])
+    if (scene) scene.setPath(path, viewer, () => arrived(path.at(-1)!))
+    else if (failed) arrived(path.at(-1)!)
+  }, [scene, failed, path, viewer])
 
   const settled = useEffectEvent(() => onRest?.())
   const throwNow = useEffectEvent((table: TableScene) => table.setRoll(roll, !rested, settled))
@@ -106,6 +124,11 @@ export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null,
     return () => observer.disconnect()
   }, [scene, view])
 
+  const glide = useEffectEvent((table: TableScene) => { if (picture) table.enter(picture) })
+  useEffect(() => {
+    if (scene) glide(scene)
+  }, [scene])
+
   return (
     <div
       ref={host}
@@ -117,7 +140,11 @@ export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null,
       onContextMenu={pointer && (event => event.preventDefault())}
       {...pointer}
     >
-      {!scene && <p className={styles.note} role="status">{failed ? errorText('masaAcilmadi') : t('masaKuruluyor')}</p>}
+      {picture && !failed && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={styles.picture} src="/brand/masa.webp" alt="" style={picture} data-gitti={scene !== null} onTransitionEnd={() => setPicture(null)} />
+      )}
+      {(failed || (!scene && !picture)) && <p className={styles.note} role="status">{failed ? errorText('masaAcilmadi') : t('masaKuruluyor')}</p>}
     </div>
   )
 }

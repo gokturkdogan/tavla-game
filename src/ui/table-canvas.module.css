@@ -22,6 +22,18 @@
   height: 100%;
 }
 
+/* Lobideki görselin aynısı, aynı yerde. Altındaki canlı masa aynı açıdan başlar. */
+.picture {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 0.25s linear;
+}
+
+.picture[data-gitti='true'] {
+  opacity: 0;
+}
+
 .note {
   max-width: 24rem;
   color: var(--color-text-muted);

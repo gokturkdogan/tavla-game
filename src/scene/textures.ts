@@ -121,6 +121,21 @@ export function shadowTexture(inside: number): DataTexture {
   return map
 }
 
+/** El sonunda masanın üstünden geçen ışık bandı. Kenarları saydamdır, kaydırılınca bant dışarıda kalır. */
+export function glintTexture(): DataTexture {
+  const size = 128
+  const data = new Uint8Array(size * 4).fill(255)
+  for (let x = 0; x < size; x++) {
+    const away = Math.abs((x + 0.5) / size * 2 - 1)
+    data[x * 4 + 3] = Math.round(255 * (0.6 * clamp(1 - away) ** 2 + 0.4 * clamp(1 - away * 5) ** 2))
+  }
+  data[3] = data[size * 4 - 1] = 0
+  const map = new DataTexture(data, size, 1, RGBAFormat)
+  map.minFilter = map.magFilter = LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
 /** Yığın sayısı rozeti: petrol zemin, pirinç çerçeve, sedef rakam. */
 export function badgeTexture(count: number, colors: { back: string; line: string; text: string }): CanvasTexture {
   const canvas = document.createElement('canvas')
