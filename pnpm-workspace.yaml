@@ -1,0 +1,4 @@
+# pnpm bu Node sürümünü projeye özel indirir. Makinedeki varsayılan Node değişmez.
+useNodeVersion: 26.15.1
+savePrefix: ''
+strictPeerDependencies: true

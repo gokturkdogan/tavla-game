@@ -1,6 +1,6 @@
 # Sedef · 3D tavla
 
-Claude Code için başlangıç reposu. **Oyun geliştirmesi FAZ 02'de başlar.** Bu pakette proje kuralları, 16 uygulanabilir faz promptu ve bağımlılık gerektirmeyen kurulum testleri var.
+Türkçe ve Rusça, mobil öncelikli tavla PWA'sı. Claude Code ile 16 fazda geliştirilir. Güncel ilerleme [STATE](docs/STATE.md) kaydındadır.
 
 ## İlk kullanacağın komut
 
@@ -58,15 +58,25 @@ Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kö
 
 DB alanlarına yalnız bağlantı URI'si girilir. `psql` komutunu ve etrafındaki kabuk tırnaklarını ekleme. Bu paketi açmak veya repo testlerini çalıştırmak dış servise bağlanmaz.
 
-## Yerel kontroller
+## Yerel komutlar
 
-Kök dizinde, paket kurmadan çalıştırabilirsin.
+pnpm 10 kurulu olsun. İlk kurulumda pnpm, projeye özel Node 26 LTS sürümünü kendisi indirir. Makinedeki varsayılan Node değişmez. Sır veya hesap gerekmez.
 
 ```sh
-node scripts/repo-check.mjs
-node --test scripts/repo.test.mjs
-node scripts/faz.mjs --list
-node scripts/faz.mjs 01
+pnpm install
+pnpm exec playwright install chromium webkit   # yalnız ilk E2E öncesi
+pnpm dev                                       # http://localhost:3000
 ```
 
-Bu denetimler depo düzenini ve faz seçimini sınar. Çalışan oyunun, gerçek cihazların veya Claude Code arayüzündeki komut kaydının testi sonraki adımlardadır.
+| Komut | İş |
+| --- | --- |
+| `pnpm check` | Repo denetimi, betik testleri, lint, tür ve birim testleri |
+| `pnpm lint` · `pnpm typecheck` · `pnpm test` | Tek tek kalite kontrolleri |
+| `pnpm build` · `pnpm start` | Üretim derlemesi ve yerelde sunma |
+| `pnpm test:e2e` | Üretim derlemesiyle mobil Chromium ve WebKit. Tek tarayıcı için `--project=mobil-chromium` |
+| `pnpm test:repo` · `pnpm repo:check` | Betik testleri ve depo düzeni |
+| `pnpm phase 03` | Tek fazın metni |
+
+Kalite komutları `scripts/ozet.mjs` üzerinden çalışır. Başarıda kısa özet, hatada ilk anlamlı bölüm görünür. Tüm çıktı `.artifacts/log/` altında, E2E raporu `.artifacts/playwright-report/` altındadır.
+
+`node scripts/repo-check.mjs` ve `node scripts/faz.mjs 01` paket kurmadan da çalışır.

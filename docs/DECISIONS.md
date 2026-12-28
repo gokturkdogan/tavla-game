@@ -16,6 +16,13 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
 - Dikey ve yatay telefonda oynanır. Çevrimdışı ekran desteklenir. Canlı maç bağlantı ister.
 
+## Teknik temel
+
+- Node 26 LTS ve pnpm 10. Node sürümü `pnpm-workspace.yaml`, pnpm sürümü `package.json` içinde sabit. Vercel ikisini de destekler.
+- TypeScript 6.0 ve ESLint 9. Next lint eklentileri TypeScript 7 ve ESLint 10'u henüz tam desteklemiyor. Destek gelince yükselt.
+- Dil URL'de değil, `sedef-dil` çerezinde. Seçim yoksa tarayıcı dili, o da yoksa TR. Dil değişince sayfa yenilenmez.
+- Sunucu modülleri `server-only` ve lint sınırıyla istemciden ayrı. `src/game` React, Next ve Three içe aktaramaz.
+
 ## Sır yönetimi
 
 Paylaşılan eski bağlantıyı kullanma. Neon rolünün parolası yenilendikten sonra bağlantıları yalnız gizli ortam değişkenlerinden al. Başlangıç şablonunda gerçek sunucu, kullanıcı ve parola bulunmaz.

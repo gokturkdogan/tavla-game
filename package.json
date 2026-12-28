@@ -2,12 +2,39 @@
   "name": "sedef-tavla",
   "version": "0.1.0",
   "private": true,
-  "description": "Sedef · Türkçe ve Rusça mobil 3D tavla PWA başlangıç deposu",
-  "engines": { "node": ">=22" },
+  "description": "Sedef · Türkçe ve Rusça mobil 3D tavla PWA",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
-    "phase": "node scripts/faz.mjs",
+    "dev": "next dev",
+    "start": "next start",
+    "build": "node scripts/ozet.mjs build next build",
+    "lint": "node scripts/ozet.mjs lint eslint --max-warnings 0 .",
+    "typecheck": "node scripts/ozet.mjs typecheck \"next typegen && tsc --noEmit\"",
+    "test": "node scripts/ozet.mjs test vitest run",
+    "test:e2e": "node scripts/ozet.mjs test-e2e playwright test",
+    "test:repo": "node scripts/ozet.mjs test-repo node --test \"scripts/*.test.mjs\"",
     "repo:check": "node scripts/repo-check.mjs",
-    "check": "node scripts/repo-check.mjs",
-    "test:repo": "node --test scripts/repo.test.mjs"
+    "check": "pnpm -s repo:check && pnpm -s test:repo && pnpm -s lint && pnpm -s typecheck && pnpm -s test",
+    "phase": "node scripts/faz.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   }
 }

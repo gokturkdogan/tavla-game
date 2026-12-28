@@ -1,0 +1,87 @@
+import { expect, test } from '@playwright/test'
+
+const sizes = [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]
+
+test.describe('Türkçe tarayıcı', () => {
+  test.use({ locale: 'tr-TR' })
+
+  test('UTF-8, doğru dil ve yalnız yerel kaynaklar', async ({ page, baseURL }) => {
+    const external: string[] = []
+    const problems: string[] = []
+    page.on('request', request => {
+      if (!request.url().startsWith(baseURL!) && !request.url().startsWith('data:')) external.push(request.url())
+    })
+    page.on('pageerror', error => problems.push(error.message))
+
+    const response = await page.goto('/')
+    expect(response?.status()).toBe(200)
+    expect(response?.headers()['content-type']).toMatch(/charset=utf-8/i)
+    expect(await response?.text()).toContain('<html lang="tr">')
+    await expect(page).toHaveTitle('Sedef · Tavla')
+    await expect(page.getByText('İki kişilik tavla, telefonunda.')).toBeVisible()
+    expect(external).toEqual([])
+    expect(problems).toEqual([])
+  })
+
+  test('dil seçimi sayfa yenilenmeden değişir ve saklanır', async ({ page }) => {
+    await page.goto('/')
+    await page.evaluate(() => { document.body.dataset.iz = 'aynı sayfa' })
+    await page.getByRole('button', { name: 'Русский' }).click()
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+    await expect(page).toHaveTitle('Sedef · Нарды')
+    await expect(page.getByRole('group', { name: 'Язык' })).toBeVisible()
+    await expect(page.locator('body')).toHaveAttribute('data-iz', 'aynı sayfa')
+
+    const response = await page.reload()
+    expect(await response?.text()).toContain('<html lang="ru">')
+    await expect(page.getByRole('button', { name: 'Русский' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+test.describe('Rusça tarayıcı', () => {
+  test.use({ locale: 'ru-RU' })
+
+  test('Rusça açılır, telefon boyutlarında taşmaz', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+    for (const size of sizes) {
+      await page.setViewportSize(size)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(overflow, `${size.width}×${size.height}`).toBeLessThanOrEqual(0)
+      for (const button of await page.getByRole('button').all()) {
+        await expect(button).toBeInViewport({ ratio: 1 })
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+    }
+  })
+})
+
+test.describe('desteklenmeyen dil', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('Türkçeye döner', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
+  })
+})
+
+test('çentikli ekranda içerik güvenli alanda kalır', async ({ page, browserName }) => {
+  await page.goto('/')
+  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/)
+  test.skip(browserName !== 'chromium', 'Çentik taklidi yalnız Chromium CDP ile yapılabiliyor.')
+
+  const main = page.getByRole('main')
+  const padding = () => main.evaluate(element => {
+    const style = getComputedStyle(element)
+    return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat)
+  })
+  const [top = 0, right = 0, bottom = 0, left = 0] = await padding()
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, right: 12, bottom: 34, left: 12 } })
+  await expect.poll(padding).toEqual([top + 47, right + 12, bottom + 34, left + 12])
+})
