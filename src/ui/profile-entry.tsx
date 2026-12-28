@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import type { AvatarId } from '@/avatars'
 import { send } from './api'
+import { MatchHistory } from './match-history'
 import { ProfileScreen } from './profile-screen'
 
 /** Profil ekranını sunucuya bağlar. `editing` kapalıysa üye ilk kez ad seçiyordur ve aynı adreste kalır. */
@@ -26,6 +27,8 @@ export function ProfileEntry({ initial, editing = false }: { initial: { name: st
         if (!failed) leave()
         return failed
       }}
-    />
+    >
+      {editing && <MatchHistory />}
+    </ProfileScreen>
   )
 }

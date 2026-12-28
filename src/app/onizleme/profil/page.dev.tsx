@@ -1,5 +1,6 @@
 'use client'
 
+import { MatchHistory } from '@/ui/match-history'
 import { ProfileScreen } from '@/ui/profile-screen'
 
 /** Yalnız geliştirmede açılan profil yerleşimi. Hiçbir şey kaydedilmez, her kayıt "ad alınmış" döner. */
@@ -10,6 +11,8 @@ export default function ProfilePreview() {
       onBack={() => {}}
       save={async () => ({ key: 'adAlinmis' })}
       signOut={async () => ({ key: 'baglanti' })}
-    />
+    >
+      <MatchHistory />
+    </ProfileScreen>
   )
 }

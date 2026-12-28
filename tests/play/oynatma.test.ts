@@ -48,7 +48,7 @@ describe('kaydedilmiş sonucu oynatma', () => {
     const { state, roll, last } = playback.shown
     expect({ state, roll, last }).toEqual({ state: view(3).state, roll: view(3).roll, last: view(3).last })
     playback = settle(playback)
-    expect(playback.shown).toEqual(view(4))
+    expect(playback.shown).toMatchObject(view(4))
     expect(settle(playback)).toMatchObject({ moving: false, still: false })
   })
 
@@ -84,7 +84,7 @@ describe('kaydedilmiş sonucu oynatma', () => {
     expect(back.still).toBe(true)
     const live = receive(settle(back), view(5), since(4, 5))
     expect(live).toMatchObject({ still: false, moving: true })
-    expect(live.shown).toEqual(view(5))
+    expect(live.shown).toMatchObject(view(5))
   })
 
   it('gizlenince yarım kalan kareler de geçmiştir', () => {
@@ -105,7 +105,30 @@ describe('kaydedilmiş sonucu oynatma', () => {
         for (let i = pick.die(); i > 2; i--) playback = settle(playback)
       }
       while (playback.moving) playback = settle(playback)
-      expect(playback.shown).toEqual(view(40))
+      expect(playback.shown).toMatchObject(view(40))
     }
+  })
+
+  it('hamleyi adım adım taşır: ilk tahta önceki an, son tahta sunucununki, her adım tek pul oynatır', () => {
+    let turns = 0
+    for (let revision = 2; revision < 40; revision++) {
+      const event = since(revision, revision + 1)[0]!
+      const { shown } = receive(rested(revision), view(revision + 1), [event])
+      if (event.type !== 'turn') {
+        expect(shown.path).toBeUndefined()
+        continue
+      }
+      turns++
+      expect(shown.path).toHaveLength(event.steps.length + 1)
+      expect([shown.path!.at(0), shown.path!.at(-1)]).toEqual([view(revision).state.board, view(revision + 1).state.board])
+      for (const [index, board] of shown.path!.slice(1).entries()) expect(board).not.toEqual(shown.path![index])
+    }
+    expect(turns).toBeGreaterThan(10)
+  })
+
+  it('adımları sunucunun tahtasına uymayan hamlede yol uydurmaz', () => {
+    const revision = Array.from({ length: 38 }, (_, index) => index + 2).find(at => since(at, at + 1)[0]!.type === 'turn')!
+    const bad = { type: 'turn', player: 'A', steps: [{ from: 24, die: 1, to: 1 }] } as unknown as MatchEvent
+    expect(receive(rested(revision), view(revision + 1), [bad]).shown.path).toBeUndefined()
   })
 })

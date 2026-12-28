@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, type Ref } from 'react'
 import { sound } from '@/audio/sound'
 import { ortak } from '@/i18n/messages/ortak'
 import { useLocale, useText } from './locale-provider'
@@ -13,10 +13,8 @@ const channels = [['master', 'genelSes'], ['effects', 'efektSesi'], ['ambience',
 /** Ses düğmesi ve ayarları. Simge kapalıyken çizgiyle de ayrılır, yalnız renge dayanmaz. */
 export function SoundMenu() {
   const t = useText(ortak)
-  const { locale } = useLocale()
   const settings = useSoundSettings()
   const dialog = useRef<HTMLDialogElement>(null)
-  const percent = new Intl.NumberFormat(locale, { style: 'percent' })
   const silent = settings.muted || settings.master === 0
   return (
     <>
@@ -26,38 +24,48 @@ export function SoundMenu() {
           {silent ? <path d="m16 9.5 5 5m0-5-5 5" /> : <path d="M15.5 9a4.5 4.5 0 0 1 0 6m2.7-8.7a8.3 8.3 0 0 1 0 11.4" />}
         </svg>
       </button>
-      <Sheet ref={dialog} title={t('sesAyarlari')}>
-        <label className={styles.mute}>
-          <span>{t('seslerAcik')}</span>
+      <SoundSheet ref={dialog} />
+    </>
+  )
+}
+
+export function SoundSheet({ ref }: { ref: Ref<HTMLDialogElement> }) {
+  const t = useText(ortak)
+  const { locale } = useLocale()
+  const settings = useSoundSettings()
+  const percent = new Intl.NumberFormat(locale, { style: 'percent' })
+  return (
+    <Sheet ref={ref} title={t('sesAyarlari')}>
+      <label className={styles.mute}>
+        <span>{t('seslerAcik')}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={!settings.muted}
+          onChange={event => {
+            sound().change({ muted: !event.target.checked })
+            sound().play('pul')
+          }}
+        />
+      </label>
+      {channels.map(([channel, name]) => (
+        <label key={channel} className={styles.level}>
+          <span>{t(name)}</span>
+          <span className={styles.value} aria-hidden="true">{percent.format(settings[channel])}</span>
           <input
-            type="checkbox"
-            role="switch"
-            checked={!settings.muted}
-            onChange={event => {
-              sound().change({ muted: !event.target.checked })
-              sound().play('pul')
-            }}
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            disabled={settings.muted}
+            value={Math.round(settings[channel] * 100)}
+            aria-valuetext={percent.format(settings[channel])}
+            onChange={event => sound().change({ [channel]: Number(event.target.value) / 100 })}
+            // Bırakınca örnek ses, yeni düzey hemen duyulur.
+            onPointerUp={() => { if (channel !== 'ambience') sound().play('pul') }}
           />
         </label>
-        {channels.map(([channel, name]) => (
-          <label key={channel} className={styles.level}>
-            <span>{t(name)}</span>
-            <span className={styles.value} aria-hidden="true">{percent.format(settings[channel])}</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              disabled={settings.muted}
-              value={Math.round(settings[channel] * 100)}
-              aria-valuetext={percent.format(settings[channel])}
-              onChange={event => sound().change({ [channel]: Number(event.target.value) / 100 })}
-              // Bırakınca örnek ses, yeni düzey hemen duyulur.
-              onPointerUp={() => { if (channel !== 'ambience') sound().play('pul') }}
-            />
-          </label>
-        ))}
-      </Sheet>
-    </>
+      ))}
+    </Sheet>
   )
 }

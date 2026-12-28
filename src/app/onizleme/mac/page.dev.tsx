@@ -1,7 +1,7 @@
 'use client'
 
 import { use } from 'react'
-import { initialBoard } from '@/game'
+import { initialBoard, type Board, type Color } from '@/game'
 import type { MatchView, Rematch } from '@/play/match-view'
 import { OnlineMatch } from '@/ui/match/online-match'
 
@@ -12,7 +12,15 @@ const match: MatchView = {
   last: { type: 'turn', player: 'B', steps: [] },
   roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
 }
+const board = (points: Record<number, number>, bar: [number, number], off: [number, number]): Board => ({
+  points: Array.from({ length: 24 }, (_, i) => points[i + 1] ?? 0), bar: { A: bar[0], B: bar[1] }, off: { A: off[0], B: off[1] },
+})
+const broken = board({ 24: 1, 13: 5, 8: 3, 6: 5, 1: -2, 12: -5, 17: -3, 19: -5 }, [1, 0], [0, 0])
+const racing = board({ 6: 2, 5: 3, 3: 2, 1: 1, 19: -4, 21: -2, 24: -3 }, [0, 0], [7, 6])
 const states: Record<string, Partial<MatchView>> = {
+  acilis: { state: { phase: 'move', board: initialBoard, player: 'A', dice: [6, 4] }, last: { type: 'opening', dice: { A: 6, B: 4 } }, roll: { id: 4, dice: [6, 4], colors: ['A', 'B'] } },
+  pas: { state: { phase: 'roll', board: broken, player: 'B' }, last: { type: 'roll', player: 'A', dice: [6, 6] }, roll: { id: 4, dice: [6, 6], colors: ['A', 'A'] } },
+  toplama: { state: { phase: 'move', board: racing, player: 'B', dice: [6, 6] }, last: { type: 'roll', player: 'B', dice: [6, 6] }, roll: { id: 4, dice: [6, 6], colors: ['B', 'B'] }, remainingMs: 12_000 },
   sira: {},
   rakip: { state: { phase: 'roll', board: initialBoard, player: 'B' }, last: { type: 'turn', player: 'A', steps: [] } },
   hamle: { state: { phase: 'move', board: initialBoard, player: 'A', dice: [3, 1] }, last: { type: 'roll', player: 'A', dice: [3, 1] }, roll: { id: 4, dice: [3, 1], colors: ['A', 'A'] } },
@@ -22,7 +30,8 @@ const states: Record<string, Partial<MatchView>> = {
 
 /** Yalnız geliştirmede açılan çevrimiçi maç ekranı. Sunucu yoktur, testler yanıtları kendisi verir. Örnek: /onizleme/mac?durum=sure&rakip=accepted */
 export default function MatchPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { durum = 'sira', rakip } = use(searchParams)
+  const { durum = 'sira', rakip, koltuk } = use(searchParams)
+  const seat: Color = koltuk === 'B' ? 'B' : 'A'
   const rematch = rakip ? { accepted: false, rival: rakip as Rematch['rival'], matchId: null } : null
-  return <OnlineMatch live={false} initial={{ ...match, ...states[durum] }} initialRematch={rematch} />
+  return <OnlineMatch live={false} initial={{ ...match, ...states[durum], seat }} initialRematch={rematch} />
 }

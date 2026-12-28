@@ -1,16 +1,19 @@
-import { applyAction } from '@/game'
+import { applyAction, playSteps, type Board, type GameState } from '@/game'
 import type { MatchEvent, MatchView } from './match-view'
 
 /** Sırada bekleyebilecek en çok hareket. Daha geride kalan ekran aradakileri oynatmaz, son duruma geçer. */
 export const MAX_FRAMES = 4
+
+/** `path`: hamle öncesinden son tahtaya kadar her adım. Rakibin pulları bu sırayla oynar. */
+export type Frame = MatchView & { readonly path?: readonly Board[] }
 
 /**
  * Ekranda görünen an ile sunucudan bilinen son an arasındaki kareler. Rakip iki sorgu arasında zar atıp oynadıysa
  * ikisi de sırayla görünür. Gösterim karar vermez: komutlar her zaman `latest` sürümüyle gider.
  */
 export type Playback = {
-  readonly shown: MatchView
-  readonly next: readonly MatchView[]
+  readonly shown: Frame
+  readonly next: readonly Frame[]
   /** `shown` hareketini henüz bitirmedi. */
   readonly moving: boolean
   /** `shown` geçmişten devralındı. Zar atılmaz, pul uçmaz, ses çalmaz. */
@@ -18,22 +21,35 @@ export type Playback = {
 }
 
 export const startPlayback = (shown: MatchView): Playback => ({ shown, next: [], moving: true, still: false })
-export const latest = ({ shown, next }: Playback): MatchView => next.at(-1) ?? shown
+export const latest = ({ shown, next }: Playback): Frame => next.at(-1) ?? shown
+
+function pathOf(state: GameState, event: MatchEvent): { path?: readonly Board[] } {
+  if (event.type !== 'turn' || state.phase !== 'move') return {}
+  const { board, player, dice } = state
+  const path = [board]
+  for (let count = 1; count <= event.steps.length; count++) {
+    const played = playSteps(board, player, dice, event.steps.slice(0, count))
+    if (!played.ok) return {}
+    path.push(played.draft.board)
+  }
+  return { path }
+}
 
 /** Aradaki olayları motorla yeniden kurar. Son kare her zaman sunucunun kendi görüntüsüdür. Olay eksik veya uyumsuzsa yalnız o kalır. */
-function framesBetween(from: MatchView, to: MatchView, events: readonly MatchEvent[]): MatchView[] {
+function framesBetween(from: MatchView, to: MatchView, events: readonly MatchEvent[]): Frame[] {
   if (events.length !== to.revision - from.revision) return [to]
-  const frames: MatchView[] = []
+  const frames: Frame[] = []
   let { state, roll } = from
   for (const [index, event] of events.slice(0, -1).entries()) {
     const result = 'kind' in event ? null : applyAction(state, event)
     if (!result?.ok) return [to]
+    const path = pathOf(state, event)
     state = result.state
     const revision = from.revision + index + 1
     if (event.type === 'roll') roll = { id: revision, dice: event.dice, colors: [event.player, event.player] }
-    frames.push({ ...to, revision, state, roll, last: event, ending: null, remainingMs: null })
+    frames.push({ ...to, ...path, revision, state, roll, last: event, ending: null, remainingMs: null })
   }
-  return [...frames, to]
+  return [...frames, { ...to, ...pathOf(state, events.at(-1)!) }]
 }
 
 /**

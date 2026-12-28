@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { avatarIds, type AvatarId } from '@/avatars'
 import { avatarNames } from '@/i18n/avatar-names'
 import type { Locale } from '@/i18n/locale'
@@ -23,10 +23,12 @@ type Props = {
   onBack?: () => void
   save: (profile: ProfileInput) => Promise<Failure | null>
   signOut: () => Promise<Failure | null>
+  /** Formun altındaki bölüm. */
+  children?: ReactNode
 }
 
 /** Ad ve avatar. Dil ve ses tercihleri üst çubuktadır, dil kaydedince profile de yazılır. */
-export function ProfileScreen({ initial, onBack, save, signOut }: Props) {
+export function ProfileScreen({ initial, onBack, save, signOut, children }: Props) {
   const t = useText(profil)
   const { locale } = useLocale()
   const [avatar, setAvatar] = useState(initial.avatar)
@@ -91,6 +93,7 @@ export function ProfileScreen({ initial, onBack, save, signOut }: Props) {
         {onBack && <Button tone="ikincil" disabled={pending} onClick={onBack}>{t('geri')}</Button>}
         <Button tone="ikincil" disabled={pending} onClick={() => run(signOut)}>{t('cikis')}</Button>
       </div>
+      {children}
     </Screen>
   )
 }

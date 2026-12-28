@@ -1,8 +1,10 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { useEffect, useEffectEvent } from 'react'
 import type { Place } from '@/play/match-view'
 import type { Player } from '../profile-button'
+import { justSignedIn } from '../session-notes'
 import { FriendScreen, InviteScreen } from './friend-screens'
 import { LobbyScreen } from './lobby-screen'
 import { inviteCode, useRoomCode } from './stores'
@@ -16,6 +18,14 @@ export function LobbyEntry({ player, place: initial, live, friend = false }: { p
   const invite = inviteCode.useValue()
   const roomCode = useRoomCode(place.kind === 'room' ? place.id : '')
   const shared = { failure, busy }
+
+  // Giriş biter bitmez süren maça dönülür. Lobiye kendi isteğiyle gelen oyuncu yerinde kalır.
+  const arrive = useEffectEvent(() => {
+    const fresh = justSignedIn.read() !== null
+    justSignedIn.write(null)
+    if (fresh && initial.kind === 'match') lobby.enter(initial.id)
+  })
+  useEffect(() => arrive(), [])
 
   async function join(code: string) {
     const failed = await lobby.join(code)

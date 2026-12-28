@@ -4,6 +4,9 @@ import { livePolicy } from './policy'
 /** Bildirim kanalı. `up` abonelik kurulunca, `down` kopunca çağrılır. Dönen işlev bağlantıyı kapatır. */
 export type Connect = (on: { up: () => void; down: () => void; notice: (notice: Notice) => void }) => () => void
 
+/** `weak`: yanıt gecikti veya tek istek kayboldu, oyun sürer. `lost`: üst üste yanıt yok, yeniden bağlanılıyor. */
+export type Health = 'ok' | 'weak' | 'lost'
+
 export type FeedOptions<Answer> = {
   /** Günceli oturumla korunan uçtan çeker. Ağ veya sunucu yanıt vermediyse null döner. */
   readonly load: () => Promise<Answer | null>
@@ -11,8 +14,8 @@ export type FeedOptions<Answer> = {
   readonly apply: (answer: Answer, resumed: boolean) => void
   /** Bildirim ekranın bildiğinden yeniyse true. Yinelenen ve geciken bildirim sorgu açmaz. */
   readonly isNews: (notice: Notice) => boolean
-  /** Bağlantı kopunca false, ilk başarılı yanıtta true. */
-  readonly onHealth: (online: boolean) => void
+  /** Yalnız değişince çağrılır. İlk başarılı yanıtta `ok` olur. */
+  readonly onHealth: (health: Health) => void
   /** Yoksa temel mod: yalnız düzenli sorgu. */
   readonly connect: Connect | null
   readonly everyMs: number | null
@@ -54,6 +57,13 @@ export function createFeed<Answer>({ load, apply, isNews, onHealth, connect, eve
   let due: number | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let release: (() => void)[] = []
+  let health: Health | null = null
+
+  function report(next: Health) {
+    if (next === health) return
+    health = next
+    onHealth(next)
+  }
 
   const jittered = (ms: number) => ms * (1 + (2 * browser.random() - 1) * livePolicy.jitter)
 
@@ -75,7 +85,9 @@ export function createFeed<Answer>({ load, apply, isNews, onHealth, connect, eve
     }
     loading = true
     due = null
+    const slow = setTimeout(() => { if (active && health !== 'lost') report('weak') }, livePolicy.slowMs)
     const answer = await load().catch(() => null)
+    clearTimeout(slow)
     loading = false
     lastDone = Date.now()
     if (!active) return
@@ -87,12 +99,12 @@ export function createFeed<Answer>({ load, apply, isNews, onHealth, connect, eve
     if (answer === null) {
       failures++
       // Tek kayıp istek kopma sayılmaz.
-      if (failures > 1) onHealth(false)
+      if (health !== 'lost') report(failures > 1 ? 'lost' : 'weak')
     } else {
       failures = 0
       const resumed = away
       away = false
-      onHealth(true)
+      report('ok')
       apply(answer, resumed)
     }
     const repeat = again && answer !== null
@@ -119,7 +131,7 @@ export function createFeed<Answer>({ load, apply, isNews, onHealth, connect, eve
         },
         focused: () => { if (!loading && Date.now() - lastDone > FOCUS_GAP_MS) void pull() },
         online: retryNow,
-        offline: () => onHealth(false),
+        offline: () => report('lost'),
       })]
       if (connect) {
         release.push(connect({

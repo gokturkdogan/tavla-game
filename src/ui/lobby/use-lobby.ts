@@ -4,6 +4,7 @@ import { livePolicy } from '@/live/policy'
 import { lobbyPolicy } from '@/lobby-policy'
 import type { Place } from '@/play/match-view'
 import { call, signedOut, unanswered, type Failure } from '../api'
+import { sessionLost } from '../session-notes'
 import { useFeed } from '../use-feed'
 import { keepRoomCode } from './stores'
 
@@ -26,6 +27,11 @@ export function useLobby(initial: Place, live: boolean) {
   const confirmed = useRef(false)
   const waiting = place.kind === 'queue' || place.kind === 'room'
 
+  function leaveForLogin() {
+    sessionLost.write('1')
+    router.refresh()
+  }
+
   function enter(id: string) {
     setEntering(true)
     router.push(`/mac/${id}`)
@@ -40,7 +46,7 @@ export function useLobby(initial: Place, live: boolean) {
     live,
     everyMs: waiting && !entering ? livePolicy.waitMs : null,
     isNews: () => !entering,
-    onHealth: online => { if (!online && waiting) setFailure({ key: 'baglanti' }) },
+    onHealth: health => { if (health === 'lost' && waiting) setFailure({ key: 'baglanti' }) },
     load: async () => {
       const started = changes.current
       const renew = place.kind === 'queue' && place.remainingMs <= RENEW_MS + 1_000
@@ -50,7 +56,7 @@ export function useLobby(initial: Place, live: boolean) {
     apply: ({ started, next, failed }) => {
       if (started !== changes.current || entering) return
       if (!next) {
-        if (signedOut(failed)) router.refresh()
+        if (signedOut(failed)) leaveForLogin()
         else if (waiting) setFailure(failed)
         return
       }
@@ -76,7 +82,7 @@ export function useLobby(initial: Place, live: boolean) {
     confirmed.current = true
     setBusy(false)
     setFailure(failed)
-    if (signedOut(failed)) router.refresh()
+    if (signedOut(failed)) leaveForLogin()
     if (next?.kind === 'room' && data.code) keepRoomCode(next.id, data.code)
     if (next?.kind === 'match' && !failed) enter(next.id)
     else if (next) {

@@ -4,8 +4,9 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } 
 import { sound } from '@/audio/sound'
 import { countAt, opponent, pipCount, type Board, type Color, type GameState, type Step } from '@/game'
 import { mac } from '@/i18n/messages/mac'
-import type { MatchView } from '@/play/match-view'
+import type { TurnClock } from '@/live/turn-clock'
 import { emptyDraft, reduceDraft, viewDraft, type Draft, type DraftEvent, type From, type To, type Turn } from '@/play/draft'
+import type { MatchView } from '@/play/match-view'
 import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { MarkKind } from '@/scene/marks'
@@ -14,9 +15,9 @@ import type { TableScene } from '@/scene/table-scene'
 import { Avatar } from '../avatar'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
-import { SoundMenu } from '../sound-menu'
 import { TableCanvas } from '../table-canvas'
 import { useSoundReady } from '../use-sound'
+import { Clock } from './clock'
 import { contactSound, cueOf } from './cues'
 import { DiceTray } from './dice-tray'
 import { MatchIntro, type Players } from './match-intro'
@@ -30,6 +31,8 @@ type Props = {
   id: string
   /** Kararı verilmiş durum. Yerel denemede motor, çevrimiçinde sunucu üretir. */
   state: GameState
+  /** Durumu doğuran hamlenin adımları, hamle öncesinden son tahtaya. Verilirse pullar sırayla oynar. */
+  route?: readonly Board[]
   /** Sunucunun verdiği sürüm. Hareketi bitince ekrana yazılır, iki cihazın eşitliği buradan denetlenir. */
   revision?: number
   /** Durumu doğuran son atış. */
@@ -51,8 +54,10 @@ type Props = {
   ending?: MatchView['ending']
   /** Onaylanan hamle gönderildi, yanıtı henüz gelmedi. */
   sending?: boolean
-  /** Bağlantı yok. Taslak durur ama yeni karar alınmaz. */
-  offline?: boolean
+  /** Şu an yeni karar alınmaz: bağlantı yok veya teslim yolda. Taslak durur. */
+  locked?: boolean
+  /** Süresi işleyen oyuncu. */
+  clock?: { readonly seat: Color; readonly time: TurnClock } | null
   /** Durum geçmişten devralındı: zar atılmaz, pul uçmaz, ses çalmaz. */
   still?: boolean
   /** Görünen durumun zarı durdu ve pulları indi. */
@@ -63,7 +68,7 @@ type Props = {
   /** Sonuç duyurulunca düğmelerin yerine geçen eylemler. */
   after?: ReactNode
   /** Üst şeridin sağındaki denetimler. */
-  menu?: ReactNode
+  menu: ReactNode
   onScene?: (scene: TableScene | null) => void
 }
 
@@ -80,17 +85,36 @@ function useGuard(task: string): boolean {
   return ready === task
 }
 
-function PlayerTag({ color, board, active, players }: { color: Color; board: Board; active: boolean; players: Players | undefined }) {
+/** Tahtada tek bakışta sayılmayan pullar. Simge şekliyle ayrılır, adı ekran okuyucuya yazılır. */
+function Count({ name, count, children }: { name: string; count: number; children: ReactNode }) {
+  if (count === 0) return null
+  return (
+    <span className={styles.count} role="img" aria-label={name}>
+      <svg viewBox="0 0 16 16" aria-hidden="true">{children}</svg>
+      <b aria-hidden="true">{count}</b>
+    </span>
+  )
+}
+
+function PlayerTag({ color, board, active, won, players }: { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined }) {
   const t = useText(mac)
   const player = players?.[color]
+  const [broken, off] = [board.bar[color], board.off[color]]
   return (
     <div className={styles.player} data-sirada={active}>
       {player && <Avatar id={player.avatar} name="" size={40} />}
       <span className={styles.disc} data-renk={color} role={player && 'img'} aria-label={player && t(`renk${color}`)} aria-hidden={!player} />
-      <span className={styles.name}>
-        <strong>{player?.name ?? t(`renk${color}`)}</strong>
-        <small>{t('kalanYol', { sayi: pipCount(board, color) })}</small>
-      </span>
+      <div className={styles.name}>
+        <strong>
+          {won && <svg className={styles.crown} viewBox="0 0 20 16" role="img" aria-label={t('galip')}><path d="M2 14h16l1-10-5 4-4-7-4 7-5-4z" /></svg>}
+          <span>{player?.name ?? t(`renk${color}`)}</span>
+        </strong>
+        <small>
+          <span>{t('kalanYol', { sayi: pipCount(board, color) })}</span>
+          <Count name={t('kirikSayisi', { sayi: broken })} count={broken}><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM9.5 1.8 6.5 6l3.5 2.5-2.5 5.8" /></Count>
+          <Count name={t('toplananSayisi', { sayi: off })} count={off}><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" /></Count>
+        </small>
+      </div>
     </div>
   )
 }
@@ -99,7 +123,7 @@ const endText = { resign: ['teslimOldun', 'rakipTeslim'], timeout: ['surenDoldu'
 const winText = { normal: 'kazancNormal', mars: 'kazancMars', katmerli: 'kazancKatmerli' } as const
 
 /** Oynanan maç ekranı: masa, zarlar, taslak hamle ve onay. Zar, pas ve sonuç yalnız dışarıdan gelir. */
-export function MatchTable({ id, players, announce = false, state, revision, roll, notice, viewer, seats, waiting, ending = null, sending = false, offline = false, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
+export function MatchTable({ id, players, announce = false, state, route, revision, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
   const t = useText(mac)
   const scene = useRef<TableScene | null>(null)
   // Süren maça dönünce son atış yeniden atılmaz, zarlar yerinde durur.
@@ -126,7 +150,7 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
   const draft = turn && stored && stored.roll === roll?.id ? stored.draft : emptyDraft
   const view = useMemo(() => turn && viewDraft(turn, draft), [turn, draft])
   const mayPlay = introduced && !rolling && turn !== null && seats.includes(turn.player)
-  const frozen = sending || offline
+  const frozen = sending || locked
   const player = mayPlay && !frozen ? turn.player : null
 
   const dispatch = (event: DraftEvent) => {
@@ -139,7 +163,7 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
     targetsOf: from => (turn ? viewDraft(turn, { ...draft, selected: from, choice: null }).targets : []),
   })
 
-  const path = useMemo(() => view?.path ?? [state.board], [view, state.board])
+  const path = useMemo(() => view?.path ?? route ?? [state.board], [view, route, state.board])
   const lit: Spot | null = player && pointed !== null ? spotOf(player, pointed) : hover
   const marks = useMemo(() => {
     const color = player ?? viewer
@@ -187,7 +211,7 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
   }
 
   const acting = !ended && (state.phase === 'roll' || state.phase === 'move') ? state.player : null
-  const mayRoll = !rolling && !ended && !offline && (state.phase === 'opening' || (state.phase === 'roll' && seats.includes(state.player)))
+  const mayRoll = !rolling && !ended && !frozen && (state.phase === 'opening' || (state.phase === 'roll' && seats.includes(state.player)))
   const started = draft.moves.length > 0
   const task = rolling ? 'bekle' : `${ended ? 'over' : state.phase} ${roll?.id ?? 0}`
   const ready = useGuard(task)
@@ -199,7 +223,14 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
 
   /** Tek renkten oynayan oyuncuya renk değil, sıranın kimde olduğu söylenir. */
   const turnText = (color: Color) => t(seats.length > 1 ? `sira${color}` : seats.includes(color) ? 'siraSende' : 'siraRakipte')
-  const passText = (color: Color) => t(seats.length > 1 ? `pas${color}` : seats.includes(color) ? 'pasSen' : 'pasRakip')
+  /** Pas kendiliğinden geçer, oyuncu nedenini okur: kırık pul giremedi veya oynanacak hamle yok. */
+  const passText = (color: Color) => {
+    if (seats.length > 1) return t(`pas${color}`)
+    const shut = state.board.bar[color] > 0
+    return seats.includes(color) ? t(shut ? 'pasSenKapali' : 'pasSen') : t(shut ? 'pasRakipKapali' : 'pasRakip')
+  }
+  /** Açılışın iki zarı ayrı renktedir. Kazanan onları oynar, yeniden atmaz. */
+  const opened = roll !== null && roll.colors[0] !== roll.colors[1] && seats.length === 1
   const status = () => {
     if (rolling && !problem) return t('zarlarHavada')
     if (result) {
@@ -211,7 +242,10 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
     if (sending) return t('gonderiliyor')
     if (state.phase === 'opening') return t(notice === 'esit' ? 'esitAcilis' : 'acilis')
     if (state.phase === 'roll') return notice === 'pas' ? passText(opponent(state.player)) : turnText(state.player)
-    if (!mayPlay || !view) return turn ? turnText(turn.player) : ''
+    if (!turn || !roll) return ''
+    // Zarlar alt satırda durur, kime ait olduklarını yazı söyler.
+    if (!mayPlay || !view) return opened ? t('acilisRakip') : t('rakipOynuyor', { ilk: roll.dice[0], ikinci: roll.dice[1] })
+    if (opened && !started && view.selected === null) return t('acilisSen')
     if (draft.choice) return t('nasilOynansin')
     if (view.complete) return t('turTamam')
     if (view.selected === 'bar') return t('onceKirik')
@@ -239,17 +273,17 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
         onScene={connect}
       />
       <header className={styles.top}>
-        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} players={players} />
+        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} />
         <div className={styles.menu}>
+          {clock?.seat === opponent(viewer) && <Clock time={clock.time} own={false} />}
           {menu}
-          <SoundMenu />
         </div>
       </header>
       <section className={styles.panel}>
         {!introduced && players ? <MatchIntro players={players} viewer={viewer} /> : (
           <>
-            <div className={styles.row}>
-              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} players={players} />
+            <div className={`${styles.row} ${styles.own}`}>
+              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} />
               <DiceTray
                 roll={roll}
                 rolling={rolling}
@@ -259,19 +293,22 @@ export function MatchTable({ id, players, announce = false, state, revision, rol
               />
             </div>
             {over && <h1 className={styles.result}>{verdict}</h1>}
-            <p className={styles.status} role="status">
-              {!rolling && roll && <span className={styles.spoken}>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </span>}
-              {status()}
-            </p>
+            <div className={styles.row}>
+              <p className={styles.status} role="status">
+                {!rolling && roll && <span className={styles.spoken}>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </span>}
+                {status()}
+              </p>
+              {clock?.seat === viewer && <Clock time={clock.time} own />}
+            </div>
             {player && view && !view.complete && (
               <MoveOptions player={player} view={view} choice={draft.choice} dispatch={dispatch} onPoint={setPointed} />
             )}
             <div className={styles.actions}>
-              {turn && mayPlay && <Button tone="ikincil" disabled={!started || frozen} onClick={() => dispatch({ type: 'undo' })}>{t('geriAl')}</Button>}
-              {turn && mayPlay && (
+              {mayPlay && <Button tone="ikincil" disabled={!started || frozen} onClick={() => dispatch({ type: 'undo' })}>{t('geriAl')}</Button>}
+              {mayPlay && (
                 <Button tone="ana" disabled={!ready || frozen || !view?.complete} onClick={submit}>{t('hamleyiOnayla')}</Button>
               )}
-              {!ended && (rolling || state.phase === 'opening' || state.phase === 'roll') && (
+              {!ended && !mayPlay && (
                 <Button tone="ana" disabled={!ready || !mayRoll} onClick={onRoll}>{t('zarAt')}</Button>
               )}
               {over && onRestart && (

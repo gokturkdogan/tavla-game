@@ -20,6 +20,12 @@
   color: var(--color-text);
 }
 
+.tehlike {
+  border-color: var(--color-error);
+  background: var(--brand-kiremit);
+  color: #fff6e6;
+}
+
 .button:active {
   filter: brightness(0.92);
 }

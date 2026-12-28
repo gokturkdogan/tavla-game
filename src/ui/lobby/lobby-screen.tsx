@@ -6,10 +6,11 @@ import type { Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
 import { ProfileButton, type Player } from '../profile-button'
+import { Rules } from '../rules'
 import { Screen } from '../screen'
 import { SoundMenu } from '../sound-menu'
 import { useSoundReady } from '../use-sound'
-import { Rules } from './rules'
+import styles from './lobby.module.css'
 import { StatusText } from './status-text'
 
 type Props = {
@@ -38,7 +39,7 @@ export function LobbyScreen({ player, failure = null, busy = false, onReturn, on
           <Button tone="ikincil" disabled={busy} onClick={onPlayFriend}>{t('arkadasinlaOyna')}</Button>
         </>
       )}
-      <Rules />
+      <Rules className={styles.quiet} />
     </Screen>
   )
 }

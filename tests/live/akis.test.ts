@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFeed, type Browser, type Connect } from '@/live/feed'
+import { createFeed, type Browser, type Connect, type Health } from '@/live/feed'
 import type { Notice } from '@/live/notice'
 import { livePolicy } from '@/live/policy'
 
@@ -15,7 +15,7 @@ function setup({ channel = false, everyMs = 2_000, random = 0.5 }: { channel?: b
   let known = 0
   const waiting: ((value: number | null) => void)[] = []
   const applied: [number, boolean][] = []
-  const health: boolean[] = []
+  const health: Health[] = []
   const load = vi.fn(() => new Promise<number | null>(resolve => { waiting.push(resolve) }))
   const feed = createFeed<number>({
     load,
@@ -24,7 +24,7 @@ function setup({ channel = false, everyMs = 2_000, random = 0.5 }: { channel?: b
       applied.push([revision, resumed])
     },
     isNews: notice => notice.type === 'match' && notice.revision > known,
-    onHealth: online => { if (health.at(-1) !== online) health.push(online) },
+    onHealth: next => { health.push(next) },
     connect: channel ? given => {
       on = given
       return () => { closed++ }
@@ -125,11 +125,11 @@ describe('temel mod', () => {
     expect(at.applied).toEqual([[4, true]])
   })
 
-  it('tek kayıp kopma sayılmaz, kopunca bekleme katlanır, ilk yanıtla düzelir', async () => {
+  it('tek kayıp yalnız zayıf bağlantıdır, kopunca bekleme katlanır, ilk yanıtla düzelir', async () => {
     const at = setup()
     at.feed.subscribe()
     await at.answer(null)
-    expect(at.health).toEqual([])
+    expect(at.health).toEqual(['weak'])
     for (const wait of [1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]) {
       const calls = at.load.mock.calls.length
       await pass(wait - 1)
@@ -138,10 +138,10 @@ describe('temel mod', () => {
       expect(at.load).toHaveBeenCalledTimes(calls + 1)
       await at.answer(null)
     }
-    expect(at.health).toEqual([false])
+    expect(at.health).toEqual(['weak', 'lost'])
     at.page.online()
     await at.answer(5)
-    expect(at.health).toEqual([false, true])
+    expect(at.health).toEqual(['weak', 'lost', 'ok'])
     await pass(2_000)
     expect(at.load).toHaveBeenCalledTimes(10)
   })
@@ -158,7 +158,23 @@ describe('temel mod', () => {
     const at = setup()
     at.feed.subscribe()
     at.page.offline()
-    expect(at.health).toEqual([false])
+    expect(at.health).toEqual(['lost'])
+  })
+
+  it('geciken yanıt bağlantıyı zayıf gösterir, gelince düzelir, kopuk ekranı zayıfa çevirmez', async () => {
+    const at = setup()
+    at.feed.subscribe()
+    await at.answer(1)
+    await pass(2_000)
+    await pass(livePolicy.slowMs - 1)
+    expect(at.health).toEqual(['ok'])
+    await pass(1)
+    expect(at.health).toEqual(['ok', 'weak'])
+    await at.answer(1)
+    expect(at.health).toEqual(['ok', 'weak', 'ok'])
+    at.page.offline()
+    await pass(2_000 + livePolicy.slowMs)
+    expect(at.health.at(-1)).toBe('lost')
   })
 
   it('süre sonunda aralığı beklemeden sorar, aralık yoksa yalnız o an sorar', async () => {

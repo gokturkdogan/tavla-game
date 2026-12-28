@@ -15,21 +15,23 @@ type Props = {
   requestCode: (email: string) => Promise<Failure | null>
   signIn: (email: string, code: string) => Promise<Failure | null>
   onSignedIn: () => void
+  /** Oturum, kullanıcı ekrandayken kapandı. */
+  lost?: boolean
 }
 
 /**
  * Girişin iki adımı. Kod istenmişse adres ve süre sekmede saklanır, sayfa yeniden açılsa da kod adımı kalır.
  * Formlar `post` kullanır. Betik yüklenmeden gönderilirse tarayıcı adresi ve kodu URL'ye yazmaz.
  */
-export function LoginScreen({ requestCode, signIn, onSignedIn }: Props) {
+export function LoginScreen({ requestCode, signIn, onSignedIn, lost = false }: Props) {
   const progress = useLoginProgress()
   const [previous, setPrevious] = useState<LoginProgress | null>(null)
   return progress
     ? <CodeStep key={progress.email} progress={progress} requestCode={requestCode} signIn={signIn} onSignedIn={onSignedIn} onChangeEmail={() => { setPrevious(progress); setLoginProgress(null) }} />
-    : <EmailStep previous={previous} requestCode={requestCode} />
+    : <EmailStep previous={previous} requestCode={requestCode} lost={lost} />
 }
 
-function EmailStep({ previous, requestCode }: { previous: LoginProgress | null } & Pick<Props, 'requestCode'>) {
+function EmailStep({ previous, requestCode, lost }: { previous: LoginProgress | null } & Pick<Props, 'requestCode' | 'lost'>) {
   const t = useText(giris)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(false)
@@ -56,7 +58,7 @@ function EmailStep({ previous, requestCode }: { previous: LoginProgress | null }
   }
 
   return (
-    <Screen title={t('baslik')} text={t('aciklama')}>
+    <Screen title={t('baslik')} text={t(lost ? 'oturumBitti' : 'aciklama')}>
       <form method="post" className={styles.form} onSubmit={submit} noValidate>
         <Field
           ref={input}

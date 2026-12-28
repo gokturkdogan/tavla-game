@@ -1,0 +1,171 @@
+/* Renkler src/scene/table-scene.ts ve marks.ts içindeki masa, pul ve işaret renkleridir. */
+.rules,
+.results {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.rules h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.rules p {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.board {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.wood {
+  fill: var(--brand-ceviz);
+}
+
+.felt {
+  fill: #215761;
+}
+
+.red {
+  fill: #ab5238;
+}
+
+.light {
+  fill: #cfb583;
+}
+
+.checker circle:first-child {
+  stroke-width: 1;
+}
+
+.checker circle:last-child {
+  fill: none;
+  stroke-width: 1.2;
+}
+
+.checker[data-renk='A'] circle:first-child {
+  fill: #f6ecd8;
+  stroke: #a98d58;
+}
+
+.checker[data-renk='A'] circle:last-child {
+  stroke: #a98d58;
+}
+
+.checker[data-renk='B'] circle:first-child {
+  fill: #171413;
+  stroke: #b3925a;
+}
+
+.checker[data-renk='B'] circle:last-child {
+  stroke: #8d7142;
+}
+
+.stored {
+  fill: #f6ecd8;
+  stroke: #a98d58;
+  stroke-width: 0.6;
+}
+
+.home {
+  fill: rgb(255 207 82 / 0.14);
+  stroke: #ffcf52;
+  stroke-width: 1.4;
+  stroke-dasharray: 4 2.5;
+}
+
+.arrow path {
+  fill: none;
+  stroke: #ffcf52;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.blocked {
+  fill: none;
+  stroke: #ff7d4f;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
+.hit {
+  fill: none;
+  stroke: #ff7d4f;
+  stroke-width: 2.4;
+}
+
+.dice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+
+.dice i {
+  display: grid;
+  padding: 0.1875rem;
+  border: 2px solid transparent;
+  border-radius: 0.625rem;
+}
+
+.dice i[data-secili] {
+  border-color: #ffcf52;
+}
+
+.dice i[data-harcandi] {
+  opacity: 0.45;
+}
+
+.dice b {
+  color: var(--color-accent);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.dice svg {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+/* Sayı, kazanılan puandır. */
+.results {
+  gap: var(--space-2);
+  counter-reset: puan;
+}
+
+.results li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: var(--space-2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.results li::before {
+  counter-increment: puan;
+  content: counter(puan);
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+  color: var(--color-accent);
+  font-weight: 700;
+}

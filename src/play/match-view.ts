@@ -43,6 +43,25 @@ export type Rematch = {
   readonly matchId: string | null
 }
 
+/** Kullanıcının biten bir maçı. Rakibin kimliği ve e-postası taşınmaz. */
+export type PastMatch = {
+  readonly id: string
+  readonly finishedAt: string
+  readonly won: boolean
+  readonly kind: WinKind
+  readonly points: number
+  readonly reason: Ending['reason']
+  readonly rival: { readonly name: string; readonly avatar: AvatarId }
+}
+
+/** Biten maçların bir sayfası, yeniden eskiye. Toplamlar sayfadan bağımsızdır. `next` sonraki sayfayı açar. */
+export type MatchHistory = {
+  readonly played: number
+  readonly won: number
+  readonly matches: readonly PastMatch[]
+  readonly next: string | null
+}
+
 /** Oyuncunun tek yeri. Süreler sunucunun saatine göredir. */
 export type Place =
   | { readonly kind: 'idle' }

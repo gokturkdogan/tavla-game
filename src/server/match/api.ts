@@ -7,6 +7,7 @@ import type { Services } from '@/server/account/services'
 import { readJson, reply, RequestError, requireSameOrigin } from '@/server/http'
 import { readRematch, voteRematch } from '@/server/lobby/rematch'
 import { parseCommand, UUID } from './command'
+import { readHistory } from './history'
 import { runCommand } from './run'
 import { readEvents, readMatchView, readSeating, readVersion } from './view'
 
@@ -35,6 +36,14 @@ export async function getMatch(services: Services, request: Request, matchId: st
   const missed = match.revision - known
   const events = missed > 0 && missed <= MAX_FRAMES ? { events: await readEvents(database, matchId, known, match.revision) } : {}
   return reply({ revision: match.revision, remainingMs: match.remainingMs, match, ...events, ...rematch } satisfies MatchNews)
+}
+
+/** `GET /api/matches?after=ID`. Yalnız isteyenin biten maçları, `after` son görülen maçtır. */
+export async function getHistory(services: Services, request: Request): Promise<Response> {
+  const userId = await requireUser(services, request.headers)
+  const after = new URL(request.url).searchParams.get('after')
+  if (after !== null && !UUID.test(after)) throw new RequestError(400, 'beklenmeyen')
+  return reply(await readHistory(services.database, userId, after))
 }
 
 /** `POST /api/matches/{id}/rematch`. İstek ekranda beklerken yenilenir, `accept: false` geri çeker. */

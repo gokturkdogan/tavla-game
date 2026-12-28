@@ -1,0 +1,87 @@
+.history {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+
+.history header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.history header p,
+.note {
+  color: var(--color-text-muted);
+}
+
+.failure {
+  color: var(--color-error);
+}
+
+.history [role='status']:empty {
+  display: none;
+}
+
+.history ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.match {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-items: center;
+  padding-block: var(--space-2);
+}
+
+.match + .match {
+  border-top: 1px solid var(--color-surface);
+}
+
+.match > img {
+  grid-row: span 2;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.head [data-kazandi] {
+  flex: none;
+}
+
+.head [data-kazandi='true'] {
+  color: var(--color-accent);
+}
+
+.head [data-kazandi='false'] {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.rival {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dar ekranda tarih alt satıra iner, hiçbir bilgi kesilmez. */
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}

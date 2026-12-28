@@ -15,6 +15,7 @@ export const giris = defineCatalog(
     yeniKodSure: 'Yeni kod · {sure}',
     yeniKodGitti: 'Yeni kod gönderildi.',
     adresDuzelt: 'Adresi düzelt',
+    oturumBitti: 'Oturumun kapandı. Giriş yapınca kaldığın yerden devam edersin.',
   },
   {
     baslik: 'Садитесь за доску',
@@ -30,5 +31,6 @@ export const giris = defineCatalog(
     yeniKodSure: 'Новый код · {sure}',
     yeniKodGitti: 'Новый код отправлен.',
     adresDuzelt: 'Изменить адрес',
+    oturumBitti: 'Сеанс завершён. Войдите и продолжите с того же места.',
   },
 )

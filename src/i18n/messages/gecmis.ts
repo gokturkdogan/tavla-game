@@ -1,0 +1,38 @@
+import { defineCatalog } from '../catalog'
+
+export const gecmis = defineCatalog(
+  {
+    baslik: 'Maçların',
+    yukleniyor: 'Maçlar yükleniyor…',
+    bos: 'Henüz biten maçın yok. İlk maçından sonra sonucu burada görürsün.',
+    ozet: { one: '{sayi} maç', other: '{sayi} maç' },
+    galibiyet: { one: '{sayi} galibiyet', other: '{sayi} galibiyet' },
+    dahaFazla: 'Daha fazla göster',
+    tekrarDene: 'Tekrar dene',
+    kazandin: 'Kazandın',
+    kaybettin: 'Kaybettin',
+    normal: 'Normal',
+    mars: 'Mars',
+    katmerli: 'Katmerli mars',
+    puan: { one: '{sayi} puan', other: '{sayi} puan' },
+    teslim: 'teslim',
+    sure: 'süre doldu',
+  },
+  {
+    baslik: 'Ваши партии',
+    yukleniyor: 'Загружаем партии…',
+    bos: 'Завершённых партий пока нет. Результат первой появится здесь.',
+    ozet: { one: '{sayi} партия', few: '{sayi} партии', many: '{sayi} партий', other: '{sayi} партии' },
+    galibiyet: { one: '{sayi} победа', few: '{sayi} победы', many: '{sayi} побед', other: '{sayi} победы' },
+    dahaFazla: 'Показать ещё',
+    tekrarDene: 'Повторить',
+    kazandin: 'Победа',
+    kaybettin: 'Поражение',
+    normal: 'Обычный финал',
+    mars: 'Марс',
+    katmerli: 'Кокс',
+    puan: { one: '{sayi} очко', few: '{sayi} очка', many: '{sayi} очков', other: '{sayi} очка' },
+    teslim: 'сдача',
+    sure: 'время вышло',
+  },
+)

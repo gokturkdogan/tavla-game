@@ -12,6 +12,8 @@ export const livePolicy = {
   /** Yanıtsız kalan sorgunun ilk ve en uzun tekrar aralığı. */
   retryMs: 1_000,
   maxRetryMs: 30_000,
+  /** Bu kadar yanıtsız kalan istek zayıf bağlantı sayılır. */
+  slowMs: 3_000,
   /** Bildirim izninin ömrü. İstemci dolmadan yeniler. */
   grantSeconds: 15 * 60,
   /** Sunucunun bildirim için bekleyeceği en uzun süre. */

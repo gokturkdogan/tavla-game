@@ -1,15 +1,20 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { Color } from '@/game'
 import { mac } from '@/i18n/messages/mac'
+import type { Health } from '@/live/feed'
 import { livePolicy } from '@/live/policy'
+import { createTurnClock } from '@/live/turn-clock'
 import type { MatchNews, MatchView, Rematch } from '@/play/match-view'
 import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
 import { call, signedOut, unanswered, useFailureText, type Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
+import { justSignedIn, sessionLost } from '../session-notes'
 import { useFeed } from '../use-feed'
+import { MatchMenu } from './match-menu'
 import { MatchTable } from './match-table'
 import styles from './match-table.module.css'
 import { useCommand } from './use-command'
@@ -19,6 +24,8 @@ const TIMEOUT_MS = 8_000
 const RENEW_VOTE_MS = 4_000
 /** Görünen kare bu sürede bitmezse sıradakiler beklemez. Yavaş telefonda bir atış ve dört pul bunun yarısını sürer. */
 const FRAME_LIMIT_MS = 8_000
+/** Sırada başka kare olsa da pas bu kadar okunur. */
+const PASS_MS = 1_200
 
 /**
  * İki cihazlı maç. Kararı sunucu verir, ekran gelen sürümleri sırayla gösterir. Aynı akış kanal açıkken bildirimle,
@@ -32,7 +39,10 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
   const [rematch, setRematch] = useState(initialRematch)
   const [wanted, setWanted] = useState(initialRematch?.accepted ?? false)
   const [refused, setRefused] = useState<{ failure: Failure; revision: number } | null>(null)
-  const [offline, setOffline] = useState(false)
+  const [health, setHealth] = useState<Health>('ok')
+  const [clock] = useState(() => createTurnClock())
+  /** Yanıtı gelmiş son sürüm. Ekran çizilmeden gelen gecikmiş yanıt da bununla ayırt edilir. */
+  const newest = useRef(initial.revision)
   const [announce] = useState(initial.last?.type === 'opening' && !initial.ending)
   const path = `/api/matches/${initial.id}` as const
 
@@ -42,9 +52,19 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
   const rivalGone = rematch?.rival === 'gone' || (rematch !== null && rematch.matchId !== null && !wanted)
   const asking = over && wanted && !rivalGone
 
-  const { pending, send, retry } = useCommand(initial.id, ({ match: next, failure, type, expectedRevision }) => {
-    if (signedOut(failure)) router.refresh()
-    if (next) setPlayback(now => receive(now, next))
+  /** Giriş aynı adreste biter, oyuncu maçına kaldığı yerden döner. */
+  function leaveForLogin() {
+    sessionLost.write('1')
+    router.refresh()
+  }
+
+  const { pending, slow, send, retry } = useCommand(initial.id, ({ match: next, failure, type, expectedRevision }) => {
+    if (signedOut(failure)) return leaveForLogin()
+    if (next) {
+      newest.current = Math.max(newest.current, next.revision)
+      clock.sync(next.revision, next.remainingMs)
+      setPlayback(now => receive(now, next))
+    }
     // Süre denetimini ekran kendisi ister, reddi oyuncuyu ilgilendirmez.
     if (failure && type !== 'checkTimeout') setRefused({ failure, revision: next?.revision ?? expectedRevision })
   })
@@ -59,9 +79,9 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
     live,
     everyMs: over ? (rivalGone ? null : livePolicy.waitMs) : 'player' in known.state && known.state.player === known.seat ? livePolicy.ownTurnMs : livePolicy.fastMs,
     isNews: notice => (notice.type === 'match' ? notice.id === initial.id && notice.revision > known.revision : notice.type === 'rematch' && notice.id === initial.id),
-    onHealth: online => {
-      setOffline(!online)
-      if (online) retry()
+    onHealth: next => {
+      setHealth(next)
+      if (next === 'ok') retry()
     },
     load: async () => {
       // İstek yalnız bu ekran açıkken tazelenir. Masadan kalkan oyuncu yeni maça alınmaz.
@@ -71,21 +91,34 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
       return unanswered(failure) ? null : { ...data, failure }
     },
     apply: (news, resumed) => {
-      if (signedOut(news.failure)) return router.refresh()
+      if (signedOut(news.failure)) return leaveForLogin()
       const { match: next, events, revision, remainingMs = null } = news
+      const current = revision !== undefined && revision >= newest.current
+      if (current) {
+        newest.current = revision
+        clock.sync(revision, remainingMs, resumed)
+      }
       if (next) setPlayback(now => receive(now, next, events, resumed))
       else if (resumed) setPlayback(now => (now.next.length > 0 ? skip(now) : now))
       if (news.rematch) takeRematch(news.rematch)
       if (asking) feed.expect(RENEW_VOTE_MS)
-      else if (remainingMs === 0 && revision !== undefined) send({ type: 'checkTimeout' }, revision)
+      else if (current && remainingMs === 0) send({ type: 'checkTimeout' }, revision)
       else feed.expect(remainingMs)
     },
   })
 
   // Süre dolunca en geç o anda sorulur, kanal açıkken de.
   const { revision: knownRevision } = known
-  const watchClock = useEffectEvent(() => { if (known.remainingMs) feed.expect(known.remainingMs) })
+  const watchClock = useEffectEvent(() => {
+    if (known.remainingMs) feed.expect(known.remainingMs)
+  })
   useEffect(() => watchClock(), [knownRevision])
+
+  const begin = useEffectEvent(() => {
+    clock.sync(initial.revision, initial.remainingMs)
+    justSignedIn.write(null)
+  })
+  useEffect(() => begin(), [])
 
   // Hareketin bittiği haberi gelmezse sıradaki kareler oyuncunun süresini yemesin.
   const { shown } = playback
@@ -96,6 +129,10 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
     return () => clearTimeout(timer)
   }, [shown, queued])
 
+  // Pas kendiliğinden geçer. Rakip hemen atsa da oyuncu nedenini okuyacak kadar durur.
+  const passed = match.last?.type === 'roll' && match.state.phase === 'roll'
+  const finish = () => setPlayback(now => (now.shown === shown ? settle(now) : now))
+
   async function vote(accept: boolean) {
     const { data } = await call<{ rematch: Rematch }>('POST', `${path}/rematch`, { accept }, TIMEOUT_MS)
     if (!data.rematch) return
@@ -104,7 +141,9 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
     else feed.expect(RENEW_VOTE_MS)
   }
 
-  const problem = offline ? t('baglantiKoptu') : refused?.revision === known.revision ? failureText(refused.failure) : null
+  const turn: Color | null = !over && 'player' in known.state ? known.state.player : null
+  const weak = slow || (health === 'weak' && turn !== known.seat)
+  const problem = health === 'lost' ? t('baglantiKoptu') : weak ? t('baglantiZayif') : refused?.revision === known.revision ? failureText(refused.failure) : null
   const rematchText = rivalGone ? 'rovansYok' : wanted ? 'rovansBekliyor' : rematch?.rival === 'accepted' ? 'rovansKabul' : 'rovans'
   return (
     <MatchTable
@@ -112,17 +151,19 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
       state={match.state}
       revision={match.revision}
       roll={match.roll}
-      notice={match.last?.type === 'roll' && match.state.phase === 'roll' ? 'pas' : null}
+      route={match.path}
+      notice={passed ? 'pas' : null}
       viewer={match.seat}
       seats={[match.seat]}
       players={match.players}
       announce={announce}
       ending={match.ending}
-      waiting={pending === 'roll' && !offline}
+      waiting={pending === 'roll' && health !== 'lost'}
       sending={pending === 'submitTurn'}
-      offline={offline}
+      locked={health === 'lost' || pending === 'resign'}
+      clock={turn && { seat: turn, time: clock }}
       still={playback.still}
-      onSettled={() => setPlayback(settle)}
+      onSettled={() => { if (passed && !playback.still) setTimeout(finish, PASS_MS); else finish() }}
       problem={problem}
       onRoll={() => {
         setRefused(null)
@@ -132,6 +173,18 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
         setRefused(null)
         send({ type: 'submitTurn', steps }, known.revision)
       }}
+      menu={(
+        <MatchMenu
+          over={over}
+          mars={known.state.board.off[known.seat] === 0}
+          locked={health === 'lost' || pending !== null}
+          onLeave={() => router.push('/')}
+          onResign={() => {
+            setRefused(null)
+            send({ type: 'resign' }, known.revision)
+          }}
+        />
+      )}
       after={(
         <>
           {/* Düğmenin yazısı değişince ekran okuyucu susar, rakibin yanıtı ayrıca duyurulur. */}

@@ -5,6 +5,7 @@ import { colors, type Color, type Dice, type GameState } from '@/game'
 import type { TableScene } from '@/scene/table-scene'
 import type { Players } from '@/ui/match/match-intro'
 import { MatchTable } from '@/ui/match/match-table'
+import { SoundMenu } from '@/ui/sound-menu'
 import styles from './page.module.css'
 import { turnOwner, useLocalMatch } from './use-local-match'
 
@@ -30,10 +31,13 @@ export function LocalMatch({ start, script, delay, initialSeat, players }: Props
       viewer={viewer}
       seats={colors}
       onScene={publish}
-      menu={!players && (
-        <select className={styles.seat} aria-label="Bakış" value={seat} onChange={event => setSeat(event.target.value as Seat)}>
+      menu={(
+        <>
+          {!players && <select className={styles.seat} aria-label="Bakış" value={seat} onChange={event => setSeat(event.target.value as Seat)}>
           {Object.entries(seats).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
+          </select>}
+          <SoundMenu />
+        </>
       )}
     />
   )

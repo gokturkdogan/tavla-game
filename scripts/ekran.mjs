@@ -1,5 +1,7 @@
 // Seçilen ekranları her boyut ve dilde çeker, etiketli tek karede birleştirir.
-// pnpm shots [--yol /,/onizleme/marka] [--boyut 390x844,844x390] [--dil tr,ru] [--ad giris] [--tam] [--url http://localhost:3000]
+// pnpm shots [--yol /,/onizleme/marka] [--boyut 390x844,844x390] [--dil tr,ru] [--ad giris] [--tam] [--cift] [--bekle 2500] [--url http://localhost:3000]
+// --cift · Yollar dillerle sırayla eşlenir. İki oyuncunun aynı andaki ekranı yan yana gelir:
+// pnpm shots --cift --yol "/onizleme/mac?durum=pas&koltuk=A,/onizleme/mac?durum=pas&koltuk=B"
 import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -17,6 +19,9 @@ const { values } = parseArgs({
     dil: { type: 'string', default: 'tr,ru' },
     ad: { type: 'string', default: 'ekran' },
     tam: { type: 'boolean', default: false },
+    cift: { type: 'boolean', default: false },
+    /** Sayfa hazır olduktan sonra geçen ms. Tanıtım gibi kendiliğinden biten anlardan sonrası için. */
+    bekle: { type: 'string', default: '0' },
     url: { type: 'string' },
   },
 })
@@ -38,7 +43,10 @@ const sunucu = await sunucuAc(values.url)
 let tarayici
 try {
   tarayici = await tarayiciAc()
-  const isler = parcala(values.yol).flatMap(yol => diller.flatMap(dil => boyutlar.map(boyut => ({ yol, dil, boyut }))))
+  const yollar = parcala(values.yol)
+  const isler = values.cift
+    ? boyutlar.flatMap(boyut => yollar.map((yol, sira) => ({ yol, dil: diller[sira % diller.length], boyut })))
+    : yollar.flatMap(yol => diller.flatMap(dil => boyutlar.map(boyut => ({ yol, dil, boyut }))))
   const kareler = []
   const cek = async ({ yol, dil, boyut }, sira) => {
     const baglam = await tarayici.newContext({ locale: DILLER[dil], viewport: boyut, reducedMotion: 'reduce' })
@@ -46,6 +54,7 @@ try {
     const yanit = await sayfa.goto(sunucu.url + yol, { waitUntil: 'networkidle' })
     if (!yanit?.ok()) throw new Error(`${yol} ${yanit?.status()} döndürdü.`)
     await sayfaHazir(sayfa)
+    await sayfa.waitForTimeout(Number(values.bekle))
     const tasma = await sayfa.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     const etiket = `${yol} · ${dil} · ${boyut.width}×${boyut.height}${tasma > 0 ? ` · ${tasma} px yatay taşma` : ''}`
     if (tasma > 0) console.log('UYARI · ' + etiket)
