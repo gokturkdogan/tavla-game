@@ -2,9 +2,10 @@ import 'server-only'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { colors, encodeState, parseState, type Color, type WinKind } from '@/game'
 import { matchPolicy } from '@/match-policy'
+import type { MatchEvent } from '@/play/match-view'
 import type { Database, Transaction } from '@/server/db/client'
 import { matchEvents, matches, matchPlayers, playerSlots } from '@/server/db/schema'
-import { applyEvent, parseEvent, startPosition, type MatchEvent, type Position } from './events'
+import { applyEvent, parseEvent, startPosition, type Position } from './events'
 
 export const points = { normal: 1, mars: 2, katmerli: 3 } as const satisfies Record<WinKind, number>
 

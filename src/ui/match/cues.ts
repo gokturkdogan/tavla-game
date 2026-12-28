@@ -7,11 +7,11 @@ export const contactSound: Record<Contact['kind'], Effect> = { die: 'zar', check
 
 /**
  * Durumun duyurduğu an. `key` aynı durum yeniden gelince değişmez, böylece yinelenen sunucu olayı ikinci kez çalmaz.
- * Aynı cihazda iki kişi oynarken her sıra ve her galibiyet duyulur.
+ * `winner` tahta bitmeden sonuçlanan maç içindir. Aynı cihazda iki kişi oynarken her sıra ve her galibiyet duyulur.
  */
-export function cueOf(state: GameState, roll: Roll | null, seats: readonly Color[]): { key: string; sound: Effect } | null {
+export function cueOf(state: GameState, roll: Roll | null, seats: readonly Color[], winner = state.phase === 'over' ? state.result.winner : null): { key: string; sound: Effect } | null {
   const id = roll?.id ?? 0
-  if (state.phase === 'over') return { key: `son ${id}`, sound: seats.includes(state.result.winner) ? 'kazanma' : 'kayip' }
+  if (winner) return { key: `son ${id}`, sound: seats.includes(winner) ? 'kazanma' : 'kayip' }
   // Açılış atışı iki kez sıra verir: önce kazanana, onun hamlesinden sonra rakibine. Anahtar bu yüzden rengi de taşır.
   // Açılışta büyük atan, kendi ayrı zarını atmadan oynamaya başlar.
   const opened = state.phase === 'move' && roll !== null && roll.colors[0] !== roll.colors[1]

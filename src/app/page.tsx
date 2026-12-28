@@ -1,6 +1,6 @@
-import { HomeScreen } from '@/ui/home-screen'
 import { Gate } from './gate'
+import { Lobby } from './lobby'
 
 export default function Page() {
-  return <Gate>{({ name, avatar }) => <HomeScreen player={{ name, avatar }} />}</Gate>
+  return <Gate>{member => <Lobby member={member} />}</Gate>
 }

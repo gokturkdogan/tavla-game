@@ -60,6 +60,18 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Sürekli çalışan zamanlayıcı yoktur. Görünür istemci `checkTimeout` yollar, yeni eşleşme isteği önce `settleOverdue` çağırır. GET hiçbir şey yazmaz.
 - Teslim olan veya süresi dolan taraf hiç pul toplamadıysa mars, topladıysa normal kaybeder. Katmerli mars yalnız tahtada biten elde verilir.
 - Olmayan maç ile başkasının maçı aynı 404 yanıtını alır. Görüntüde kullanıcı kimliği ve e-posta yoktur. İstemciye son tarih değil kalan milisaniye gider.
+- Görüntü son atışı da taşır (`roll`). Arada sürüm kaçıran ekran, oynanmış turun zarını buradan bilir.
+
+## Lobi ve eşleşme
+
+- Oyuncunun tek yeri (`idle`, `queue`, `room`, `match`) `player_slots` kaydıdır, ekranı da o belirler. Yer değiştiren her işlem `lockPlayers` ile profil satırlarını kimlik sırasıyla kilitler.
+- Hızlı eşleşme havuzu tek danışma kilidiyle sıraya girer, kilit sırası havuz sonra oyunculardır. En eski geçerli bekleyen seçilir ve kilitten sonra yeniden denetlenir.
+- Süreler `src/lobby-policy.ts` içindedir. Kuyruk kaydı 30 sn yaşar ve görünür ekran yeniler. Süresi dolan kayıt dirilmez, oyuncu yeniden arar.
+- İptal yanıtı oyuncunun gerçek yeridir. O anda maç başladıysa `match` döner ve ekran masaya geçer.
+- Davet kodu 18 işaretten 8 hanedir, harfleri Latin ve Kiril'de aynı görünür. 10 dakika geçerli ve tek kullanımlıktır. Yalnız HMAC özeti saklanır, bu yüzden kodu yalnız odayı açan sekme gösterebilir.
+- Davet bağlantısı `/davet#KOD` biçimindedir. Kod sunucuya yalnız katılma isteğinin gövdesinde gider. Sekme deposuna alınıp adresten silinir. Giriş ve profil aynı adreste bittiği için yönlendirme parametresi yoktur.
+- Rövanş isteği 10 sn tazedir ve yalnız sonuç ekranı açıkken yenilenir. İki istek de tazeyse ve iki oyuncu da boştaysa tek maç açılır (`rematch_of` benzersiz), renkler değişir.
+- Bekleyen ve oynayan ekran `usePoll` ile iki saniyede bir sorar, gizli sekmede durur. Bilinen eksik: oda sahibi uygulamayı kapatırsa arkadaşı yine oturabilir ve sahibinin tur süresi işler.
 
 ## Üyelik
 

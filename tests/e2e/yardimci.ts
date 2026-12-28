@@ -7,11 +7,11 @@ export const phoneSizes = [
   { width: 844, height: 390 },
 ]
 
-/** Yatay taşma, kesilen yazı ve kadraj dışında veya 44 px altında kalan hedef olmamalı. Next geliştirici düğmesi sayılmaz. */
+/** Yatay taşma, kesilen yazı ve kadraj dışında veya 44 px altında kalan hedef olmamalı. Kapalı pencerelerin içi ve Next geliştirici düğmesi sayılmaz. */
 export async function expectFits(page: Page, size: { width: number; height: number }) {
   const label = `${size.width}×${size.height}`
   await expectNoClipping(page, size)
-  for (const target of await page.locator('header, main').locator('button, input').all()) {
+  for (const target of await page.locator('header, main').locator('button:visible, input:visible').all()) {
     await expect(target, label).toBeInViewport({ ratio: 1 })
     const { height } = (await target.boundingBox())!
     expect(height, label).toBeGreaterThanOrEqual(44)

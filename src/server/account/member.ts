@@ -13,7 +13,7 @@ import { getServices } from './services'
 export type Member =
   | { readonly status: 'guest' }
   | { readonly status: 'new'; readonly suggestedAvatar: AvatarId; readonly refresh: boolean }
-  | { readonly status: 'ready'; readonly profile: Profile; readonly refresh: boolean }
+  | { readonly status: 'ready'; readonly userId: string; readonly profile: Profile; readonly refresh: boolean }
 
 /** Sayfayı açan kişi. Aynı istekte bir kez sorgulanır. Oturum çerezi yoksa veritabanına gidilmez. */
 export const getMember = cache(async (): Promise<Member> => {
@@ -26,5 +26,5 @@ export const getMember = cache(async (): Promise<Member> => {
   const stale = 'needsRefresh' in session && session.needsRefresh === true
   if (!profile) return { status: 'new', suggestedAvatar: avatarIds[randomInt(avatarIds.length)]!, refresh: stale }
   const chosen = (await cookies()).get(localeCookie)?.value
-  return { status: 'ready', profile, refresh: stale || (chosen !== undefined && chosen !== profile.locale) }
+  return { status: 'ready', userId: session.user.id, profile, refresh: stale || (chosen !== undefined && chosen !== profile.locale) }
 })

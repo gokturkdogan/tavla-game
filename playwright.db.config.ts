@@ -14,7 +14,8 @@ export default defineConfig({
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
     { name: 'mobil-chromium', use: { ...devices['Pixel 7'] } },
-    { name: 'mobil-webkit', use: { ...devices['iPhone 15'] } },
+    // Kuyruk bütün oyuncularındır, iki projede aynı anda koşan testler birbirinin oyuncusuyla eşleşirdi. Orada ikinci cihaz zaten WebKit'tir.
+    { name: 'mobil-webkit', testIgnore: 'kuyruk.spec.ts', use: { ...devices['iPhone 15'] } },
   ],
   webServer: {
     // Üretim derlemesi aynen çalışır. Yalnız Gmail'e giden bağlantı test sınırında yakalanır.

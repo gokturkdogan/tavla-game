@@ -1,5 +1,6 @@
 import 'server-only'
 import { getDatabase, type Database } from '@/server/db/client'
+import { createDigest, type Digest } from '@/server/digest'
 import { readAccountEnv } from '@/server/env'
 import { createMailer, type Mailer } from '@/server/mail/mailer'
 import { createAuth, type Auth } from './auth'
@@ -9,6 +10,7 @@ export type Services = {
   readonly database: Database
   readonly auth: Auth
   readonly limiter: Limiter
+  readonly digest: Digest
   readonly mailer: Mailer | null
   readonly baseUrl: string
 }
@@ -24,6 +26,7 @@ export function getServices(): Services {
       database,
       auth: createAuth({ database, secret: env.secret, baseUrl: env.baseUrl }),
       limiter: createLimiter(database, env.secret),
+      digest: createDigest(env.secret),
       mailer: createMailer(env),
       baseUrl: env.baseUrl,
     }

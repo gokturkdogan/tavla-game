@@ -1,6 +1,7 @@
 import { applyAction, parseSteps, type Color, type Die, type Step } from '@/game'
 import type { ErrorKey } from '@/i18n/messages/hata'
-import { concededKind, type EndEvent, type MatchEvent } from './events'
+import type { EndEvent, MatchEvent } from '@/play/match-view'
+import { concededKind } from './events'
 import type { StoredMatch } from './store'
 
 /** İstemcinin iletebildiği tek şey niyettir. Zar, süre, sonuç ve puan bu türde yer almaz. */

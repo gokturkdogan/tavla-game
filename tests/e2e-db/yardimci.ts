@@ -14,14 +14,14 @@ export function mailsTo(email: string): SentMail[] {
 export const lastCode = (email: string) => /\d{6}/.exec(mailsTo(email).at(-1)!.subject)![0]
 
 export const texts = {
-  tr: { email: 'E-posta adresin', send: 'Kodu gönder', code: 'Giriş kodu', signIn: 'Giriş yap', name: 'Takma ad', next: 'Devam et', setup: 'Masada kim olacaksın?' },
-  ru: { email: 'Ваша электронная почта', send: 'Получить код', code: 'Код для входа', signIn: 'Войти', name: 'Псевдоним', next: 'Продолжить', setup: 'Кем вы будете за доской?' },
+  tr: { email: 'E-posta adresin', send: 'Kodu gönder', code: 'Giriş kodu', signIn: 'Giriş yap', name: 'Takma ad', next: 'Devam et', setup: 'Masada kim olacaksın?', lobby: 'Masa hazır' },
+  ru: { email: 'Ваша электронная почта', send: 'Получить код', code: 'Код для входа', signIn: 'Войти', name: 'Псевдоним', next: 'Продолжить', setup: 'Кем вы будете за доской?', lobby: 'Доска готова' },
 }
 
-export async function signIn(page: Page, email: string, t = texts.tr) {
+export async function signIn(page: Page, email: string, t = texts.tr, path = '/') {
   // Her tarayıcı ayrı ağdan gelir. Yoksa bütün testler aynı IP'nin saatlik kod sınırını paylaşırdı.
   await page.context().setExtraHTTPHeaders({ 'x-real-ip': `10.${[...randomBytes(3)].join('.')}` })
-  await page.goto('/')
+  await page.goto(path)
   await page.getByLabel(t.email).fill(email)
   await page.getByRole('button', { name: t.send }).click()
   await expect(page.getByLabel(t.code)).toBeFocused()
@@ -29,10 +29,11 @@ export async function signIn(page: Page, email: string, t = texts.tr) {
   await page.getByRole('button', { name: t.signIn, exact: true }).click()
 }
 
-export async function join(page: Page, email: string, name: string, t = texts.tr) {
-  await signIn(page, email, t)
+/** Yeni üye olur. Giriş hangi adreste başladıysa orada biter, `path` verilirse sonraki ekranı çağıran denetler. */
+export async function join(page: Page, email: string, name: string, t = texts.tr, path?: string) {
+  await signIn(page, email, t, path)
   await expect(page.getByRole('heading', { name: t.setup })).toBeVisible()
   await page.getByLabel(t.name).fill(name)
   await page.getByRole('button', { name: t.next }).click()
-  await expect(page.getByRole('heading', { name: 'Sedef' })).toBeVisible()
+  if (!path) await expect(page.getByRole('heading', { name: t.lobby })).toBeVisible()
 }

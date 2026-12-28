@@ -1,0 +1,44 @@
+'use client'
+
+import { lobi } from '@/i18n/messages/lobi'
+import { matchPolicy } from '@/match-policy'
+import type { Failure } from '../api'
+import { Button } from '../button'
+import { useText } from '../locale-provider'
+import { ProfileButton, type Player } from '../profile-button'
+import { Screen } from '../screen'
+import { SoundMenu } from '../sound-menu'
+import { useSoundReady } from '../use-sound'
+import { Rules } from './rules'
+import { StatusText } from './status-text'
+
+type Props = {
+  player: Player
+  failure?: Failure | null
+  busy?: boolean
+  /** Verilirse oyuncunun süren maçı vardır ve tek eylem ona dönmektir. */
+  onReturn?: () => void
+  onQuickMatch: () => void
+  onPlayFriend: () => void
+  onOpenProfile: () => void
+}
+
+export function LobbyScreen({ player, failure = null, busy = false, onReturn, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
+  const t = useText(lobi)
+  useSoundReady()
+  return (
+    <Screen
+      title={t(onReturn ? 'macBaslik' : 'baslik')}
+      text={<StatusText failure={failure}>{onReturn ? t('macMetin') : t('kural', { sayi: matchPolicy.turnSeconds })}</StatusText>}
+      profile={<><SoundMenu /><ProfileButton player={player} onClick={onOpenProfile} /></>}
+    >
+      {onReturn ? <Button tone="ana" onClick={onReturn}>{t('macaDon')}</Button> : (
+        <>
+          <Button tone="ana" disabled={busy} onClick={onQuickMatch}>{t('hemenOyna')}</Button>
+          <Button tone="ikincil" disabled={busy} onClick={onPlayFriend}>{t('arkadasinlaOyna')}</Button>
+        </>
+      )}
+      <Rules />
+    </Screen>
+  )
+}

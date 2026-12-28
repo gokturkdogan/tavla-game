@@ -7,11 +7,15 @@ for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
 
-    for (const path of ['/onizleme/giris', '/onizleme/lobi', '/onizleme/profil']) {
+    const lobby = ['lobi', 'mac', 'arama', 'oda', 'kodsuz', 'davet', 'aciliyor', 'arkadas'].map(screen => `/onizleme/lobi?ekran=${screen}`)
+    // Lobinin en uzun hatası açıklamanın yerine geçince de düğmeler yerinde kalmalı.
+    for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/lobi?ekran=arkadas&hata=davetBitti', '/onizleme/profil']) {
       test(`${path} her boyutta sığar, görseller yüklenir`, async ({ page }) => {
         const problems: string[] = []
         page.on('pageerror', error => problems.push(error.message))
         page.on('console', message => { if (message.type() === 'error') problems.push(message.text()) })
+        // Telefonda paylaşım penceresi vardır, oda ekranı o hâlde bir düğme daha taşır.
+        await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async () => {}, configurable: true }))
         await page.goto(path)
         await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(0, 2))
         expect(await missingImages(page)).toEqual([])
@@ -86,5 +90,58 @@ test.describe('Rusça lobi', () => {
     await expect(page.getByRole('button', { name: 'Işıl Щукина, открыть профиль' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Быстрая игра' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Играть с другом' })).toBeVisible()
+  })
+})
+
+test.describe('kurallar ve paylaşım', () => {
+  test.use({ locale: 'ru-RU' })
+
+  test('kısa kurallar lobiden açılır, her boyutta okunur ve odağı geri verir', async ({ page }) => {
+    await page.goto('/onizleme/lobi')
+    const open = page.getByRole('button', { name: 'Как играть?' })
+    for (const size of [...phoneSizes, desktop]) {
+      await page.setViewportSize(size)
+      await open.click()
+      const rules = page.getByRole('dialog', { name: 'Как играть?' })
+      await expect(rules.getByRole('listitem')).toHaveCount(6)
+      await expect(rules).toBeInViewport({ ratio: 1 })
+      expect(await rules.evaluate(box => box.scrollWidth - box.clientWidth)).toBe(0)
+      // Metin baştan açılır, başlık ve kapatma düğmesi kaydırmadan görünür.
+      const close = rules.getByRole('button', { name: 'Закрыть' })
+      for (const part of [rules.getByRole('heading'), rules.getByRole('listitem').first(), close]) await expect(part).toBeInViewport({ ratio: 1 })
+      await rules.getByRole('listitem').last().scrollIntoViewIfNeeded()
+      await expect(rules.getByRole('listitem').last()).toBeInViewport({ ratio: 1 })
+      await close.click()
+      await expect(open).toBeFocused()
+    }
+  })
+
+  test('paylaşım bağlantıyı ve kodu verir, kapatılan pencere hata sayılmaz, açılamayan paylaşım kopyalar', async ({ page }) => {
+    await page.addInitScript(() => {
+      const log: unknown[] = []
+      const errors = [null, 'AbortError', 'NotAllowedError']
+      Object.assign(window, { paylasim: log })
+      Object.defineProperty(navigator, 'share', {
+        value: async (data: unknown) => {
+          log.push(data)
+          const name = errors[log.length - 1]
+          if (name) throw new DOMException('', name)
+        },
+      })
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { log.push(text) } } })
+    })
+    await page.goto('/onizleme/lobi?ekran=oda')
+    const share = page.getByRole('button', { name: 'Поделиться' })
+    const copied = page.getByText('Ссылка на приглашение скопирована.')
+    const link = `${new URL(page.url()).origin}/davet#K7MX3PAT`
+    const shared = { text: expect.stringContaining('K7MX 3PAT'), url: link }
+    const log = () => page.evaluate(() => (window as unknown as { paylasim: unknown[] }).paylasim)
+    await share.click()
+    await share.click()
+    expect(await log()).toEqual([shared, shared])
+    await expect(copied).toHaveCount(0)
+    await share.click()
+    await expect(copied).toBeVisible()
+    expect(await log()).toEqual([shared, shared, shared, link])
   })
 })

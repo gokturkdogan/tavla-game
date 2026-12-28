@@ -5,7 +5,7 @@ import { legalTurns } from '@/game'
 import { getDatabase, transact } from '@/server/db/client'
 import { user } from '@/server/db/schema'
 import { startMatch } from '@/server/match/run'
-import type { MatchView } from '@/server/match/view'
+import type { MatchView } from '@/play/match-view'
 import { join, newEmail, newName, texts } from './yardimci'
 
 /** İstek sayfanın içinden gider: çerez, Origin ve önbellek davranışı tarayıcının kendisinindir. */
@@ -19,7 +19,7 @@ test('iki ayrı hesap üretim derlemesinde aynı maçı oynar', async ({ browser
   const [ali, vera, guest] = await Promise.all(['tr-TR', 'ru-RU', 'tr-TR'].map(async locale => (await browser.newContext({ locale })).newPage())) as [Page, Page, Page]
   await Promise.all([join(ali, emails[0]!, names[0]!), join(vera, emails[1]!, names[1]!, texts.ru), guest.goto('/')])
 
-  // Lobi faz 11'de gelir, maçı onun çağıracağı işlev açar.
+  // Eşleşme ayrı denenir (kuyruk.spec.ts, davet.spec.ts). Burada renkler belli olsun diye maç doğrudan açılır.
   const database = getDatabase()
   const rows = await database.select({ id: user.id, email: user.email }).from(user).where(inArray(user.email, emails))
   const idOf = (email: string) => rows.find(row => row.email === email)!.id

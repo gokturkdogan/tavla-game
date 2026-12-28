@@ -1,26 +1,11 @@
 import 'server-only'
-import { and, eq } from 'drizzle-orm'
-import type { AvatarId } from '@/avatars'
-import { colors, type Color, type GameState } from '@/game'
+import { and, desc, eq, sql } from 'drizzle-orm'
+import { colors } from '@/game'
+import type { MatchView } from '@/play/match-view'
 import type { Database, Transaction } from '@/server/db/client'
 import { matchEvents, matches, matchPlayers, profiles } from '@/server/db/schema'
-import { parseEvent, type Ending, type MatchEvent } from './events'
-import { clock, CorruptMatchError, points, toStored, type StoredMatch } from './store'
-
-/** Katılımcının gördüğü maç. Kullanıcı kimliği ve e-posta taşımaz. */
-export type MatchView = {
-  readonly id: string
-  /** Her olayda artar. İstemci daha küçük sürümlü görüntüyü yok sayar. */
-  readonly revision: number
-  readonly state: GameState
-  readonly ending: (Ending & { readonly points: 1 | 2 | 3 }) | null
-  /** Bu sürümü doğuran olay. Pas geçen zar yalnız burada görünür. */
-  readonly last: MatchEvent | null
-  /** Sıradaki oyuncunun kalan süresi. Cihaz saatine güvenmemek için son tarih değil süre gider. */
-  readonly remainingMs: number | null
-  readonly seat: Color
-  readonly players: Readonly<Record<Color, { readonly name: string; readonly avatar: AvatarId }>>
-}
+import { parseEvent } from './events'
+import { clock, CorruptMatchError, points, toStored } from './store'
 
 export type Seating = Pick<MatchView, 'seat' | 'players'>
 
@@ -35,19 +20,30 @@ export async function readSeating(database: Database | Transaction, matchId: str
   return { seat: own.seat, players: { A: { name: A.name, avatar: A.avatar }, B: { name: B.name, avatar: B.avatar } } }
 }
 
-export function toView({ id, revision, state, ending, deadlineAt }: StoredMatch, last: MatchEvent | null, now: Date, { seat, players }: Seating): MatchView {
-  return {
-    id, revision, state, last, seat, players,
-    ending: ending && { ...ending, points: points[ending.kind] },
-    remainingMs: deadlineAt && Math.max(0, deadlineAt.getTime() - now.getTime()),
-  }
+function toRoll(id: number | null, payload: unknown): MatchView['roll'] {
+  const event = parseEvent(payload)
+  if (id === null || !event) return null
+  if (event.type === 'opening') return { id, dice: [event.dice.A, event.dice.B], colors: ['A', 'B'] }
+  return event.type === 'roll' ? { id, dice: event.dice, colors: [event.player, event.player] } : null
 }
 
-/** Kilit almaz ve hiçbir şey yazmaz. Durum, son olay ve saat tek sorgudan geldiği için aynı ana aittir. */
-export async function readMatchView(database: Database | Transaction, matchId: string, seating: Seating): Promise<MatchView> {
-  const [row] = await database.select({ match: matches, last: matchEvents.payload, now: clock }).from(matches)
+/**
+ * Kilit almaz ve hiçbir şey yazmaz. Durum, son olay, son atış ve saat tek sorgudan geldiği için aynı ana aittir.
+ * Komut yanıtı kararın verildiği anı `at` ile geçirir.
+ */
+export async function readMatchView(database: Database | Transaction, matchId: string, { seat, players }: Seating, at?: Date): Promise<MatchView> {
+  const thrown = database.select({ id: matchEvents.revision, payload: matchEvents.payload }).from(matchEvents)
+    .where(and(eq(matchEvents.matchId, matches.id), sql`${matchEvents.payload}->>'type' in ('opening', 'roll')`))
+    .orderBy(desc(matchEvents.revision)).limit(1).as('atis')
+  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, now: clock }).from(matches)
     .leftJoin(matchEvents, and(eq(matchEvents.matchId, matches.id), eq(matchEvents.revision, matches.revision)))
+    .leftJoinLateral(thrown, sql`true`)
     .where(eq(matches.id, matchId))
   if (!row) throw new CorruptMatchError('Koltuğu olan maç bulunamadı')
-  return toView(toStored(row.match), parseEvent(row.last), row.now, seating)
+  const { id, revision, state, ending, deadlineAt } = toStored(row.match)
+  return {
+    id, revision, state, seat, players, last: parseEvent(row.last), roll: toRoll(row.rollId, row.roll),
+    ending: ending && { ...ending, points: points[ending.kind] },
+    remainingMs: deadlineAt && Math.max(0, deadlineAt.getTime() - (at ?? row.now).getTime()),
+  }
 }

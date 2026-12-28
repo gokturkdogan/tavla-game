@@ -89,6 +89,8 @@ test('duyurular durumdan türer ve yinelenen durumda aynı anahtarı taşır', (
   expect(cueOf({ phase: 'move', board, player: 'A', dice: [3, 5] }, roll, ['A'])).toBeNull()
   expect(cueOf({ phase: 'move', board, player: 'A', dice: [6, 5] }, { ...roll, colors: ['A', 'B'] }, ['A'])?.sound).toBe('sira')
   const over: GameState = { phase: 'over', board, result: { winner: 'A', kind: 'normal', points: 1 } }
+  // Rakip teslim olunca durum ilerlemez, yine de sıra değil sonuç duyulur.
+  expect(cueOf(waiting, roll, ['B'], 'B')).toEqual({ key: 'son 4', sound: 'kazanma' })
   expect([cueOf(over, roll, ['A'])?.sound, cueOf(over, roll, ['B'])?.sound, cueOf(over, roll, ['A', 'B'])?.sound]).toEqual(['kazanma', 'kayip', 'kazanma'])
   expect(contactSound).toEqual({ die: 'zar', checker: 'pul', hit: 'kir', tray: 'cep' })
 })

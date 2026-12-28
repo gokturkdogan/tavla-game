@@ -1,19 +1,27 @@
 'use client'
 
-import { matchPolicy } from '@/match-policy'
-import { LobbyScreen } from '@/ui/lobby-screen'
+import { use, useState, type ReactNode } from 'react'
+import type { Failure } from '@/ui/api'
+import { FriendScreen, InviteScreen } from '@/ui/lobby/friend-screens'
+import { LobbyScreen } from '@/ui/lobby/lobby-screen'
+import { OpeningScreen, QueueScreen, RoomScreen } from '@/ui/lobby/wait-screens'
 
 const nothing = () => {}
+const lobby = { player: { name: 'Işıl Щукина', avatar: 'tilki' }, onQuickMatch: nothing, onPlayFriend: nothing, onOpenProfile: nothing } as const
 
-/** Yalnız geliştirmede açılan lobi yerleşimi. Eşleşme ve davet faz 11'de bağlanır. */
-export default function LobbyPreview() {
-  return (
-    <LobbyScreen
-      player={{ name: 'Işıl Щукина', avatar: 'tilki' }}
-      turnSeconds={matchPolicy.turnSeconds}
-      onQuickMatch={nothing}
-      onPlayFriend={nothing}
-      onOpenProfile={nothing}
-    />
-  )
+/** Yalnız geliştirmede açılan lobi ekranları, sunucusuz. Örnek: /onizleme/lobi?ekran=oda&hata=baglanti */
+export default function LobbyPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const { ekran = 'lobi', hata } = use(searchParams)
+  const [failure, setFailure] = useState(hata ? { key: hata } as Failure : null)
+  const screens: Record<string, ReactNode> = {
+    lobi: <LobbyScreen {...lobby} failure={failure} />,
+    mac: <LobbyScreen {...lobby} failure={failure} onReturn={nothing} />,
+    arama: <QueueScreen waitedMs={72_000} failure={failure} onCancel={nothing} />,
+    oda: <RoomScreen code="K7MX3PAT" remainingMs={600_000} failure={failure} onCancel={nothing} onRenew={nothing} />,
+    kodsuz: <RoomScreen code={null} remainingMs={600_000} failure={failure} onCancel={nothing} onRenew={nothing} />,
+    arkadas: <FriendScreen failure={failure} onFailure={setFailure} onCreate={nothing} onJoin={nothing} onBack={nothing} />,
+    davet: <InviteScreen code="K7MX3PAT" failure={failure} onJoin={nothing} onDecline={nothing} />,
+    aciliyor: <OpeningScreen />,
+  }
+  return screens[ekran]
 }

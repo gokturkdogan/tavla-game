@@ -3,13 +3,14 @@ import { createHash } from 'node:crypto'
 import { and, eq, lte } from 'drizzle-orm'
 import type { Color } from '@/game'
 import type { ErrorKey } from '@/i18n/messages/hata'
+import type { MatchView } from '@/play/match-view'
 import { transact, type Database, type Transaction } from '@/server/db/client'
 import { commandReceipts, matches, matchPlayers } from '@/server/db/schema'
 import { decide, openingRolls, overdue, type Command } from './command'
 import { rollDie } from './dice'
 import { startPosition } from './events'
 import { clock, createMatch, databaseNow, lockMatch, recordEvents, type StoredMatch } from './store'
-import { readMatchView, readSeating, toView, type MatchView } from './view'
+import { readMatchView, readSeating } from './view'
 
 /** İki oyuncu eşleşince çağrılır. Maç, açılış zarları ve ilk turun süresi aynı işlemde yazılır, açılışı yapılmamış maç görünmez. */
 export async function startMatch(tx: Transaction, players: Readonly<Record<Color, string>>, rematchOf?: string): Promise<StoredMatch> {
@@ -45,12 +46,11 @@ export function runCommand(database: Database, matchId: string, userId: string, 
 
     const now = await databaseNow(tx)
     const { events, refusal } = decide(match, seating.seat, command, now, rollDie)
-    const last = events.at(-1)
-    if (!last) return { match: await readMatchView(tx, matchId, seating), refusal }
+    if (events.length === 0) return { match: await readMatchView(tx, matchId, seating), refusal }
     const saved = await recordEvents(tx, match, events, now)
     // Makbuz yalnız uygulanan komuta yazılır, reddedilen komut aynı kimlikle yeniden denenebilir.
     if (!refusal) await tx.insert(commandReceipts).values({ ...receipt, bodyHash, resultRevision: saved.revision })
-    return { match: toView(saved, last, now, seating), refusal }
+    return { match: await readMatchView(tx, matchId, seating, now), refusal }
   })
 }
 

@@ -3,17 +3,18 @@ import { asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { encodeState, legalTurns, type Color, type Die, type Step } from '@/game'
 import { matchPolicy } from '@/match-policy'
+import type { MatchView } from '@/play/match-view'
 import { createAuth } from '@/server/account/auth'
 import { createLimiter } from '@/server/account/limits'
 import { writeProfile } from '@/server/account/profile'
 import type { Services } from '@/server/account/services'
 import { transact } from '@/server/db/client'
 import { commandReceipts, matchEvents, matches, playerSlots } from '@/server/db/schema'
+import { createDigest } from '@/server/digest'
 import { serve } from '@/server/http'
 import { getMatch, postCommand } from '@/server/match/api'
 import { settleOverdue, startMatch } from '@/server/match/run'
 import { replayMatch } from '@/server/match/store'
-import type { MatchView } from '@/server/match/view'
 import { seeded } from '../game/yardimci'
 import { testDatabase } from './ortam'
 
@@ -53,7 +54,7 @@ const submit = (steps: readonly Step[], expectedRevision: number, commandId: str
 
 let ali: Player, vera: Player, id: string
 beforeEach(async () => {
-  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), mailer: null, baseUrl };
+  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret), mailer: null, baseUrl };
   [ali, vera] = [await signUp(), await signUp()]
   load(3, 1)
   id = (await transact(db.app, tx => startMatch(tx, { A: ali.userId, B: vera.userId }))).id
@@ -77,7 +78,7 @@ describe('maçın başlaması ve görünümü', () => {
     const [mine, theirs] = [await ali.get(id), await vera.get(id)]
     expect(mine.headers.get('cache-control')).toBe('no-store')
     expect(mine.body.match).toMatchObject({
-      id, revision: 1, seat: 'A', ending: null, state: { phase: 'move', player: 'A', dice: [3, 1] }, last: { type: 'opening', dice: { A: 3, B: 1 } },
+      id, revision: 1, seat: 'A', ending: null, state: { phase: 'move', player: 'A', dice: [3, 1] }, last: { type: 'opening', dice: { A: 3, B: 1 } }, roll: { id: 1, dice: [3, 1], colors: ['A', 'B'] },
       players: { A: { name: ali.name, avatar: 'tilki' }, B: { name: vera.name, avatar: 'tilki' } },
     })
     expect(mine.body.match.remainingMs).toBeGreaterThan(matchPolicy.turnSeconds * 1000 - 5_000)
@@ -173,7 +174,7 @@ describe('tekrar ve yarış', () => {
     const first = await vera.post(id, roll)
     const [steps] = legalTurns((first.body.match.state).board, 'B', [6, 5])
     await vera.post(id, submit(steps!, 3))
-    expect(await vera.post(id, roll)).toMatchObject({ status: 200, body: { match: { revision: 4, last: { type: 'turn', player: 'B' } } } })
+    expect(await vera.post(id, roll)).toMatchObject({ status: 200, body: { match: { revision: 4, last: { type: 'turn', player: 'B' }, roll: { id: 3, colors: ['B', 'B'] } } } })
     expect([dice.count, (await events()).length]).toEqual([2, 4])
   })
 

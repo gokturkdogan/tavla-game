@@ -1,10 +1,6 @@
-import { applyAction, colors, initialState, opponent, parseAction, type Action, type Board, type Color, type GameState, type WinKind } from '@/game'
+import { applyAction, colors, initialState, opponent, parseAction, type Board, type Color, type GameState, type WinKind } from '@/game'
+import type { Ending, MatchEvent } from '@/play/match-view'
 
-/** Tahta dışı bitiş. `player` kaybeden taraftır, `kind` rakibin kazandığı puanı belirler. */
-export type EndEvent = { readonly type: 'resign' | 'timeout'; readonly player: Color; readonly kind: WinKind }
-export type MatchEvent = Action | EndEvent
-
-export type Ending = { readonly winner: Color; readonly kind: WinKind; readonly reason: 'board' | EndEvent['type'] }
 export type Position = { readonly state: GameState; readonly ending: Ending | null }
 
 export const startPosition: Position = { state: initialState, ending: null }
