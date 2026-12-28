@@ -1,0 +1,13 @@
+{
+  "name": "sedef-tavla",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sedef · Türkçe ve Rusça mobil 3D tavla PWA başlangıç deposu",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "phase": "node scripts/faz.mjs",
+    "repo:check": "node scripts/repo-check.mjs",
+    "check": "node scripts/repo-check.mjs",
+    "test:repo": "node --test scripts/repo.test.mjs"
+  }
+}

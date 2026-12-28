@@ -1,0 +1,21 @@
+# Ürün kararları
+
+Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini alsın. Ayrıntılar ilgili fazda kalsın.
+
+## Sabit istekler
+
+- Mobil web ve kurulabilir PWA. Türkçe ve doğal Rusça. Three.js ile gerçek 3D çapraz masa, taş ve zarlar, özenli sesler, logo ve favicon.
+- Gerçek iki oyunculu çevrimiçi tavla. Sadece e-posta ile üyelik. Görünen isim ve hazır avatar. Fotoğraf yükleme veya URL'den çekme yok.
+- Hedef Vercel ve mevcut Neon PostgreSQL. Kullanıcı veritabanının boş olduğunu bildirdi. Canlı durum henüz doğrulanmadı.
+
+## Başlangıç varsayımları
+
+- Sedef geçici marka. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
+- Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
+- Şifresiz e-posta kodu, Better Auth, Resend veya uyumlu sağlayıcı. Takma ad ve 16 yerel avatar.
+- Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
+- Dikey ve yatay telefonda oynanır. Çevrimdışı ekran desteklenir. Canlı maç bağlantı ister.
+
+## Sır yönetimi
+
+Paylaşılan eski bağlantıyı kullanma. Neon rolünün parolası yenilendikten sonra bağlantıları yalnız gizli ortam değişkenlerinden al. Başlangıç şablonunda gerçek sunucu, kullanıcı ve parola bulunmaz.
