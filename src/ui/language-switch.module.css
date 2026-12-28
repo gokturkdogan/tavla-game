@@ -1,0 +1,27 @@
+.languages {
+  display: flex;
+}
+
+.language {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.language span {
+  padding-block: 0.25rem;
+  border-bottom: 2px solid transparent;
+}
+
+.language[aria-pressed='true'] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.language[aria-pressed='true'] span {
+  border-color: var(--color-accent);
+}

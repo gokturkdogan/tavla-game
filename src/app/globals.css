@@ -10,11 +10,12 @@
 
   --color-bg: var(--brand-petrol);
   --color-surface: #1b4043;
-  --color-line: #4d7375;
+  --color-line: #7a9f9e;
   --color-text: var(--brand-sedef);
   --color-text-muted: #c4cdbf;
   --color-accent: var(--brand-pirinc);
   --color-on-accent: #24140e;
+  --color-error: #f0a184;
 
   --font-body: var(--font-onest), system-ui, sans-serif;
   --font-heading: var(--font-cormorant), Georgia, serif;
@@ -22,6 +23,7 @@
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
+  --radius-control: 0.75rem;
   --radius-pill: 999px;
   --tap-target: 2.75rem;
 

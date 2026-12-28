@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 const port = Number(process.env.E2E_PORT ?? 3100)
 const start = `next start -p ${port}`
+// Önizleme sayfaları yalnız next dev'de bulunur. Yerelde açık bir `pnpm dev` varsa o kullanılır.
+const previewPort = Number(process.env.ONIZLEME_PORT ?? 3000)
+const preview = `http://localhost:${previewPort}`
+const previewSpec = /onizleme\.spec\.ts/
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -12,15 +16,24 @@ export default defineConfig({
   reporter: [['dot'], ['html', { open: 'never', outputFolder: '.artifacts/playwright-report' }]],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [
-    { name: 'mobil-chromium', use: { ...devices['Pixel 7'] } },
-    { name: 'mobil-webkit', use: { ...devices['iPhone 15'] } },
+    { name: 'mobil-chromium', testIgnore: previewSpec, use: { ...devices['Pixel 7'] } },
+    { name: 'mobil-webkit', testIgnore: previewSpec, use: { ...devices['iPhone 15'] } },
+    { name: 'onizleme', testMatch: previewSpec, use: { ...devices['Pixel 7'], baseURL: preview } },
   ],
-  webServer: {
-    // CI derlemeyi ayrı adımda yapar. Yerelde her koşu güncel üretim derlemesini sınar.
-    command: process.env.CI ? start : `next build && ${start}`,
-    url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: false,
-    stdout: 'pipe',
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      // CI derlemeyi ayrı adımda yapar. Yerelde her koşu güncel üretim derlemesini sınar.
+      command: process.env.CI ? start : `next build && ${start}`,
+      url: `http://127.0.0.1:${port}`,
+      reuseExistingServer: false,
+      stdout: 'pipe',
+      timeout: 120_000,
+    },
+    {
+      command: `next dev -p ${previewPort}`,
+      url: `${preview}/onizleme/giris`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 })

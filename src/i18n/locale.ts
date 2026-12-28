@@ -24,3 +24,6 @@ export function resolveLocale(saved: string | undefined, acceptLanguage: string 
     .find(entry => isLocale(entry.language))
   return isLocale(preferred?.language) ? preferred.language : defaultLocale
 }
+
+/** Dil adları her arayüz dilinde kendi yazımıyla gösterilir. */
+export const localeNames: Record<Locale, string> = { tr: 'Türkçe', ru: 'Русский' }

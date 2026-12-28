@@ -7,6 +7,7 @@ import { avatarIds } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
+import { masaGorunumleri } from './marka/masa.mjs'
 import { icoBoyutlari, pngDosyalari, svgDosyalari } from './marka/uret.mjs'
 
 const oku = yol => readFileSync(new URL('../' + yol, import.meta.url))
@@ -37,6 +38,15 @@ test('PNG simgeler gerçek boyutta, iOS ve maskable zemini opak', async () => {
     assert.deepEqual([format, width, height], ['png', boyut, boyut], yol)
     const { isOpaque } = await sharp(veri).stats()
     assert.equal(isOpaque, !yol.includes('/icon-'), yol)
+  }
+})
+
+test('masa görselleri saydam zeminli, doğru boyutta ve ilk açılış için hafif', async () => {
+  for (const [yol, gorunum] of Object.entries(masaGorunumleri)) {
+    const veri = oku(yol)
+    const { format, width, height, hasAlpha } = await sharp(veri).metadata()
+    assert.deepEqual([format, width, height, hasAlpha], ['webp', gorunum.width, gorunum.height, true], yol)
+    assert.ok(veri.length < 160_000, `${yol} ${veri.length} bayt`)
   }
 })
 

@@ -1,10 +1,5 @@
 import { expect, test } from '@playwright/test'
-
-const sizes = [
-  { width: 320, height: 568 },
-  { width: 390, height: 844 },
-  { width: 844, height: 390 },
-]
+import { expectFits, missingImages, phoneSizes } from './yardimci'
 
 test.describe('Türkçe tarayıcı', () => {
   test.use({ locale: 'tr-TR' })
@@ -49,15 +44,7 @@ test.describe('Rusça tarayıcı', () => {
   test('Rusça açılır, telefon boyutlarında taşmaz', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
-    for (const size of sizes) {
-      await page.setViewportSize(size)
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      expect(overflow, `${size.width}×${size.height}`).toBeLessThanOrEqual(0)
-      for (const button of await page.getByRole('button').all()) {
-        await expect(button).toBeInViewport({ ratio: 1 })
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      }
-    }
+    for (const size of phoneSizes) await expectFits(page, size)
   })
 })
 
@@ -75,8 +62,8 @@ test('çentikli ekranda içerik güvenli alanda kalır', async ({ page, browserN
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/)
   test.skip(browserName !== 'chromium', 'Çentik taklidi yalnız Chromium CDP ile yapılabiliyor.')
 
-  const main = page.getByRole('main')
-  const padding = () => main.evaluate(element => {
+  const screen = page.getByRole('main').locator('..')
+  const padding = () => screen.evaluate(element => {
     const style = getComputedStyle(element)
     return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat)
   })
@@ -96,7 +83,7 @@ test('sekme ve telefon simgeleri açılır, önizleme yayında yoktur', async ({
     expect(response.status(), href!).toBe(200)
     expect(response.headers()['content-type']).toContain(type)
   }
-  await expect(page.locator('main img')).toHaveJSProperty('complete', true)
+  expect(await missingImages(page)).toEqual([])
   expect(await page.evaluate(() => [...document.fonts].filter(font => font.status === 'loaded').length)).toBeGreaterThanOrEqual(2)
   expect((await request.get('/onizleme/marka')).status()).toBe(404)
 })

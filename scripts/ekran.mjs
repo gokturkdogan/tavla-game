@@ -8,6 +8,8 @@ import { chromium } from '@playwright/test'
 
 const kok = fileURLToPath(new URL('../', import.meta.url))
 const PORT = 3200
+/** Aynı anda açılan sayfa sayısı. */
+const ESZAMANLI = 4
 const DILLER = { tr: 'tr-TR', ru: 'ru-RU' }
 
 const { values } = parseArgs({
@@ -56,7 +58,7 @@ try {
   tarayici = await chromium.launch()
   const isler = parcala(values.yol).flatMap(yol => diller.flatMap(dil => boyutlar.map(boyut => ({ yol, dil, boyut }))))
   const kareler = []
-  for (const { yol, dil, boyut } of isler) {
+  const cek = async ({ yol, dil, boyut }, sira) => {
     const baglam = await tarayici.newContext({ locale: DILLER[dil], viewport: boyut, reducedMotion: 'reduce' })
     const sayfa = await baglam.newPage()
     const yanit = await sayfa.goto(sunucu.url + yol, { waitUntil: 'networkidle' })
@@ -66,10 +68,14 @@ try {
     const tasma = await sayfa.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     const etiket = `${yol} · ${dil} · ${boyut.width}×${boyut.height}${tasma > 0 ? ` · ${tasma} px yatay taşma` : ''}`
     if (tasma > 0) console.log('UYARI · ' + etiket)
-    kareler.push({ etiket, veri: (await sayfa.screenshot({ fullPage: values.tam })).toString('base64') })
+    kareler[sira] = { etiket, veri: (await sayfa.screenshot({ fullPage: values.tam })).toString('base64') }
     await baglam.close()
   }
-  const genislik = Math.max(1600, ...boyutlar.map(b => b.width + 48))
+  const kuyruk = isler.entries()
+  await Promise.all(Array.from({ length: ESZAMANLI }, async () => {
+    for (const [sira, is] of kuyruk) await cek(is, sira)
+  }))
+  const genislik = Math.max(1720, ...boyutlar.map(b => b.width + 48))
   const sayfa = await tarayici.newPage({ viewport: { width: genislik, height: 800 } })
   await sayfa.setContent(`<style>
     body{margin:0;padding:24px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;background:#fff;font:600 16px system-ui}
