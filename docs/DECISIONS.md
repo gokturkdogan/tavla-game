@@ -6,7 +6,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 - Mobil web ve kurulabilir PWA. Türkçe ve doğal Rusça. Three.js ile gerçek 3D çapraz masa, taş ve zarlar, özenli sesler, logo ve favicon.
 - Gerçek iki oyunculu çevrimiçi tavla. Sadece e-posta ile üyelik. Görünen isim ve hazır avatar. Fotoğraf yükleme veya URL'den çekme yok.
-- Hedef Vercel ve mevcut Neon PostgreSQL. Kullanıcı veritabanının boş olduğunu bildirdi. Canlı durum henüz doğrulanmadı.
+- Hedef Vercel ve mevcut Neon PostgreSQL. Boş olduğu doğrulandı, şema faz 08'de kullanıcı onayıyla kuruldu.
 
 ## Başlangıç varsayımları
 
@@ -38,6 +38,17 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Sonuç, son pul masaya inince yazılır ve duyulur. Lobiden maça geçişte canlı masa, görselin yerinden ve merceğinden başlar (`table-handoff.ts`, `glideCamera`). Görselin çekim payı değişirse `PICTURE_PAD` de değişir.
 - En çok zar zorunluluğu son pulda da geçerlidir. 5. hanede tek pul ve 6-1 ile önce 1, sonra 6 oynanır, el yine o turda biter.
 - Kayıt biçimi `RULES_VERSION` taşır. `parseState` sonucu tahtadan yeniden hesaplar, kayıttaki puana güvenmez.
+
+## Veritabanı
+
+- Sürücü `pg` havuzu ve Drizzle. Vercel'in Node.js ortamında `attachDatabasePool` ile çalışır, etkileşimli işlem destekler. Tek seferlik Neon HTTP sürücüsü kullanılmaz. TLS sertifikası her zaman doğrulanır.
+- Çok adımlı yazma `transact` içinden geçer. Hata kaydına yalnız `databaseErrorOf` çıktısı yazılır, Drizzle ve `pg` mesajları sorgu değeri ve host taşır.
+- Tahta, sıra, zar ve kural sürümünün tek kaynağı `matches.state`. `phase`, `turn` ve `rules_version` ondan üretilen sütunlardır. Olay türü ve sahibi de `payload` alanından üretilir.
+- Olaylar yalnız eklenir. Maç `replayMatch` ile olaylardan aynen kurulur. Teslim ve süre aşımı kazanılan puan türünü de taşıyan olaylardır.
+- Tek aktif maç kuralı `match_players` üzerindeki kısmi benzersiz indekstedir. `player_slots` kullanıcının tek yeridir ve yalnız kendi aktif kaydını gösterebilir. Bekleyiş veya maç kapanmadan önce aynı işlemde silinir.
+- Uygulama `sedef_uygulama` yetkisiyle çalışır, şema değiştiremez. Koltuk, olay ve makbuz satırlarını değiştiremez.
+- İstatistik için ayrı sayaç yok, biten maçlardan hesaplanır. Oda kodunun yalnız özeti saklanır.
+- Migration hiçbir derleme veya deploy adımına bağlı değildir. Hedef elle yazılır, tanınmayan nesne varsa yazma durur. Kurulum sırası `docs/VERITABANI.md`.
 
 ## Sır yönetimi
 
