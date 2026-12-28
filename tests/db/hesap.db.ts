@@ -7,6 +7,7 @@ import { createLimiter } from '@/server/account/limits'
 import type { Services } from '@/server/account/services'
 import { profiles, rateLimit, session, user, verification } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
+import { silent } from '@/server/live/notify'
 import { serve } from '@/server/http'
 import type { Mail } from '@/server/mail/login-code'
 import { testDatabase } from './ortam'
@@ -26,7 +27,7 @@ beforeEach(async () => {
     database: db.app,
     auth: createAuth({ database: db.app, secret, baseUrl }),
     limiter: createLimiter(db.app, secret), digest: createDigest(secret),
-    mailer: async mail => { if (mailFails) throw new Error('kapalı'); outbox.push(mail) },
+    provider: null, notify: silent, mailer: async mail => { if (mailFails) throw new Error('kapalı'); outbox.push(mail) },
     baseUrl,
   }
   await db.app.delete(rateLimit)

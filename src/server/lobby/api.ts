@@ -35,7 +35,7 @@ export const getPlace: Handler = async (services, request) => {
 }
 
 /** `POST /api/lobby/queue`. */
-export const postQueue = change(({ database }, userId) => joinQueue(database, userId))
+export const postQueue = change(({ database, notify }, userId) => joinQueue(database, userId, notify))
 /** `PUT /api/lobby/queue`. */
 export const putQueue = change(({ database }, userId) => refreshQueue(database, userId))
 /** `DELETE /api/lobby`. Kuyruktan veya odadan çıkar. */
@@ -46,7 +46,7 @@ export const postRoom: Handler = async (services, request) => {
   requireSameOrigin(request, services.baseUrl)
   const { userId } = await requirePlayer(services, request.headers)
   await services.limiter.take(limits.room, userId)
-  return reply(await openRoom(services.database, services.digest, userId))
+  return reply(await openRoom(services.database, services.digest, userId, services.notify))
 }
 
 /** `POST /api/lobby/join`. Kod gövdede gelir, adres satırına ve sunucu kaydına düşmez. */
@@ -57,5 +57,5 @@ export const postJoin: Handler = async (services, request) => {
   if (!code) throw new RequestError(400, 'davetEksik')
   await services.limiter.take(limits.codeByIp, clientIp(request.headers))
   await services.limiter.take(limits.codeByUser, userId)
-  return reply({ place: await joinRoom(services.database, services.digest, userId, code) })
+  return reply({ place: await joinRoom(services.database, services.digest, userId, code, services.notify) })
 }

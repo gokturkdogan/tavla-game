@@ -17,6 +17,7 @@ export function createTabStore(key: string) {
     return () => { listeners.delete(notify) }
   }
   return {
+    read,
     write(value: string | null): void {
       memory = value
       try {

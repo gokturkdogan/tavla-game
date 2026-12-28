@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Sedef · Türkçe ve Rusça mobil 3D tavla PWA",
   "packageManager": "pnpm@10.34.10",
-  "engines": { "node": "26.x" },
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "dev": "next dev",
     "dev:yerel": "node --conditions=react-server scripts/db/test.ts dev",
@@ -32,6 +34,7 @@
   },
   "dependencies": {
     "@vercel/functions": "4.0.8",
+    "ably": "2.30.0",
     "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
     "next": "16.5.3",

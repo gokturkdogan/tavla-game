@@ -5,16 +5,16 @@ import { useText } from './locale-provider'
 export type Failure = { readonly key: ErrorKey; readonly seconds?: number }
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
-/** Yanıtı gelmeyen istek bu kadar sonra bağlantı hatası sayılır. */
+/** Yanıtı gelmeyen istek bu kadar sonra bağlantı hatası sayılır. Giriş kodu e-postayı beklediği için uzundur. */
 const TIMEOUT_MS = 20_000
 
 /** Kendi API'mizi çağırır, hiç atmaz. Ret yanıtı da veri taşıyabilir (güncel maç gibi), bu yüzden alanlar isteğe bağlıdır. */
-export async function call<T extends object>(method: Method, path: `/api/${string}`, body?: object): Promise<{ data: Partial<T>; failure: Failure | null }> {
+export async function call<T extends object>(method: Method, path: `/api/${string}`, body?: object, timeoutMs = TIMEOUT_MS): Promise<{ data: Partial<T>; failure: Failure | null }> {
   try {
     const response = await fetch(path, {
       method,
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     })
     const data = await response.json() as Partial<T> & { hata?: unknown; saniye?: unknown }
@@ -30,6 +30,9 @@ export async function call<T extends object>(method: Method, path: `/api/${strin
 /** Yalnız sonucu önemli olan istek. Başarıda null döner. */
 export const send = async (method: Method, path: `/api/${string}`, body?: Record<string, string>): Promise<Failure | null> =>
   (await call(method, path, body)).failure
+
+/** Sunucudan karar gelmedi. İsteğin uygulanıp uygulanmadığı bilinmez. */
+export const unanswered = (failure: Failure | null): boolean => failure?.key === 'baglanti' || failure?.key === 'beklenmeyen'
 
 /** Oturum bitmiş veya profil silinmiş. Sayfa sunucudan yenilenince giriş ekranı gelir. */
 export const signedOut = (failure: Failure | null): boolean => failure?.key === 'oturumYok' || failure?.key === 'profilEksik'

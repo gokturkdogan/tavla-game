@@ -47,6 +47,7 @@ Gönderim başarısızsa sunucu kaydında yalnız kod görünür.
 | Profil kaydı | Üye başına 10 dakikada 20 | aynı |
 | Maç komutu | Üye başına dakikada 120 | `src/server/match/api.ts` |
 | Rövanş isteği | Üye başına dakikada 90 | aynı |
+| Bildirim izni | Üye başına dakikada 30 | `src/server/live/api.ts` |
 | Arama, yenileme ve iptal | Üye başına dakikada 60 | `src/server/lobby/api.ts` |
 | Oda açma | Üye başına 10 dakikada 10 | aynı |
 | Davet kodu denemesi | 10 dakikada üye başına 10, IP başına 40 | aynı |

@@ -23,6 +23,18 @@ export type MatchView = {
   readonly players: Readonly<Record<Color, { readonly name: string; readonly avatar: AvatarId }>>
 }
 
+/**
+ * `GET /api/matches/{id}?after=N` yanıtı. Değişiklik yoksa yalnız sürüm ve süre gelir.
+ * `events`, N'den sonraki olaylardır. Çok geride kalan ekrana gönderilmez, o son durumu doğrudan gösterir.
+ */
+export type MatchNews = {
+  readonly revision: number
+  readonly remainingMs: number | null
+  readonly match?: MatchView
+  readonly events?: readonly MatchEvent[]
+  readonly rematch?: Rematch
+}
+
 /** Biten maçın rövanş durumu. `gone`: rakip istemedi veya başka masaya geçti. */
 export type Rematch = {
   readonly accepted: boolean

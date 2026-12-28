@@ -10,9 +10,9 @@ import { useLobby } from './use-lobby'
 import { OpeningScreen, QueueScreen, RoomScreen } from './wait-screens'
 
 /** Lobi ve davet sayfası. Hangi ekranın görüneceğini oyuncunun sunucudaki yeri belirler, `friend` yalnız boştaki ekranı değiştirir. */
-export function LobbyEntry({ player, place: initial, friend = false }: { player: Player; place: Place; friend?: boolean }) {
+export function LobbyEntry({ player, place: initial, live, friend = false }: { player: Player; place: Place; live: boolean; friend?: boolean }) {
   const router = useRouter()
-  const { place, failure, busy, entering, ...lobby } = useLobby(initial)
+  const { place, failure, busy, entering, ...lobby } = useLobby(initial, live)
   const invite = inviteCode.useValue()
   const roomCode = useRoomCode(place.kind === 'room' ? place.id : '')
   const shared = { failure, busy }

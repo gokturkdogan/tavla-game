@@ -18,6 +18,8 @@ type PointerHandlers = Pick<HTMLAttributes<HTMLElement>, `onPointer${'Down' | 'M
 type Props = {
   /** Son öğe gösterilecek tahtadır, öncekiler oraya hangi adımlarla gelindiğidir. */
   path: readonly Board[]
+  /** Tahta geçmişten devralındı, pullar uçmadan yerine konur. */
+  instant?: boolean
   /** Masaya hangi oyuncunun yerinden bakıldığı. */
   viewer: Color
   view?: View
@@ -42,7 +44,7 @@ const MAX_RESTARTS = 3
  * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
  * Three.js ilk gösterimde ayrı parça olarak iner.
  */
-export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, onArrive, onContact, pointer, onScene }: Props) {
+export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, onArrive, onContact, pointer, onScene }: Props) {
   const t = useText(mac)
   const errorText = useText(hata)
   const host = useRef<HTMLDivElement>(null)
@@ -87,13 +89,14 @@ export function TableCanvas({ path, viewer, view = 'capraz', marks, roll = null,
   }, [restarts])
 
   const arrived = useEffectEvent((board: Board) => onArrive?.(board))
+  const place = useEffectEvent((table: TableScene) => table.setPath(path, viewer, () => arrived(path.at(-1)!), instant))
 
   useEffect(() => {
     onScene?.(scene)
   }, [scene, onScene])
 
   useEffect(() => {
-    if (scene) scene.setPath(path, viewer, () => arrived(path.at(-1)!))
+    if (scene) place(scene)
     else if (failed) arrived(path.at(-1)!)
   }, [scene, failed, path, viewer])
 

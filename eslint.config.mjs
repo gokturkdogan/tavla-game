@@ -16,7 +16,7 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    files: ['src/{ui,i18n,scene,audio}/**'],
+    files: ['src/{ui,i18n,scene,audio,live}/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [serverOnly] }] },
   },
   {

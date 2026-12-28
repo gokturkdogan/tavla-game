@@ -11,6 +11,7 @@ import type { Services } from '@/server/account/services'
 import { transact } from '@/server/db/client'
 import { commandReceipts, matchEvents, matches, playerSlots } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
+import { silent } from '@/server/live/notify'
 import { serve } from '@/server/http'
 import { getMatch, postCommand } from '@/server/match/api'
 import { settleOverdue, startMatch } from '@/server/match/run'
@@ -54,7 +55,7 @@ const submit = (steps: readonly Step[], expectedRevision: number, commandId: str
 
 let ali: Player, vera: Player, id: string
 beforeEach(async () => {
-  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret), mailer: null, baseUrl };
+  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret), mailer: null, provider: null, notify: silent, baseUrl };
   [ali, vera] = [await signUp(), await signUp()]
   load(3, 1)
   id = (await transact(db.app, tx => startMatch(tx, { A: ali.userId, B: vera.userId }))).id
@@ -102,7 +103,9 @@ describe('maçın başlaması ve görünümü', () => {
       expect(await third.get(target)).toMatchObject({ status: 404, body: { hata: 'macYok' } })
       expect(await third.post(target, command('resign', 1))).toMatchObject({ status: 404, body: { hata: 'macYok' } })
     }
-    expect(await unfinished.get(id)).toMatchObject({ status: 403, body: { hata: 'profilEksik' } })
+    // Sorguda koltuk aranır, profilsiz hesabın koltuğu olamaz. Profil yalnız komutta ayrıca istenir.
+    expect(await unfinished.get(id)).toMatchObject({ status: 404, body: { hata: 'macYok' } })
+    expect(await unfinished.post(id, command('resign', 1))).toMatchObject({ status: 403, body: { hata: 'profilEksik' } })
     const guest = (headers: Record<string, string>, handler = postCommand) => serve(() => handler(services, new Request(baseUrl, { method: 'POST', headers, body: JSON.stringify(command('resign', 1)) }), id))
     expect((await guest({ origin: baseUrl, 'content-type': 'application/json' })).status).toBe(401)
     expect((await guest({ origin: 'https://kotu.test', 'content-type': 'application/json' })).status).toBe(403)

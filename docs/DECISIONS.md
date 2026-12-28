@@ -71,7 +71,18 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Davet kodu 18 işaretten 8 hanedir, harfleri Latin ve Kiril'de aynı görünür. 10 dakika geçerli ve tek kullanımlıktır. Yalnız HMAC özeti saklanır, bu yüzden kodu yalnız odayı açan sekme gösterebilir.
 - Davet bağlantısı `/davet#KOD` biçimindedir. Kod sunucuya yalnız katılma isteğinin gövdesinde gider. Sekme deposuna alınıp adresten silinir. Giriş ve profil aynı adreste bittiği için yönlendirme parametresi yoktur.
 - Rövanş isteği 10 sn tazedir ve yalnız sonuç ekranı açıkken yenilenir. İki istek de tazeyse ve iki oyuncu da boştaysa tek maç açılır (`rematch_of` benzersiz), renkler değişir.
-- Bekleyen ve oynayan ekran `usePoll` ile iki saniyede bir sorar, gizli sekmede durur. Bilinen eksik: oda sahibi uygulamayı kapatırsa arkadaşı yine oturabilir ve sahibinin tur süresi işler.
+- Bilinen eksik: oda sahibi uygulamayı kapatırsa arkadaşı yine oturabilir ve sahibinin tur süresi işler.
+
+## Canlı eşitleme
+
+- Durum yalnız oturumla korunan HTTP uçlarından okunur. Bildirim tahta taşımaz, "yenisi var" der. Bu yüzden kayıp, geç veya yinelenen bildirim yanlış tahta gösteremez.
+- Her ekranın tek akışı vardır (`createFeed`, `useFeed`): `subscribe`, `unsubscribe`, `resync`. Aynı anda tek istek yürür, gizli sekmede durur, hata olunca bekleme 1 saniyeden 30 saniyeye katlanır. Süreler `src/live/policy.ts` içindedir.
+- `GET /api/matches/{id}?after=N` değişiklik yoksa yalnız sürüm ve kalan süreyi döner. En çok dört olay geride kalan ekran aradaki olayları alıp oynatır, daha gerideki son duruma sessizce geçer.
+- Ekran kaydedilmiş sürümleri `Playback` ile sırayla gösterir, komutlar her zaman bilinen son sürümle gider. Arka plandan dönüşte zar, pul ve ses oynatılmaz.
+- Yanıtı gelmeyen komut sekme deposunda durur ve aynı kimlikle yeniden sorulur, sayfa yenilense de. Akıbeti belli olmadan ve bağlantı yokken yeni karar alınmaz.
+- Sunucu Ably'yi paket kullanmadan çağırır: JWT imzası ve tek HTTP yayını. Yayın commit'ten sonra `after` ile gider, 2 saniyeyle sınırlıdır, hatası yalnız türüyle loglanır.
+- Kanal izni 15 dakikalıktır ve yalnız tek kanalı dinletir. Maç kanalında koltuk aranır, oyuncu kanalının adı kimliğin özetidir.
+- Ölçümler, maliyet ve kurulum `docs/CANLI.md`.
 
 ## Üyelik
 

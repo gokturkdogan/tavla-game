@@ -47,3 +47,9 @@ export const missingImages = (page: Page) => page.evaluate(async () => {
   await Promise.all(images.map(image => image.decode().catch(() => {})))
   return images.filter(image => image.naturalWidth === 0).map(image => image.src)
 })
+
+/** Sekme arka plana alınır veya öne gelir. Başsız tarayıcı bunu kendisi yapmaz. */
+export const setHidden = (page: Page, hidden: boolean) => page.evaluate(value => {
+  Object.defineProperty(document, 'hidden', { configurable: true, value })
+  document.dispatchEvent(new Event('visibilitychange'))
+}, hidden)

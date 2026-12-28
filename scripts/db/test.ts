@@ -14,7 +14,12 @@ const jobs: Record<string, () => Promise<number>> = {
   yerel: async () => vitest(await startLocal()),
   neon: async () => vitest(separateServer()),
   // Testler maçı sunucu işleviyle açar, bu yüzden Playwright süreci de sunucu koşuluyla çalışır.
-  e2e: async () => run('playwright', ['test', '--config', 'playwright.db.config.ts', ...rest], { ...await appEnv(), NODE_OPTIONS: '--conditions=react-server' }),
+  e2e: async () => {
+    const env = await appEnv()
+    // Derleme de gerçek ayarları görmez. CI kendi adımında derler.
+    const failed = process.env.CI ? 0 : await run('next', ['build'], env)
+    return failed || run('playwright', ['test', '--config', 'playwright.db.config.ts', ...rest], { ...env, NODE_OPTIONS: '--conditions=react-server' })
+  },
   dev: async () => run('next', ['dev', ...rest], await appEnv()),
 }
 
@@ -50,6 +55,7 @@ async function appEnv(): Promise<Record<string, string>> {
     BETTER_AUTH_URL: '',
     GMAIL_USER: '',
     GMAIL_APP_PASSWORD: '',
+    ABLY_API_KEY: '',
   }
 }
 

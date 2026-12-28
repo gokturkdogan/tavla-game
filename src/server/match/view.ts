@@ -1,7 +1,7 @@
 import 'server-only'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm'
 import { colors } from '@/game'
-import type { MatchView } from '@/play/match-view'
+import type { MatchEvent, MatchView } from '@/play/match-view'
 import type { Database, Transaction } from '@/server/db/client'
 import { matchEvents, matches, matchPlayers, profiles } from '@/server/db/schema'
 import { parseEvent } from './events'
@@ -18,6 +18,30 @@ export async function readSeating(database: Database | Transaction, matchId: str
   const [A, B] = colors.map(color => rows.find(row => row.seat === color))
   if (!A || !B) throw new CorruptMatchError('Maçın bir koltuğu boş')
   return { seat: own.seat, players: { A: { name: A.name, avatar: A.avatar }, B: { name: B.name, avatar: B.avatar } } }
+}
+
+export type Version = Pick<MatchView, 'seat' | 'revision' | 'remainingMs'> & { readonly finished: boolean }
+
+/** Düzenli sorgunun tek okuması: üyelik, sürüm ve süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
+export async function readVersion(database: Database, matchId: string, userId: string): Promise<Version | null> {
+  const [row] = await database.select({ seat: matchPlayers.seat, revision: matches.revision, status: matches.status, deadlineAt: matches.deadlineAt, now: clock })
+    .from(matchPlayers).innerJoin(matches, eq(matches.id, matchPlayers.matchId))
+    .where(and(eq(matchPlayers.matchId, matchId), eq(matchPlayers.userId, userId)))
+  if (!row) return null
+  return { seat: row.seat, revision: row.revision, finished: row.status === 'finished', remainingMs: remaining(row.deadlineAt, row.now) }
+}
+
+const remaining = (deadlineAt: Date | null, now: Date) => deadlineAt && Math.max(0, deadlineAt.getTime() - now.getTime())
+
+/** İki sürüm arasında olanlar, sırayla. İlk sürüm hariç, son sürüm dahildir. */
+export async function readEvents(database: Database, matchId: string, after: number, until: number): Promise<MatchEvent[]> {
+  const rows = await database.select({ payload: matchEvents.payload }).from(matchEvents)
+    .where(and(eq(matchEvents.matchId, matchId), gt(matchEvents.revision, after), lte(matchEvents.revision, until))).orderBy(asc(matchEvents.revision))
+  return rows.map(({ payload }) => {
+    const event = parseEvent(payload)
+    if (!event) throw new CorruptMatchError('Olay okunamadı')
+    return event
+  })
 }
 
 function toRoll(id: number | null, payload: unknown): MatchView['roll'] {
@@ -44,6 +68,6 @@ export async function readMatchView(database: Database | Transaction, matchId: s
   return {
     id, revision, state, seat, players, last: parseEvent(row.last), roll: toRoll(row.rollId, row.roll),
     ending: ending && { ...ending, points: points[ending.kind] },
-    remainingMs: deadlineAt && Math.max(0, deadlineAt.getTime() - (at ?? row.now).getTime()),
+    remainingMs: remaining(deadlineAt, at ?? row.now),
   }
 }

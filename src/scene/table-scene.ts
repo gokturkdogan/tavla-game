@@ -26,7 +26,8 @@ type Point = { x: number; y: number }
 export type TableScene = {
   /** Son öğe gösterilecek tahtadır. Ekrandaki tahtadan oraya ara tahtalar üzerinden, adım adım gidilir. */
   /** `done` son pul inince bir kez çağrılır. */
-  setPath: (path: readonly Board[], viewer: Side, done?: () => void) => void
+  /** `instant`: ekran gizliyken olanlar oynatılmaz, pullar sessizce yerine konur. */
+  setPath: (path: readonly Board[], viewer: Side, done?: () => void, instant?: boolean) => void
   setMarks: (marks: Marks, player: Side, hover?: Spot | null) => void
   /** `done` zarlar durunca bir kez çağrılır. Aynı `id` yeniden atılmaz. */
   setRoll: (roll: Roll | Waiting | null, animate: boolean, done?: () => void) => void
@@ -329,14 +330,14 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   }
 
   return {
-    setPath(path, from, done) {
+    setPath(path, from, done, instant = false) {
       pathDone = done
       const turned = from !== viewer
       viewer = from
       for (const { side, disc } of markers) disc.material = markerMaterials[side === 1 ? viewer : opponent(viewer)]
-      if (shown.length === 0 || turned || calm.matches) {
+      if (shown.length === 0 || turned || instant || calm.matches) {
         queue = path.slice(-1)
-        showNext(performance.now(), shown.length > 0 && !turned ? 'koy' : 'kur')
+        showNext(performance.now(), shown.length > 0 && !turned && !instant ? 'koy' : 'kur')
         shown = path
       } else {
         const steps = boardsBetween(shown, path)

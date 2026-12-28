@@ -104,7 +104,8 @@ export async function saveProfile(services: Services, request: Request): Promise
   return reply({ tamam: true })
 }
 
-async function requireUser({ auth }: Services, headers: Headers): Promise<string> {
+/** Yalnız oturum. Maç sorgusu bununla yetinir, koltuğu olan üyenin profili de vardır. */
+export async function requireUser({ auth }: Services, headers: Headers): Promise<string> {
   const session = await auth.api.getSession({ headers })
   if (!session) throw new RequestError(401, 'oturumYok')
   return session.user.id

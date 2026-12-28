@@ -6,6 +6,7 @@ import type { ErrorKey } from '@/i18n/messages/hata'
 import type { MatchView } from '@/play/match-view'
 import { transact, type Database, type Transaction } from '@/server/db/client'
 import { commandReceipts, matches, matchPlayers } from '@/server/db/schema'
+import { silent, type Notify } from '@/server/live/notify'
 import { decide, openingRolls, overdue, type Command } from './command'
 import { rollDie } from './dice'
 import { startPosition } from './events'
@@ -28,10 +29,11 @@ const hashOf = (command: Command) => createHash('sha256').update(JSON.stringify(
 /**
  * Komutu tek işlemde uygular: üyelik, kilit, makbuz, saat, karar, yazma. Söz commit'ten sonra çözülür.
  * Geç hamlenin yol açtığı süre aşımı da normal dönüşle commit edilir, hata atılsaydı kayıt geri alınırdı.
- * Maç yoksa veya kullanıcı katılımcı değilse null döner.
+ * Maç yoksa veya kullanıcı katılımcı değilse null döner. Rakibe yalnız yazılan değişiklik, commit'ten sonra duyurulur.
  */
-export function runCommand(database: Database, matchId: string, userId: string, command: Command): Promise<Outcome | null> {
-  return transact(database, async tx => {
+export async function runCommand(database: Database, matchId: string, userId: string, command: Command, notify: Notify = silent): Promise<Outcome | null> {
+  let written = false
+  const outcome = await transact(database, async (tx): Promise<Outcome | null> => {
     const seating = await readSeating(tx, matchId, userId)
     const match = seating && await lockMatch(tx, matchId)
     if (!match) return null
@@ -48,22 +50,26 @@ export function runCommand(database: Database, matchId: string, userId: string, 
     const { events, refusal } = decide(match, seating.seat, command, now, rollDie)
     if (events.length === 0) return { match: await readMatchView(tx, matchId, seating), refusal }
     const saved = await recordEvents(tx, match, events, now)
+    written = true
     // Makbuz yalnız uygulanan komuta yazılır, reddedilen komut aynı kimlikle yeniden denenebilir.
     if (!refusal) await tx.insert(commandReceipts).values({ ...receipt, bodyHash, resultRevision: saved.revision })
     return { match: await readMatchView(tx, matchId, seating, now), refusal }
   })
+  if (written && outcome) notify({ type: 'match', id: matchId, revision: outcome.match.revision })
+  return outcome
 }
 
 /** Oyuncunun süresi geçmiş maçını kapatır. Yeni eşleşme isteğinden önce çağrılır, sürekli çalışan bir zamanlayıcı yoktur. */
-export async function settleOverdue(database: Database, userId: string): Promise<void> {
+export async function settleOverdue(database: Database, userId: string, notify: Notify = silent): Promise<void> {
   const [found] = await database.select({ id: matches.id }).from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .where(and(eq(matchPlayers.userId, userId), eq(matchPlayers.matchStatus, 'active'), lte(matches.deadlineAt, clock)))
   if (!found) return
-  await transact(database, async tx => {
+  const saved = await transact(database, async tx => {
     const match = await lockMatch(tx, found.id)
     const now = await databaseNow(tx)
     const late = match && overdue(match, now)
-    if (late) await recordEvents(tx, match, [late], now)
+    return late ? recordEvents(tx, match, [late], now) : null
   })
+  if (saved) notify({ type: 'match', id: saved.id, revision: saved.revision })
 }

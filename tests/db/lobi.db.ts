@@ -10,6 +10,7 @@ import type { Services } from '@/server/account/services'
 import { transact } from '@/server/db/client'
 import { matches, matchPlayers, playerSlots, queueEntries, rematchVotes, rooms } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
+import { silent } from '@/server/live/notify'
 import { serve } from '@/server/http'
 import { deletePlace, getPlace, postJoin, postQueue, postRoom } from '@/server/lobby/api'
 import { readPlace } from '@/server/lobby/place'
@@ -285,7 +286,7 @@ describe('rövanş', () => {
 
 describe('istek denetimi', () => {
   const baseUrl = 'https://sedef.example'
-  const services = (): Services => ({ database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest, mailer: null, baseUrl })
+  const services = (): Services => ({ database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest, mailer: null, provider: null, notify: silent, baseUrl })
   async function session(profile = true) {
     const email = `lobi${++count}@example.test`
     const { auth } = services()

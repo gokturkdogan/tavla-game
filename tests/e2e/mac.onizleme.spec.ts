@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { initialBoard } from '@/game'
-import type { MatchView, Rematch } from '@/play/match-view'
-import { expectFits, phoneSizes } from './yardimci'
+import { applyAction, initialBoard, legalTurns, type Action, type Die, type GameState } from '@/game'
+import type { MatchEvent, MatchNews, MatchView, Rematch } from '@/play/match-view'
+import { expectFits, phoneSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
 const players = { A: { name: 'Işıl', avatar: 'tilki' }, B: { name: 'Kaptan', avatar: 'kaptan' } } as const
@@ -43,54 +43,164 @@ for (const locale of ['tr-TR', 'ru-RU']) {
 test.describe('ağ', () => {
   test.use({ locale: 'tr-TR' })
 
-  test('kayıp yanıtta aynı komut yinelenir, geciken eski görüntü ve kesinti hamleyi bozmaz', async ({ page }) => {
+  const confirm = (page: Page) => page.getByRole('button', { name: 'Hamleyi onayla' })
+  const option = (page: Page) => page.getByRole('group', { name: /^(Oynanabilir pullar|Gidilebilecek yerler|Nasıl oynansın\?)$/ }).getByRole('button').first()
+  const at = (page: Page, revision: number) => expect(page.locator(`main[data-surum="${revision}"]`)).toBeVisible({ timeout: 20_000 })
+  const unchanged = (revision: number): MatchNews => ({ revision, remainingMs: 60_000 })
+  const played: MatchView = { ...rolled, revision: 6, state: { phase: 'roll', board: initialBoard, player: 'B' }, last: { type: 'turn', player: 'A', steps: [] } }
+
+  test('kopan bağlantıda hamle aynı kimlikle bekler, yeni karar alınmaz, dönünce akıbeti sorulur', async ({ page }) => {
     const sent: Sent[] = []
-    let reads = 0
+    let down = false
     await serve(page, {
-      get: () => { reads++; return { match: mine, rematch: null } },
-      command: async (route, body) => {
+      // Geciken eski görüntü yeni ekranı geri götürmez.
+      get: () => ({ match: mine, rematch: null }),
+      command: (route, body) => {
         sent.push(body)
-        // İlk zar isteğinin yanıtı ve ilk üç hamle denemesi kaybolur.
-        if (body.type === 'roll' && sent.length > 1) return route.fulfill({ json: { match: rolled } })
-        if (body.type === 'submitTurn' && sent.length > 5) {
-          return route.fulfill({ json: { match: { ...rolled, revision: 6, state: { phase: 'roll', board: initialBoard, player: 'B' }, last: { type: 'turn', player: 'A', steps: [] } } } })
-        }
-        return route.abort()
+        // İlk zar isteğinin yanıtı kaybolur.
+        if (sent.length === 1) return route.abort()
+        return route.fulfill({ json: { match: body.type === 'roll' ? rolled : played } })
       },
     })
+    // Son kaydedilen yol önce çalışır.
+    await page.route('**/api/matches/onizleme**', route => (down ? route.abort() : route.fallback()))
+    // Yanıtsız istekler de sayılsın diye ağ kesikken gidenler ayrıca tutulur.
+    const tried: Sent[] = []
+    page.on('request', request => { if (request.url().endsWith('/commands')) tried.push(request.postDataJSON() as Sent) })
     await page.goto('/onizleme/mac?durum=sira')
-    await expect(page.getByText('Sıra sende')).toBeVisible({ timeout: 20_000 })
+    await at(page, 4)
     await page.getByRole('button', { name: 'Zar at' }).click()
-    await expect(page.getByText('Oynanacak pulu seç')).toBeVisible({ timeout: 10_000 })
+    await at(page, 5)
     expect(sent).toHaveLength(2)
     expect(sent[1]).toEqual(sent[0])
     expect(sent[0]).toEqual({ type: 'roll', commandId: expect.stringMatching(/^[0-9a-f-]{36}$/), expectedRevision: 4 })
 
-    const before = reads
-    await expect.poll(() => reads).toBeGreaterThan(before)
-    await expect(page.getByText('Oynanacak pulu seç')).toBeVisible()
-
-    const confirm = page.getByRole('button', { name: 'Hamleyi onayla' })
-    const option = page.getByRole('group', { name: /^(Oynanabilir pullar|Gidilebilecek yerler|Nasıl oynansın\?)$/ }).getByRole('button').first()
-    while (await option.isVisible()) await option.press('Enter')
-    await confirm.click()
-    await expect(page.getByText('Hamle gönderiliyor…')).toBeVisible()
-    await expect(confirm).toBeDisabled()
-    // Bütün denemeler kaybolunca taslak kalır, oyuncu aynı hamleyi yeniden onaylar.
-    await expect(page.getByText('Bağlantı kurulamadı.')).toBeVisible({ timeout: 10_000 })
-    await expect(confirm).toBeEnabled()
-    await confirm.click()
+    while (await option(page).isVisible()) await option(page).press('Enter')
+    down = true
+    await confirm(page).click()
+    await expect(page.getByText('Bağlantı koptu, yeniden bağlanılıyor…')).toBeVisible({ timeout: 20_000 })
+    await expect(confirm(page)).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Geri al' })).toBeDisabled()
+    down = false
+    await at(page, 6)
     await expect(page.getByText('Sıra rakibinde')).toBeVisible()
-    const turns = sent.filter(({ type }) => type === 'submitTurn')
-    expect(turns).toHaveLength(4)
-    expect(new Set(turns.slice(0, 3).map(({ commandId }) => commandId)).size).toBe(1)
+    const turns = tried.filter(({ type }) => type === 'submitTurn')
+    expect(turns.length).toBeGreaterThan(2)
+    expect(new Set(turns.map(turn => JSON.stringify(turn))).size).toBe(1)
     expect(turns[0]).toMatchObject({ expectedRevision: 5, steps: [expect.anything(), expect.anything()] })
+  })
+
+  test('yanıtı gelmeden yenilenen sayfa bekleyen komutu aynı kimlikle sorar', async ({ page }) => {
+    const tried: Sent[] = []
+    let down = true
+    await serve(page, {
+      get: () => unchanged(4),
+      command: (route, body) => {
+        tried.push(body)
+        return down ? route.abort() : route.fulfill({ json: { match: rolled } })
+      },
+    })
+    await page.goto('/onizleme/mac?durum=sira')
+    await at(page, 4)
+    await page.getByRole('button', { name: 'Zar at' }).click()
+    await expect.poll(() => tried.length).toBeGreaterThan(0)
+    down = false
+    await page.reload()
+    await at(page, 5)
+    expect(new Set(tried.map(({ commandId }) => commandId)).size).toBe(1)
+    // Akıbeti belli olan komut unutulur.
+    const settled = tried.length
+    await page.reload()
+    await at(page, 4)
+    expect(tried).toHaveLength(settled)
+  })
+
+  test('sunucu üç kez hata verirse komut bırakılır ve oyuncuya söylenir', async ({ page }) => {
+    const sent: Sent[] = []
+    await serve(page, {
+      get: () => unchanged(4),
+      command: (route, body) => {
+        sent.push(body)
+        return sent.length <= 3 ? route.fulfill({ status: 500, json: { hata: 'beklenmeyen' } }) : route.fulfill({ json: { match: rolled } })
+      },
+    })
+    await page.goto('/onizleme/mac?durum=sira')
+    await at(page, 4)
+    await page.getByRole('button', { name: 'Zar at' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Bir sorun çıktı' })).toBeVisible({ timeout: 10_000 })
+    await page.getByRole('button', { name: 'Zar at', disabled: false }).click()
+    await at(page, 5)
+    expect(sent).toHaveLength(4)
+    expect(new Set(sent.map(({ commandId }) => commandId)).size).toBe(2)
+  })
+
+  // B rakiptir. A'nın kararı bu oyuncunun ikinci cihazından gelmiştir.
+  for (const [first, second, query] of [['B', 'A', 'rakip'], ['A', 'B', 'sira']] as const) test(`geride kalan açık ekran ${first} ile başlayan sürümleri sırayla ve takılmadan oynatır`, async ({ page }) => {
+    const start: GameState = { phase: 'roll', board: initialBoard, player: first }
+    const waiting: MatchView = { ...mine, state: start, last: { type: 'turn', player: second, steps: [] } }
+    const events: MatchEvent[] = [{ type: 'roll', player: first, dice: [6, 4] }]
+    events.push({ type: 'turn', player: first, steps: legalTurns(initialBoard, first, [6, 4])[0]! }, { type: 'roll', player: second, dice: [5, 2] })
+    const state = events.reduce<GameState>((now, event) => {
+      const result = applyAction(now, event as Action)
+      if (!result.ok) throw new Error('kayıt bozuk')
+      return result.state
+    }, start)
+    let news: MatchNews = unchanged(4)
+    await serve(page, { get: () => news })
+    await page.goto('/onizleme/mac?durum=' + query)
+    await at(page, 4)
+    await page.evaluate(() => {
+      const main = document.querySelector('main')!
+      const seen: [string, number][] = Object.assign(window, { surumler: [] as [string, number][] }).surumler
+      new MutationObserver(() => { if (main.dataset.surum) seen.push([main.dataset.surum, Math.round(performance.now())]) }).observe(main, { attributes: true, attributeFilter: ['data-surum'] })
+    })
+    news = { revision: 7, remainingMs: 60_000, events, match: { ...waiting, revision: 7, state, last: events[2]!, roll: { id: 7, dice: [5, 2], colors: [second, second] } } }
+    await at(page, 7)
+    const seen = await page.evaluate(() => (window as unknown as { surumler: [string, number][] }).surumler)
+    expect(seen.map(([revision]) => revision)).toEqual(['5', '6', '7'])
+  })
+
+  test('açık ekran rakibin atışını oynatır, arka plandan dönen ekran geçmişi oynatmaz', async ({ page }) => {
+    const waiting: MatchView = { ...mine, state: { phase: 'roll', board: initialBoard, player: 'B' }, last: { type: 'turn', player: 'A', steps: [] } }
+    const throws = (revision: number, dice: [Die, Die]): MatchView => ({
+      ...waiting, revision, state: { phase: 'move', board: initialBoard, player: 'B', dice }, last: { type: 'roll', player: 'B', dice }, roll: { id: revision, dice, colors: ['B', 'B'] },
+    })
+    let now: MatchView = waiting
+    let reads = 0
+    await serve(page, {
+      get: () => {
+        reads++
+        return { revision: now.revision, remainingMs: 60_000, match: now } satisfies MatchNews
+      },
+    })
+    await page.goto('/onizleme/mac?durum=rakip')
+    await at(page, 4)
+    // Durum satırının gösterdiği her metin tutulur.
+    await page.evaluate(() => {
+      const seen: string[] = Object.assign(window, { gorulen: [] as string[] }).gorulen
+      new MutationObserver(() => seen.push(document.querySelector('main p[role=status]')?.textContent ?? '')).observe(document.querySelector('main')!, { subtree: true, childList: true, characterData: true })
+    })
+    const seen = () => page.evaluate(() => (window as unknown as { gorulen: string[] }).gorulen.splice(0).join('|'))
+    now = throws(5, [6, 4])
+    await at(page, 5)
+    expect(await seen()).toContain('Zarlar atılıyor')
+
+    await setHidden(page, true)
+    const before = reads
+    now = throws(9, [2, 1])
+    await page.waitForTimeout(4_000)
+    expect(reads).toBe(before)
+    await setHidden(page, false)
+    await at(page, 9)
+    expect(await seen()).not.toContain('Zarlar atılıyor')
+    await expect(page.getByText('2 ve 1 geldi')).toHaveCount(1)
+    expect(reads - before).toBeLessThanOrEqual(2)
   })
 
   test('süre dolunca ekran sunucudan karar ister ve sonucu gösterir', async ({ page }) => {
     const sent: Sent[] = []
     await serve(page, {
-      get: () => ({ match: { ...mine, remainingMs: 0 }, rematch: null }),
+      get: () => ({ revision: 4, remainingMs: 0 } satisfies MatchNews),
       command: (route, body) => {
         sent.push(body)
         return route.fulfill({ json: { match: { ...mine, revision: 5, remainingMs: null, ending: { winner: 'B', kind: 'mars', points: 2, reason: 'timeout' }, last: { type: 'timeout', player: 'A', kind: 'mars' } } } })
@@ -106,14 +216,14 @@ test.describe('ağ', () => {
   test('rövanş isteği beklerken tazelenir, rakip ayrılınca durur', async ({ page }) => {
     const votes: Sent[] = []
     await serve(page, {
-      get: () => ({ match: mine, rematch: null }),
+      get: () => ({ revision: 4, remainingMs: null, rematch: { accepted: true, rival: 'undecided', matchId: null } } satisfies MatchNews),
       vote: body => { votes.push(body); return { accepted: true, rival: votes.length < 3 ? 'undecided' : 'gone', matchId: null } },
     })
     await page.goto('/onizleme/mac?durum=sure&rakip=undecided')
     await page.getByRole('button', { name: 'Rövanş', exact: true }).click({ timeout: 20_000 })
     await expect(page.getByRole('button', { name: 'Yanıt bekleniyor…' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Rakip ayrıldı' })).toBeDisabled({ timeout: 10_000 })
-    await page.waitForTimeout(2_500)
+    await expect(page.getByRole('button', { name: 'Rakip ayrıldı' })).toBeDisabled({ timeout: 15_000 })
+    await page.waitForTimeout(5_000)
     expect(votes).toEqual([{ accept: true }, { accept: true }, { accept: true }])
   })
 })
