@@ -20,7 +20,7 @@ test.describe('Türkçe tarayıcı', () => {
     const response = await page.goto('/')
     expect(response?.status()).toBe(200)
     expect(response?.headers()['content-type']).toMatch(/charset=utf-8/i)
-    expect(await response?.text()).toContain('<html lang="tr">')
+    expect(await response?.text()).toContain('<html lang="tr"')
     await expect(page).toHaveTitle('Sedef · Tavla')
     await expect(page.getByText('İki kişilik tavla, telefonunda.')).toBeVisible()
     expect(external).toEqual([])
@@ -33,12 +33,12 @@ test.describe('Türkçe tarayıcı', () => {
     await page.getByRole('button', { name: 'Русский' }).click()
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
-    await expect(page).toHaveTitle('Sedef · Нарды')
+    await expect(page).toHaveTitle('Sedef · Короткие нарды')
     await expect(page.getByRole('group', { name: 'Язык' })).toBeVisible()
     await expect(page.locator('body')).toHaveAttribute('data-iz', 'aynı sayfa')
 
     const response = await page.reload()
-    expect(await response?.text()).toContain('<html lang="ru">')
+    expect(await response?.text()).toContain('<html lang="ru"')
     await expect(page.getByRole('button', { name: 'Русский' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
@@ -84,4 +84,19 @@ test('çentikli ekranda içerik güvenli alanda kalır', async ({ page, browserN
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, right: 12, bottom: 34, left: 12 } })
   await expect.poll(padding).toEqual([top + 47, right + 12, bottom + 34, left + 12])
+})
+
+test('sekme ve telefon simgeleri açılır, önizleme yayında yoktur', async ({ page, request }) => {
+  await page.goto('/')
+  const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll(links =>
+    links.map(link => [link.getAttribute('type'), link.getAttribute('href')!]))
+  expect(icons.map(([type]) => type).sort()).toEqual(['image/png', 'image/svg+xml', 'image/x-icon'])
+  for (const [type, href] of icons) {
+    const response = await request.get(href!)
+    expect(response.status(), href!).toBe(200)
+    expect(response.headers()['content-type']).toContain(type)
+  }
+  await expect(page.locator('main img')).toHaveJSProperty('complete', true)
+  expect(await page.evaluate(() => [...document.fonts].filter(font => font.status === 'loaded').length)).toBeGreaterThanOrEqual(2)
+  expect((await request.get('/onizleme/marka')).status()).toBe(404)
 })

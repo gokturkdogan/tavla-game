@@ -1,0 +1,41 @@
+.sheet {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-4);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.light {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--brand-sedef);
+}
+
+.mask {
+  border-radius: 50%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-4);
+}
+
+.card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: center;
+  font-size: 0.875rem;
+}

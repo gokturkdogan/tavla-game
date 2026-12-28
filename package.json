@@ -2,11 +2,10 @@
   "name": "sedef-tavla",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Sedef · Türkçe ve Rusça mobil 3D tavla PWA",
   "packageManager": "pnpm@10.34.10",
-  "engines": {
-    "node": "26.x"
-  },
+  "engines": { "node": "26.x" },
   "scripts": {
     "dev": "next dev",
     "start": "next start",
@@ -18,7 +17,9 @@
     "test:repo": "node scripts/ozet.mjs test-repo node --test \"scripts/*.test.mjs\"",
     "repo:check": "node scripts/repo-check.mjs",
     "check": "pnpm -s repo:check && pnpm -s test:repo && pnpm -s lint && pnpm -s typecheck && pnpm -s test",
-    "phase": "node scripts/faz.mjs"
+    "phase": "node scripts/faz.mjs",
+    "marka": "node scripts/marka/uret.mjs",
+    "shots": "node scripts/ekran.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -33,6 +34,8 @@
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "fontkit": "3.1.1",
+    "sharp": "0.35.6",
     "typescript": "6.0.3",
     "vite": "8.4.6",
     "vitest": "5.1.2"

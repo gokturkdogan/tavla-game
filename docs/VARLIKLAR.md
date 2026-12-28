@@ -1,0 +1,13 @@
+# Varlık kaynakları ve lisansları
+
+| Varlık | Kaynak | Lisans |
+| --- | --- | --- |
+| Amblem, uygulama simgeleri, favicon | Bu proje için çizildi · `scripts/marka/amblem.mjs` | Projeye ait |
+| 16 avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/avatarlar.mjs` | Projeye ait |
+| Marka yazısı · `public/brand/marka-yazisi-*.svg` | Cormorant 600 harf çizgilerinden üretilir | SIL OFL 1.1 |
+| Cormorant 600 · başlık | [google/fonts · cormorant](https://github.com/google/fonts/tree/main/ofl/cormorant) | SIL OFL 1.1 · `src/app/fonts/cormorant-OFL.txt` |
+| Onest 400–700 · gövde | [google/fonts · onest](https://github.com/google/fonts/tree/main/ofl/onest) | SIL OFL 1.1 · `src/app/fonts/onest-OFL.txt` |
+
+- `src/` ve `public/` altındaki üretilen dosyaları elle düzenleme. Çizimi veya `src/brand.ts` dosyasını değiştir, `pnpm marka` çalıştır.
+- Yazı tipleri fontTools 4.60 ile sabitlendi ve Latin, Türkçe, Rusça ile gereken işaretlere indirildi (`varLib.instancer`, ardından `pyftsubset --flavor=woff2`). Yeni bir işaret gerekirse `pnpm test:repo` eksik harfi bildirir.
+- Avatar kimlikleri profilde saklanır. Çizim değişebilir, kimlik değişmez.

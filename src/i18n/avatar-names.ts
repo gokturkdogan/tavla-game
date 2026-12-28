@@ -1,0 +1,41 @@
+import type { AvatarId } from '@/avatars'
+import type { Locale } from './locale'
+
+export const avatarNames: Record<Locale, Record<AvatarId, string>> = {
+  tr: {
+    tilki: 'Atkılı tilki',
+    vasak: 'Küpeli vaşak',
+    kuzgun: 'Tek gözlüklü kuzgun',
+    karaca: 'Çiçekli karaca',
+    baykus: 'Gözlüklü baykuş',
+    fok: 'Bereli fok',
+    kirpi: 'Papyonlu kirpi',
+    leylek: 'Şapkalı leylek',
+    kaptan: 'Ak sakallı kaptan',
+    bahcivan: 'Hasır şapkalı bahçıvan',
+    muzisyen: 'Kulaklıklı müzisyen',
+    ogretmen: 'Topuz saçlı öğretmen',
+    usta: 'Kasketli usta',
+    dansci: 'Kıvırcık saçlı dansçı',
+    komsu: 'Başörtülü komşu',
+    pilot: 'Deri başlıklı pilot',
+  },
+  ru: {
+    tilki: 'Лиса в шарфе',
+    vasak: 'Рысь с серьгой',
+    kuzgun: 'Ворон с моноклем',
+    karaca: 'Косуля с цветком',
+    baykus: 'Сова в очках',
+    fok: 'Тюлень в шапке',
+    kirpi: 'Ёж с бабочкой',
+    leylek: 'Аист в цилиндре',
+    kaptan: 'Седобородый капитан',
+    bahcivan: 'Садовница в соломенной шляпе',
+    muzisyen: 'Музыкант в наушниках',
+    ogretmen: 'Учительница с пучком',
+    usta: 'Мастер в кепке',
+    dansci: 'Кудрявая танцовщица',
+    komsu: 'Соседка в платке',
+    pilot: 'Пилот в кожаном шлеме',
+  },
+}

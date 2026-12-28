@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { brand } from '@/brand'
 import { localeCookie, locales, type Locale } from '@/i18n/locale'
 import { localeNames, messages } from '@/i18n/messages'
+import { Emblem } from './emblem'
 import styles from './home-screen.module.css'
 
 const oneYear = 60 * 60 * 24 * 365
@@ -29,7 +31,8 @@ export function HomeScreen({ initialLocale }: { initialLocale: Locale }) {
   return (
     <main className={styles.screen}>
       <div className={styles.intro}>
-        <h1 className={styles.heading}>{text.heading}</h1>
+        <Emblem size={112} />
+        <h1 className={styles.heading}>{brand.name}</h1>
         <p className={styles.tagline}>{text.tagline}</p>
         <p className={styles.status}>{text.status}</p>
       </div>

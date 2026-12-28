@@ -13,16 +13,16 @@
 
 .intro {
   display: grid;
+  justify-items: center;
   gap: var(--space-3);
   max-width: 34rem;
   margin-block: auto;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .heading {
-  color: var(--color-accent);
-  font-size: clamp(2.5rem, 12vmin, 4.5rem);
-  line-height: 1.1;
+  font-size: clamp(3rem, 14vmin, 4.5rem);
 }
 
 .tagline {

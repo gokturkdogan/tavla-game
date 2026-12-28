@@ -74,7 +74,9 @@ pnpm dev                                       # http://localhost:3000
 | `pnpm lint` · `pnpm typecheck` · `pnpm test` | Tek tek kalite kontrolleri |
 | `pnpm build` · `pnpm start` | Üretim derlemesi ve yerelde sunma |
 | `pnpm test:e2e` | Üretim derlemesiyle mobil Chromium ve WebKit. Tek tarayıcı için `--project=mobil-chromium` |
-| `pnpm test:repo` · `pnpm repo:check` | Betik testleri ve depo düzeni |
+| `pnpm test:repo` · `pnpm repo:check` | Betik ve marka varlığı testleri, depo düzeni |
+| `pnpm marka` | Simge, amblem ve avatarları ana çizimden yeniden üretir. [Kaynak ve lisanslar](docs/VARLIKLAR.md) |
+| `pnpm shots` | Ekranları boyut ve dile göre tek karede toplar. Örnek: `pnpm shots --yol /onizleme/marka --boyut 390x844 --dil ru --ad marka --tam` |
 | `pnpm phase 03` | Tek fazın metni |
 
 Kalite komutları `scripts/ozet.mjs` üzerinden çalışır. Başarıda kısa özet, hatada ilk anlamlı bölüm görünür. Tüm çıktı `.artifacts/log/` altında, E2E raporu `.artifacts/playwright-report/` altındadır.
