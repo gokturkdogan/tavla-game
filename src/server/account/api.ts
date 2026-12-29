@@ -8,7 +8,7 @@ import { clientIp, readFields, reply, RequestError, requireSameOrigin } from '@/
 import { loginCodeMail } from '@/server/mail/login-code'
 import type { Limit } from './limits'
 import { writePassword } from './password'
-import { readProfile, writeLocale, writeProfile, type Profile } from './profile'
+import { readLocaleByEmail, readProfile, writeLocale, writeProfile, type Profile } from './profile'
 import type { Services } from './services'
 
 const HOUR = 60 * 60
@@ -37,7 +37,7 @@ const cookieLocale = (headers: Headers) => {
 }
 
 /** `POST /api/giris/kod`. Adresin kayıtlı olup olmadığı yanıttan, süreden veya sınırdan anlaşılmaz. */
-export async function requestCode({ auth, limiter, mailer, baseUrl }: Services, request: Request): Promise<Response> {
+export async function requestCode({ auth, database, limiter, mailer, baseUrl }: Services, request: Request): Promise<Response> {
   requireSameOrigin(request, baseUrl)
   const email = readEmail((await readFields(request, ['eposta'])).eposta)
   if (!mailer) throw new RequestError(503, 'girisKapali')
@@ -47,7 +47,8 @@ export async function requestCode({ auth, limiter, mailer, baseUrl }: Services, 
   await limiter.prune()
 
   const code = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } })
-  const locale = resolveLocale(cookieLocale(request.headers), request.headers.get('accept-language'))
+  // Hesap hangi dildeyse e-posta da o dildedir. Yeni adreste kayıt ekranının dili geçer.
+  const locale = await readLocaleByEmail(database, email) ?? resolveLocale(cookieLocale(request.headers), request.headers.get('accept-language'))
   try {
     await mailer(loginCodeMail(email, code, locale))
   } catch {

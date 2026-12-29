@@ -1,8 +1,10 @@
+import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { brand } from '@/brand'
 import { readAccountEnv } from '@/server/env'
 import { clientIp, readFields, RequestError, requireSameOrigin } from '@/server/http'
-import { loginCodeMail } from '@/server/mail/login-code'
+import { loginCodeMail, logoCid } from '@/server/mail/login-code'
+import { readLogo } from '@/server/mail/logo'
 import { capturedMail, createMailer, gmailMailer } from '@/server/mail/mailer'
 import { fakeGmail, type SentMail } from '../sahte-gmail.ts'
 
@@ -23,9 +25,23 @@ describe('giriş e-postası', () => {
     expect(ru.text).toContain('Код действует 5 минут ')
     for (const mail of [tr, ru]) {
       for (const body of [mail.html, mail.text]) expect(body).toContain('012345')
-      expect(mail.html).not.toMatch(/https?:|<img|<script|\{\w+\}/)
+      // Tek görsel iletinin içindedir. Uzak adres, betik ve doldurulmamış yer tutucu yoktur.
+      expect(mail.html).not.toMatch(/https?:|url\(|<a |<script|\{\w+\}|undefined/)
+      expect(mail.html.match(/ src="[^"]*"/g)).toEqual([` src="cid:${logoCid}"`])
+      // Gmail 102 KB'tan uzun gövdeyi keser.
+      expect(Buffer.byteLength(mail.html)).toBeLessThan(20_000)
       expect(mail.html).toContain(brand.name)
     }
+    expect(tr.html).not.toMatch(/[а-яё]/i)
+    expect(ru.html).not.toMatch(/[çğıöşü]/i)
+  })
+
+  test('logo hareketlidir, sonlu döner ve postayı şişirmez', async () => {
+    const logo = (await readLogo())!
+    const { format, pages, loop, width } = await sharp(logo, { animated: true }).metadata()
+    expect({ format, loop, width }).toEqual({ format: 'gif', loop: 12, width: 800 })
+    expect(pages).toBeGreaterThan(40)
+    expect(logo.length).toBeLessThan(1_300_000)
   })
 })
 
@@ -42,13 +58,14 @@ describe('Gmail', async () => {
   test('hesapla girer, konu ile gövdeyi bozmadan tek e-posta gönderir', async () => {
     await send(mail)
     expect(received).toHaveLength(1)
-    const [{ login, headers, text, html, ...rest }] = received as [SentMail]
+    const [{ login, headers, text, html, images, ...rest }] = received as [SentMail]
     expect(rest).toMatchObject({ to: mail.to, subject: mail.subject })
     expect(login).toBe('sedef@example.test:abcdefghijklmnop')
     expect(headers).toMatch(/^From: Tavla <sedef@example\.test>$/m)
     expect(headers).toMatch(/^Auto-Submitted: auto-generated$/m)
     expect(text.replace(/\r\n/g, '\n').trim()).toBe(mail.text)
     expect(html.replace(/\r\n/g, '\n').trim()).toBe(mail.html)
+    expect(images).toEqual([{ id: logoCid, type: 'image/gif', size: (await readLogo())!.length }])
   })
 
   test('geçici hatada bir kez daha dener, kalıcı rette ve yanlış şifrede denemez, sır yazmaz', async () => {
@@ -69,6 +86,16 @@ describe('Gmail', async () => {
     await expect(send(mail)).rejects.toThrow('E-posta gönderilemedi')
     expect(sent()).toBe(6)
     expect(log.mock.calls).toEqual([['E-posta gönderilemedi ·', '550'], ['E-posta gönderilemedi ·', '535'], ['E-posta gönderilemedi ·', '421']])
+  })
+
+  test('logo okunamazsa kod yine gider', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.resetModules()
+    vi.spyOn(process, 'cwd').mockReturnValue('/olmayan-klasor')
+    const fresh = await import('@/server/mail/mailer')
+    await fresh.gmailMailer({ user: 'sedef@example.test', appPassword: 'abcdefghijklmnop' })(mail)
+    expect(received).toMatchObject([{ subject: mail.subject, images: [] }])
+    expect(log.mock.calls).toEqual([['E-posta logosu okunamadı']])
   })
 
   test('üretimde Gmail ayarı yoksa gönderici yoktur, posta kutusu yalnız geliştirmede dolar', async () => {

@@ -2,7 +2,8 @@ import 'server-only'
 import { createTransport } from 'nodemailer'
 import { brand } from '@/brand'
 import type { AccountEnv } from '@/server/env'
-import type { Mail } from './login-code'
+import { logoCid, type Mail } from './login-code'
+import { readLogo } from './logo'
 
 /** Teslim edilemeyen her durumda hata atar. */
 export type Mailer = (mail: Mail) => Promise<void>
@@ -23,7 +24,12 @@ export function gmailMailer({ user, appPassword }: NonNullable<AccountEnv['gmail
     disableUrlAccess: true,
   })
   return async ({ to, subject, html, text }) => {
-    const message = { from: { name: brand.name, address: user }, to: { name: '', address: to }, subject, html, text, xMailer: false as const, headers: { 'Auto-Submitted': 'auto-generated' } }
+    const logo = await readLogo()
+    const message = {
+      from: { name: brand.name, address: user }, to: { name: '', address: to }, subject, html, text,
+      attachments: logo ? [{ cid: logoCid, filename: 'tavla.gif', content: logo, contentType: 'image/gif', contentDisposition: 'inline' as const }] : [],
+      xMailer: false as const, headers: { 'Auto-Submitted': 'auto-generated' },
+    }
     let failure = ''
     for (let attempt = 0; attempt < 2; attempt++) {
       try {

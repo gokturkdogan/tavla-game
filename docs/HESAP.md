@@ -10,7 +10,7 @@ Giriş e-posta ve şifreyledir. E-postaya gelen altı haneli kod yalnız iki yer
 
 ## Yerelde deneme
 
-`pnpm dev:yerel` Docker'da geçici bir PostgreSQL açar, şemayı kurar ve uygulamayı başlatır. Anahtar gerekmez. Kodlar `/onizleme/posta` sayfasına düşer. Komut kapanınca veritabanı silinir.
+`pnpm dev:yerel` Docker'da geçici bir PostgreSQL açar, şemayı kurar ve uygulamayı başlatır. Anahtar gerekmez. Kodlar `/onizleme/posta` sayfasına düşer, aynı sayfada e-postanın Türkçe ve Rusça örneği de durur. Komut kapanınca veritabanı silinir.
 
 `pnpm dev` ise `.env.local` içindeki veritabanını kullanır. `GMAIL_USER` ve `GMAIL_APP_PASSWORD` boşsa kodlar yine `/onizleme/posta` sayfasındadır.
 

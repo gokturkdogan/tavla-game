@@ -357,6 +357,16 @@ describe('gönderim ve origin', () => {
     await device.ask(newEmail())
     expect(outbox.at(-1)!.subject).toContain('onay kodun')
   })
+
+  test('kayıtlı adrese e-posta hesabın diliyle gider, yanıt farkı ele vermez', async () => {
+    const owner = await member()
+    expect((await owner.save('Rus Oyuncu', 'tilki', 'ru')).status).toBe(200)
+    const known = await browser({ language: 'tr-TR' }).ask(owner.email)
+    expect(outbox.at(-1)).toMatchObject({ to: owner.email, subject: expect.stringContaining('код подтверждения') })
+    const unknown = await browser({ language: 'tr-TR' }).ask(newEmail())
+    expect(outbox.at(-1)!.subject).toContain('onay kodun')
+    expect([known.status, known.body]).toEqual([unknown.status, unknown.body])
+  })
 })
 
 describe('oturum', () => {

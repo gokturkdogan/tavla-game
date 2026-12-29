@@ -9,6 +9,7 @@
 | 8 hareketli avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/ozel-avatarlar.mjs` | Projeye ait |
 | 10 ikram ve kazanç modelleri | Kodla modellenir, dosyası yoktur · `src/scene/{treat,reward}-models.ts` | Projeye ait |
 | İkram görselleri · `public/treats/` | Aynı modellerden çekilir · `pnpm marka:ikram` | Projeye ait |
+| E-posta logosu · `src/server/mail/logo.gif` | `src/scene/logo-scene.ts` sahnesinden çekilir · `pnpm marka:logo` | Projeye ait, harfler SIL OFL 1.1 |
 | Masa görseli · `public/brand/masa.webp` | Projenin 3D sahnesinden çekilir · `pnpm marka:masa` | Projeye ait |
 | Ahşap, keçe ve sedef dokuları | Çalışırken üretilir, dosyası yoktur · `src/scene/textures.ts` | Projeye ait |
 | Tüm sesler | Çalışırken üretilir, dosyası ve örneği yoktur · `src/audio/synth.ts` | Projeye ait |

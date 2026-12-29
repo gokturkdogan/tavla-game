@@ -1,8 +1,19 @@
+import { locales } from '@/i18n/locale'
+import { loginCodeMail, logoCid, type Mail } from '@/server/mail/login-code'
 import { capturedMail } from '@/server/mail/mailer'
 
 export const dynamic = 'force-dynamic'
 
-/** Yalnız geliştirmede açılan posta kutusu. Gmail ayarı yokken gönderilen kodlar burada görünür. */
+function Letter({ mail }: { mail: Mail }) {
+  return (
+    <>
+      <h2 style={{ margin: '0.25rem 0 0.5rem', fontSize: '1.5rem' }}>{mail.subject}</h2>
+      <iframe title={mail.subject} srcDoc={mail.html.replace(`cid:${logoCid}`, '/onizleme/posta/logo.gif')} sandbox="allow-same-origin" style={{ width: '100%', height: '50rem', border: 0 }} />
+    </>
+  )
+}
+
+/** Yalnız geliştirmede açılan posta kutusu. Gmail ayarı yokken gönderilen kodlar burada görünür, altında iki dilin örneği durur. */
 export default function MailboxPreview() {
   const mails = capturedMail()
   return (
@@ -12,10 +23,11 @@ export default function MailboxPreview() {
       {mails.map(({ mail, at }) => (
         <article key={at.getTime()}>
           <p>{at.toLocaleTimeString('tr')} · {mail.to}</p>
-          <h2 style={{ margin: '0.25rem 0 0.5rem', fontSize: '1.5rem' }}>{mail.subject}</h2>
-          <iframe title={mail.subject} srcDoc={mail.html} sandbox="" style={{ width: '100%', height: '19rem', border: 0 }} />
+          <Letter mail={mail} />
         </article>
       ))}
+      <h1>Örnekler</h1>
+      {locales.map(locale => <article key={locale} data-ornek={locale}><Letter mail={loginCodeMail('ornek@example.test', '482913', locale)} /></article>)}
     </main>
   )
 }

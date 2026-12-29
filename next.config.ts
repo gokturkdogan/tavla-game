@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   env: { SEDEF_SURUM: process.env.SEDEF_SURUM },
   poweredByHeader: false,
   headers: async () => [{ source: '/:path*', headers: responseHeaders }],
+  // E-postaya gömülen logo dosyadan okunur, sunucu paketine açıkça eklenir.
+  outputFileTracingIncludes: { '/api/giris/kod': ['./src/server/mail/logo.gif'] },
   // page.dev.tsx önizlemeleri yalnız next dev'de yönlendirilir, üretim derlemesine girmez.
   pageExtensions: development ? ['dev.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],
   ...(development && { allowedDevOrigins: ownAddresses() }),

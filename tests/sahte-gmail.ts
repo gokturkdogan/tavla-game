@@ -5,7 +5,7 @@ import tls from 'node:tls'
 
 const HOST = 'smtp.gmail.com'
 
-export type SentMail = { login: string; to: string; headers: string; subject: string; text: string; html: string }
+export type SentMail = { login: string; to: string; headers: string; subject: string; text: string; html: string; images: { id: string; type: string; size: number }[] }
 /** Komuta hazır yanıt yerine verilecek yanıt, örneğin `535 ...`. */
 type Answer = (command: string) => string | undefined
 
@@ -66,11 +66,18 @@ function serve(socket: net.Socket, onMail: (mail: SentMail) => void, answer: Ans
   say('220 smtp.gmail.com ESMTP')
 }
 
-/** Uygulamanın ürettiği multipart/alternative iletiyi okur. */
-function parse(raw: string): Omit<SentMail, 'login' | 'to'> {
+/** İç içe multipart gövdenin yaprakları. */
+function leaves(raw: string): [headers: string, body: string][] {
   const [headers, body] = split(raw)
-  const boundary = /boundary="([^"]+)"/.exec(headers)?.[1]
-  const parts = body.split('--' + boundary).map(part => split(part.replace(/^\r\n/, '')))
+  const boundary = /^Content-Type: multipart\/.*boundary="([^"]+)"/m.exec(headers)?.[1]
+  if (!boundary) return [[headers, body]]
+  return body.split('--' + boundary).slice(1, -1).flatMap(part => leaves(part.replace(/^\r\n/, '')))
+}
+
+/** Uygulamanın ürettiği iletiyi okur. */
+function parse(raw: string): Omit<SentMail, 'login' | 'to'> {
+  const [headers] = split(raw)
+  const parts = leaves(raw)
   const content = (type: string) => {
     const [head, data] = parts.find(([head]) => head.includes(type)) ?? ['', '']
     return decode(data.replace(/\r\n$/, ''), /base64/i.test(head) ? 'B' : /quoted-printable/i.test(head) ? 'Q' : '')
@@ -81,6 +88,10 @@ function parse(raw: string): Omit<SentMail, 'login' | 'to'> {
     subject: subject.replace(/(\?=)\s+(=\?)/g, '$1$2').replace(/=\?UTF-8\?([BQ])\?(.*?)\?=/gi, (_, kind: string, data: string) => decode(kind.toUpperCase() === 'Q' ? data.replace(/_/g, ' ') : data, kind.toUpperCase())).trim(),
     text: content('text/plain'),
     html: content('text/html'),
+    images: parts.flatMap(([head, data]) => {
+      const type = /^Content-Type: (image\/\w+)/m.exec(head)?.[1]
+      return type ? [{ id: /^Content-ID: <(.*)>$/im.exec(head)?.[1] ?? '', type, size: Buffer.from(data, 'base64').length }] : []
+    }),
   }
 }
 

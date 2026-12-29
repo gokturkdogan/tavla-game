@@ -136,7 +136,8 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Oturum belirteci yalnız HttpOnly çerezdedir, yanıt gövdesinde dönmez. 30 gün geçerlidir, kullanıldıkça günde bir uzar. Kod HMAC ile saklanır.
 - Üyelik isteyen sayfa içeriğini `Gate` içine koyar. Sunucuda üyelik isteyen her işlem `requirePlayer` ile başlar, profil bitmeden 403 döner.
 - Rakibe açık alanlar yalnız ad, avatar, takılı çerçeve, isim efekti ve dildir. Sıralama ayrıca puanı gösterir. E-posta profil türünde yer almaz.
-- E-posta, kod istenirken seçili olan dille gider. Ses tercihi cihazda kalır.
+- Onay e-postası hesabın dilinde gider (`profiles.locale`). Kayıtsız adreste kayıt ekranının dili, o da yoksa tarayıcı dili geçer. Yanıt iki durumda aynıdır. Ses tercihi cihazda kalır.
+- E-posta bağlantı ve uzak görsel taşımaz. Hareketli logo iletiye gömülüdür (`cid:`), okunamazsa kod logosuz gider. Kod tek parça metindir, görsele yazılmaz. Logo 12 tur döner ve tam görüntüde durur.
 - Kodlar kişisel bir Gmail hesabından uygulama şifresiyle gider (`nodemailer`). Alan adı istemez, günde 500 e-posta sınırı vardır. Gönderici tek dosyadadır, sağlayıcı değişirse yalnız `mailer.ts` değişir.
 - Politika, kurulum ve ad normalizasyonu `docs/HESAP.md`.
 

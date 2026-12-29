@@ -6,7 +6,7 @@ import type { Player } from '@/play/match-view'
 import { cleanName, nameError, nameKey } from '@/profile-name'
 import type { Database } from '@/server/db/client'
 import { isUniqueViolation } from '@/server/db/errors'
-import { ownedItems, profiles } from '@/server/db/schema'
+import { ownedItems, profiles, user } from '@/server/db/schema'
 import { RequestError } from '@/server/http'
 import { playerColumns } from './look'
 
@@ -17,6 +17,13 @@ export async function readProfile(database: Database, userId: string): Promise<P
   const [row] = await database.select({ ...playerColumns, locale: profiles.locale })
     .from(profiles).where(eq(profiles.userId, userId))
   return row ?? null
+}
+
+/** Hesabın dili. Yalnız o adrese giden e-postada kullanılır, isteği yapana söylenmez. */
+export async function readLocaleByEmail(database: Database, email: string): Promise<Locale | null> {
+  const [row] = await database.select({ locale: profiles.locale })
+    .from(user).innerJoin(profiles, eq(profiles.userId, user.id)).where(eq(user.email, email))
+  return row?.locale ?? null
 }
 
 export async function writeProfile(database: Database, userId: string, input: Record<'ad' | 'avatar' | 'dil', string>): Promise<void> {
