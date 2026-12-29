@@ -1,77 +1,212 @@
 <p align="center">
-  <img src="docs/media/banner.svg" alt="Tavla: 3D backgammon for two phones, in Turkish and Russian. Two dice roll in, a checker moves and hits a blot" width="100%">
+  <img src="docs/media/hero.webp" alt="Tavla, 3D backgammon for two phones, developed by Göktürk Doğan. The same board turns from walnut to neon, dragon fire and deep space while dice and checkers move" width="100%">
 </p>
 
 <p align="center">
-  <img alt="Next.js 16.5" src="https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white">
-  <img alt="React 19.3" src="https://img.shields.io/badge/React-19.3-149ECA?style=for-the-badge&logo=react&logoColor=white">
-  <img alt="Three.js r188" src="https://img.shields.io/badge/Three.js-r188-000000?style=for-the-badge&logo=threedotjs&logoColor=white">
-  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
-  <img alt="Neon Postgres" src="https://img.shields.io/badge/Neon-Postgres%2018-00E599?style=for-the-badge&logo=postgresql&logoColor=white">
-  <img alt="Vercel" src="https://img.shields.io/badge/Vercel-fra1-000000?style=for-the-badge&logo=vercel&logoColor=white">
-  <br>
-  <img alt="Installable PWA" src="https://img.shields.io/badge/PWA-installable-CAA76A?style=for-the-badge">
-  <img alt="Languages: Turkish and Russian" src="https://img.shields.io/badge/languages-TR%20%C2%B7%20RU-A65038?style=for-the-badge">
-  <a href="#-built-with-claude"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?style=for-the-badge&logo=claude&logoColor=white"></a>
+  <a href="https://github.com/gokturkdogan"><img alt="Developed by Göktürk Doğan" src="https://img.shields.io/badge/developed%20by-G%C3%B6kt%C3%BCrk%20Do%C4%9Fan-CAA76A?style=for-the-badge&labelColor=102E30"></a>
+  <img alt="Languages: Turkish and Russian" src="https://img.shields.io/badge/T%C3%BCrk%C3%A7e-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-A65038?style=for-the-badge&labelColor=A65038">
+  <img alt="Installable PWA" src="https://img.shields.io/badge/PWA-no%20app%20store-CAA76A?style=for-the-badge&labelColor=102E30">
 </p>
+
+<h3 align="center">Send a link. Roll the dice. Treat your rival to a tea.</h3>
+
+<br>
+
+## 📱 One match, two worlds
 
 <p align="center">
-  <b>One walnut board. Two phones. No app store.</b><br>
-  Tavla is the backgammon played in Turkish coffee houses, rebuilt as a real 3D table in the browser.<br>
-  Sign in with an e-mail code, send a friend a link, roll.
+  <img src="docs/media/two-phones.webp" alt="One live match on two phones. Ali plays in Turkish on a neon board, Vera answers in Russian on a rose board" width="760">
 </p>
 
----
+<p align="center">The same live match. Everyone sees their <b>own board</b>, in their <b>own language</b>.</p>
 
-## 🎲 One match, two phones
+<br>
+
+## 🎨 Dress your table
+
+<p align="center">
+  <img src="docs/media/boards.webp" alt="Eight boards turning: rose, night, İznik tile, mother-of-pearl, marble, neon, dragon and space" width="100%">
+</p>
+<p align="center">
+  <img src="docs/media/checkers.webp" alt="Eight engraved checker sets, each leaving its own trail of light as it moves" width="49%">
+  <img src="docs/media/dice.webp" alt="Eight dice sets landing with petals, stars, ice, neon, fire, lightning and galaxies" width="49%">
+</p>
+
+<p align="center"><b>8 boards · 8 checker sets · 8 dice sets</b>, all modelled in code.</p>
+
+<br>
+
+## ☕ Treat your rival
+
+<p align="center">
+  <img src="docs/media/treats.webp" alt="Coffee, baklava, watermelon, simit, ice cream and hookahs land next to the board one after another" width="100%">
+</p>
+
+<p align="center"><b>25 treats, 7 of them hookahs.</b> Order one and it lands on both screens.</p>
+
+<br>
+
+## 👑 Win gold, wear it
 
 <table>
 <tr>
-<td width="480" valign="top" align="center">
-  <img src="docs/media/two-phones.webp" alt="The same match on two phones. Ali plays in Turkish, Vera sees the move arrive on her Russian screen, rolls and answers" width="460">
-  <br><sub>Two separate sessions on the production build, in real time</sub>
+<td width="42%" align="center">
+  <img src="docs/media/shop.webp" alt="The shop on a phone. An İznik tile board turns, is bought with gold and put on, then the lightning dice are thrown" width="100%">
 </td>
-<td valign="top">
+<td width="58%" align="center">
 
-**What you are looking at**
+  <img src="public/avatars/ejder.svg" alt="Dragon" width="30%">
+  <img src="public/avatars/anka.svg" alt="Phoenix" width="30%">
+  <img src="public/avatars/aslan.svg" alt="Lion" width="30%">
+  <br>
+  <img src="public/avatars/robot.svg" alt="Robot" width="30%">
+  <img src="public/avatars/astronot.svg" alt="Astronaut" width="30%">
+  <img src="public/avatars/ahtapot.svg" alt="Octopus" width="30%">
+  <br>
+  <img src="public/avatars/buyucu.svg" alt="Wizard" width="30%">
+  <img src="public/avatars/korsan.svg" alt="Pirate" width="30%">
+  <img src="public/avatars/panda.svg" alt="Panda" width="30%">
+  <br>
+  <img src="public/avatars/hayalet.svg" alt="Ghost" width="30%">
+  <img src="public/avatars/nazar.svg" alt="Evil eye charm" width="30%">
+  <img src="public/avatars/sanskedisi.svg" alt="Lucky cat" width="30%">
 
-1. 🇹🇷 The left phone plays in Turkish, the right one in Russian.
-2. 🤝 Each player sees the board from their own side. Home is always near your right hand.
-3. ✋ A move is a private draft until you confirm it. Your opponent never sees you hesitate.
-4. 🎲 The server rolls the dice, checks the move and keeps the clock: 90 seconds per turn.
-5. 🔁 Reload, lose signal or switch tabs. The match picks up where it was.
+<br>
+
+<b>28 avatars · 14 frames · 13 name effects</b>
 
 </td>
 </tr>
 </table>
 
-## 🎬 In motion
+<br>
 
-| The opening roll | A hit |
-| :---: | :---: |
-| <img src="docs/media/opening.webp" alt="The opponent card appears, the board opens and one die per player decides who starts" width="430"> | <img src="docs/media/hit.webp" alt="A dark checker lands on a single light checker and sends it to the bar" width="430"> |
-| One die each. The higher one starts. | A lone checker is sent to the bar, on the Russian screen. |
+## 🎬 At the table
 
-| Bearing off a gammon | Turkish ⇄ Russian |
-| :---: | :---: |
-| <img src="docs/media/gammon.webp" alt="The last two light checkers are borne off and the screen announces a gammon worth two points" width="430"> | <img src="docs/media/languages.webp" alt="The lobby switches from Turkish to Russian and back without reloading" width="140"> |
-| The last two checkers leave. *Mars*, two points. | Switches in place, without a reload. |
+<p align="center">
+  <img src="docs/media/opening.webp" alt="The rival appears, the neon board opens and one die each decides who starts" width="49%">
+  <img src="docs/media/hit.webp" alt="On the space board a checker is hit and flies to the bar, plus eight points" width="49%">
+</p>
+<p align="center">
+  <img src="docs/media/gammon.webp" alt="On the dragon board the last checkers are borne off. A gammon brings a trophy and one hundred gold" width="100%">
+</p>
 
-<sub>Recorded with `pnpm tanitim` from the production build. The recorder sets up each starting position, the game does the rest. The players are sample accounts.</sub>
+<br>
 
-## ✨ Highlights
+## 🧰 Built with
 
-- 🪵 **A real 3D table.** Walnut, felt, brass and mother-of-pearl, generated in code. No model or texture files to download.
-- 🔊 **Sounds without files.** Wood and dice are synthesized with Web Audio, triggered by contact in the scene.
-- ⚖️ **The server is the referee.** Dice, clock, moves and results are decided in one locked transaction. A repeated request never plays twice.
-- 📱 **Built for thumbs.** From 320 px wide, portrait and landscape, with targets of at least 44 px.
+<p align="center">
+  <img src="docs/media/tech.svg" alt="Next.js, React, TypeScript, Three.js, WebGL, PWA, Node.js, PostgreSQL, Neon, Drizzle, Better Auth, Ably, Vercel, Docker, Vitest, Playwright, pnpm and GitHub Actions" width="100%">
+</p>
+
+<br>
+
+## ⚡ How a move travels
+
+<p align="center">
+  <img src="docs/media/flow.svg" alt="Ali asks for a roll. The server rolls the dice and saves them in Postgres. Ali confirms the move, Ably nudges Vera's phone, and her phone reads the move from the server" width="100%">
+</p>
+
+<p align="center">The server rolls, referees and keeps the clock. <b>Phones only ask and draw.</b></p>
+
+<br>
+
+## 🚀 Play it locally
+
+```bash
+pnpm install
+pnpm dev:yerel     # http://localhost:3000
+```
+
+Needs Node.js 26, pnpm 10 and Docker. No keys, no accounts. Sign-up codes land on `/onizleme/posta`. Open a second browser profile and play yourself.
+
+<br>
+
+## 🔍 Under the hood
+
+<details>
+<summary><b>Everything the pictures do not say</b></summary>
+
+<br>
+
+<table>
+<tr>
+<td width="34%" align="center">
+  <img src="docs/media/languages.webp" alt="The lobby switches from Turkish to Russian and back without reloading" width="100%">
+</td>
+<td width="66%">
+
+- 🪵 **No model or texture files.** Boards, checkers, dice, treats and even the sounds are generated in code.
+- ⚖️ **One referee.** Dice, clock, moves, gold and results are decided on the server in one locked transaction. A repeated request never plays twice.
+- 🔁 **Nothing gets lost.** Reload, lose signal or switch tabs and the match picks up where it was.
 - ♿ **Playable without 3D or a pointer.** Keyboard and screen reader controls, reduced motion, and a flat board when WebGL is missing.
-- 🔋 **Quiet when idle.** Nothing is drawn while nothing moves. On slow devices, resolution and shadows step down by measured frame time.
-- 📴 **Installable.** Works as a PWA. Match data and private responses are never cached.
+- 🔋 **Quiet when idle.** Nothing is drawn while nothing moves.
+- 🔐 **E-mail and password sign-in.** A six-digit code confirms the address and resets a forgotten password.
 
----
+</td>
+</tr>
+</table>
 
-## 🧭 How a turn travels
+</details>
+
+<details>
+<summary><b>Stack and versions</b></summary>
+
+<br>
+
+| Layer | Technology |
+| --- | --- |
+| **App** | Next.js 16.5 App Router, React 19.3, TypeScript 6.0 in strict mode, CSS Modules |
+| **3D** | Three.js 0.188 without a wrapper: procedural geometry, textures and lighting, one canvas |
+| **Sound** | Web Audio, every effect synthesized on the device |
+| **Data** | Neon PostgreSQL 18, Drizzle ORM 0.45, `pg` pool, versioned SQL migrations |
+| **Identity** | Better Auth 1.7, password sign-in, e-mail codes with Nodemailer 10.6 over Gmail |
+| **Live updates** | Adaptive polling by default, Ably 2.30 when a key is present |
+| **Hosting** | Vercel functions in Frankfurt, next to the database |
+| **Security** | Nonce-based Content Security Policy, limited database role, request limits |
+| **Testing** | Vitest 5.1, Playwright 1.66 on Chromium and WebKit, axe 4.14, disposable PostgreSQL in Docker |
+| **Tooling** | Node.js 26, pnpm 10, ESLint 9, Sharp and Fontkit for the brand assets, GitHub Actions |
+
+</details>
+
+<details>
+<summary><b>Architecture</b></summary>
+
+<br>
+
+```mermaid
+flowchart LR
+    subgraph PH["📱 Phone"]
+        direction TB
+        UI["🖥️ Next.js · React<br/>TR · RU"]
+        GL["🎲 Three.js table<br/>loaded only for a match"]
+        SW["📴 Service worker<br/>public files only"]
+    end
+    subgraph VC["▲ Vercel · fra1"]
+        direction TB
+        API["⚖️ Match · lobby · shop<br/>account routes"]
+        ENG["♟️ Rules engine<br/>pure TypeScript"]
+    end
+    DB[("🐘 Neon<br/>Postgres")]
+    AB["📡 Ably<br/>optional"]
+    GM["✉️ Gmail SMTP<br/>confirmation codes"]
+    UI ==>|"HTTPS · session cookie"| API
+    UI --- GL
+    UI -.- SW
+    API --> ENG
+    API ==>|"transactions"| DB
+    API -.->|"after commit"| AB
+    AB -.->|"something new"| UI
+    API --> GM
+    classDef node fill:#F4E9D1,stroke:#45291F,stroke-width:2px,color:#102E30;
+    classDef data fill:#CAA76A,stroke:#45291F,stroke-width:2px,color:#24140E;
+    class UI,GL,SW,API,ENG node; class DB,AB,GM data;
+    linkStyle default stroke:#CAA76A,stroke-width:2px
+    style PH fill:#102E30,stroke:#CAA76A,color:#F4E9D1
+    style VC fill:#45291F,stroke:#CAA76A,color:#F4E9D1
+```
+
+The same rules engine runs in the browser for the draft and on the server for the verdict. It has no clock, no randomness and no I/O, so every match can be replayed from its events.
 
 ```mermaid
 sequenceDiagram
@@ -93,119 +228,71 @@ sequenceDiagram
     Note over V: the same dice and checkers move
 ```
 
-The notification carries no board, only the hint that something changed. A lost, late or repeated one can never show a wrong position. Without a notification provider the screens simply ask the server.
+The notification carries no board, only the hint that something changed. A lost, late or repeated one can never show a wrong position.
 
-## 🏗️ Architecture
+</details>
 
-```mermaid
-flowchart LR
-    subgraph PH["📱 Phone"]
-        direction TB
-        UI["🖥️ Next.js · React<br/>TR · RU"]
-        GL["🎲 Three.js table<br/>loaded only for a match"]
-        SW["📴 Service worker<br/>public files only"]
-    end
-    subgraph VC["▲ Vercel · fra1"]
-        direction TB
-        API["⚖️ Match · lobby · account<br/>routes"]
-        ENG["♟️ Rules engine<br/>pure TypeScript"]
-    end
-    DB[("🐘 Neon<br/>Postgres")]
-    AB["📡 Ably<br/>optional"]
-    GM["✉️ Gmail SMTP<br/>sign-in codes"]
-    UI ==>|"HTTPS · session cookie"| API
-    UI --- GL
-    UI -.- SW
-    API --> ENG
-    API ==>|"transactions"| DB
-    API -.->|"after commit"| AB
-    AB -.->|"something new"| UI
-    API --> GM
-    classDef node fill:#F4E9D1,stroke:#45291F,stroke-width:2px,color:#102E30;
-    classDef data fill:#CAA76A,stroke:#45291F,stroke-width:2px,color:#24140E;
-    class UI,GL,SW,API,ENG node; class DB,AB,GM data;
-    linkStyle default stroke:#CAA76A,stroke-width:2px
-    style PH fill:#102E30,stroke:#CAA76A,color:#F4E9D1
-    style VC fill:#45291F,stroke:#CAA76A,color:#F4E9D1
-```
+<details>
+<summary><b>Measured, not promised</b></summary>
 
-The same rules engine runs in the browser for the draft and on the server for the verdict. It has no clock, no randomness and no I/O, so every match can be replayed from its events.
+<br>
 
-## 🧰 Tech stack
-
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,pnpm,postgres,vercel,docker,githubactions&perline=10" alt="Next.js, React, TypeScript, Three.js, Node.js, pnpm, PostgreSQL, Vercel, Docker, GitHub Actions">
-</p>
-
-| Layer | Technology |
+| | Production build, Apple M4 Pro |
 | --- | --- |
-| **App** | Next.js 16.5 App Router, React 19.3, TypeScript 6.0 in strict mode, CSS Modules |
-| **3D** | Three.js 0.188 without a wrapper: procedural geometry, textures and lighting, one canvas |
-| **Sound** | Web Audio, every effect synthesized on the device |
-| **Data** | Neon PostgreSQL 18, Drizzle ORM 0.45, `pg` pool, versioned SQL migrations |
-| **Identity** | Better Auth 1.7, six-digit e-mail codes with Nodemailer 10.6, no passwords |
-| **Live updates** | Adaptive polling by default, Ably 2.30 when a key is present |
-| **Hosting** | Vercel functions in Frankfurt, next to the database |
-| **Security** | Nonce-based Content Security Policy, limited database role, request limits |
-| **Testing** | Vitest 5.1, Playwright 1.66 on Chromium and WebKit, axe 4.14, disposable PostgreSQL in Docker |
-| **Tooling** | Node.js 26, pnpm 10, ESLint 9, Sharp and Fontkit for the brand assets, GitHub Actions |
-
-## 📏 Measured, not promised
-
-Production build on an Apple M4 Pro with a local database. Reproduce with `pnpm olcum`.
-
-| | Result |
-| --- | --- |
-| Sign-in page, cold load | 361 KB compressed, no Three.js |
-| Table, cold load | 411 KB compressed |
+| Sign-in page, cold load | 381 KB compressed, no Three.js |
+| Table, cold load | 478 KB compressed, every board, set and treat included |
 | Frames drawn while idle | 0 |
 | Frame time on the desktop GPU | p50 16.7 ms, p95 16.8 ms |
 | Ten visits to the table | No growth in canvases, textures, audio nodes or listeners |
 | WCAG 2.2 AA scan with axe | 0 violations in both languages |
 
-Not measured yet: frame rate on physical phones and update delay between the live server and database. The full record, including what has not been tried, is in [docs/QA.md](docs/QA.md) (Turkish).
+Reproduce with `pnpm olcum`. Not measured yet: physical phones, and update delay between the live server and database. The full record is in [docs/QA.md](docs/QA.md) (Turkish).
 
-## 🚀 Run it locally
+</details>
 
-You need pnpm 10 and Docker. No account or secret is required.
+<details>
+<summary><b>Repository map</b></summary>
 
-```bash
-pnpm install
-pnpm dev:yerel     # http://localhost:3000 with a disposable database
-```
-
-Sign-in codes appear at `/onizleme/posta`. Open a second browser profile to play against yourself.
-
-## 🗂️ Repository map
+<br>
 
 ```text
 src/game/     Rules engine: board, moves, results
-src/play/     Draft turns, playback, match history
-src/scene/    The 3D table: camera, checkers, dice, materials, quality
+src/play/     Draft turns, playback, rewards, match history
+src/scene/    The 3D table: boards, checkers, dice, treats, trails, camera
 src/audio/    Synthesized sound
-src/server/   Referee, lobby, accounts, mail, database
+src/server/   Referee, lobby, shop, accounts, mail, database
 src/live/     Polling and notifications
 src/i18n/     Turkish and Russian catalogs
-src/ui/       Screens, dialogs, the flat board
+src/ui/       Screens, shop, profile, dialogs, the flat board
+scripts/marka Logo, avatars and every picture on this page
 tests/        Unit, database, browser, measurement and recording suites
 docs/         Decisions, quality record, operations and the phase plan (Turkish)
 ```
 
-📘 Setup, commands and the phase workflow: [docs/GELISTIRICI.md](docs/GELISTIRICI.md) (Turkish)
+Setup, commands and the phase workflow: [docs/GELISTIRICI.md](docs/GELISTIRICI.md) (Turkish)
 
-## 👤 Developer
+</details>
 
-**Göktürk Doğan** · product idea, direction and every release decision · [github.com/gokturkdogan](https://github.com/gokturkdogan)
+<details>
+<summary><b>Credits</b></summary>
 
-## 🤖 Built with Claude
+<br>
 
-Tavla was built in 16 phases together with [Claude Code](https://claude.com/claude-code), under the developer's direction.
-
-- 🧭 **One phase at a time.** Each has its own brief in [docs/phases](docs/phases) and a written acceptance test.
-- 🧾 **Evidence over claims.** A check that was not run is recorded as not run.
-- 🛡️ **Guard rails.** [CLAUDE.md](CLAUDE.md) rules out commits, deployments and live schema changes without permission.
-
-## 📜 Credits
-
-- The logo, avatars, table, textures and sounds were made for this project. Sources are listed in [docs/VARLIKLAR.md](docs/VARLIKLAR.md).
+- Built phase by phase with [Claude Code](https://claude.com/claude-code) under the developer's direction. Each phase has its brief in [docs/phases](docs/phases).
+- The logo, avatars, boards, treats, textures and sounds were made for this project. Sources are listed in [docs/VARLIKLAR.md](docs/VARLIKLAR.md).
 - Fonts: Cormorant and Onest, both under the SIL Open Font License 1.1.
+- Technology logos: Simple Icons (CC0) and Ably UI (Apache-2.0). They remain trademarks of their owners.
+- Every clip comes from the game's own 3D scene and screens, played by sample accounts.
+
+</details>
+
+<br>
+
+<p align="center">
+  <a href="https://github.com/gokturkdogan"><img src="docs/media/developer.svg" alt="Developed by Göktürk Doğan" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/gokturkdogan"><img alt="GitHub: gokturkdogan" src="https://img.shields.io/badge/github-gokturkdogan-CAA76A?style=for-the-badge&logo=github&logoColor=F4E9D1&labelColor=102E30"></a>
+  <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?style=for-the-badge&logo=claude&logoColor=F4E9D1&labelColor=102E30"></a>
+</p>

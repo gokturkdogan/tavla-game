@@ -79,8 +79,9 @@ pnpm dev                                       # http://localhost:3000
 | `pnpm test:e2e` | Üretim derlemesiyle mobil Chromium ve WebKit. Tek tarayıcı için `--project=mobil-chromium` |
 | `pnpm olcum` | Aktarım, kare süresi ve gecikme sayıları. Docker ister, iki dakika sürer. [Kalite kaydı](QA.md) |
 | `pnpm test:repo` · `pnpm repo:check` | Betik ve marka varlığı testleri, depo düzeni |
-| `pnpm tanitim` | README'deki hareketli görselleri üretim derlemesinden çeker. Docker ister, bir dakika sürer. `CI=1` derlemeyi atlar |
-| `pnpm marka` | Simge, amblem, avatar ve README afişini ana çizimden yeniden üretir. [Kaynak ve lisanslar](VARLIKLAR.md) |
+| `pnpm tanitim` | README'deki altı oyun kaydını üretim derlemesinden çeker. Docker ister, iki dakika sürer. `CI=1` derlemeyi atlar |
+| `pnpm marka:vitrin` | README'nin afiş, tahta, pul, zar ve ikram görsellerini kare kare çeker. Tek parça için adını ekle: `afis`, `tahta`, `pul`, `zar`, `ikram` |
+| `pnpm marka` | Simge, amblem, avatar ve README'nin logo, hamle yolu ve imza çizimlerini ana çizimden yeniden üretir. [Kaynak ve lisanslar](VARLIKLAR.md) |
 | `pnpm shots` | Ekranları boyut ve dile göre tek karede toplar. Örnek: `pnpm shots --yol /onizleme/marka --boyut 390x844 --dil ru --ad marka --tam`. İki oyuncunun aynı andaki ekranı için `--cift`, yollar dillerle sırayla eşlenir |
 | `pnpm phase 03` | Tek fazın metni |
 

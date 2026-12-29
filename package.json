@@ -32,6 +32,7 @@
     "marka:ikram": "node scripts/marka/ikramlar.mjs",
     "marka:takim": "node scripts/marka/takimlar.mjs",
     "marka:logo": "node scripts/marka/logo.mjs",
+    "marka:vitrin": "node scripts/marka/vitrin.mjs",
     "tanitim": "node scripts/ozet.mjs tanitim node --conditions=react-server scripts/db/test.ts tanitim",
     "olcum": "node scripts/ozet.mjs olcum node --conditions=react-server scripts/db/test.ts olcum",
     "shots": "node scripts/ekran.mjs",

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { create } from 'fontkit'
 import sharp from 'sharp'
 import { avatarIds, avatarSrc, freeAvatarIds, specialAvatarIds, stillAvatarSrc } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
-import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds } from '../src/shop.ts'
+import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds, treatGroups, treatIds } from '../src/shop.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
 import { cerceveKimlikleri } from './marka/cerceveler.mjs'
 import { masaGorseli } from './marka/masa.mjs'
@@ -129,4 +129,17 @@ test('her pul, zar ve tahta takımının saydam ve hafif bir dükkân görseli v
     assert.deepEqual([bilgi.format, bilgi.width, bilgi.height, bilgi.hasAlpha], ['webp', width, height, true], dosya)
     assert.ok(veri.length < 60_000, dosya)
   }
+})
+
+test('README yalnız var olan dosyaları gösterir, her görsele ad verir ve sayıları katalogla aynıdır', () => {
+  const readme = oku('README.md').toString('utf8')
+  const yollar = [...readme.matchAll(/(?:src="|href="|\]\()([^")]+)/g)].map(([, yol]) => yol).filter(yol => !/^(https:|#)/.test(yol))
+  assert.ok(yollar.length > 20)
+  for (const yol of yollar) assert.ok(existsSync(new URL('../' + yol, import.meta.url)), yol)
+  for (const [gorsel] of readme.matchAll(/<img [^>]*>/g)) assert.match(gorsel, / alt="[^"]+"/, gorsel)
+  for (const cumle of [
+    `${boardSetIds.length} boards · ${checkerSetIds.length} checker sets · ${diceSetIds.length} dice sets`,
+    `${treatIds.length} treats, ${treatGroups.nargile.length} of them hookahs`,
+    `${avatarIds.length} avatars · ${frameIds.length} frames · ${effectIds.length} name effects`,
+  ]) assert.ok(readme.includes(cumle), cumle)
 })

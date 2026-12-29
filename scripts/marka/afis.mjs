@@ -14,12 +14,12 @@ const H = 420
 const font = dosya => create(readFileSync(new URL('../../src/app/fonts/' + dosya, import.meta.url)))
 const n = v => +v.toFixed(1)
 
-/** Yazıyı verilen boyda çizgiye çevirir. */
-function yazi(dosya, metin, x, y, boy, renk) {
+/** Yazıyı verilen boyda çizgiye çevirir. `hiza` 0 soldan, 0.5 ortadan yazar. */
+export function yazi(dosya, metin, x, y, boy, renk, hiza = 0) {
   const f = font(dosya)
   const olcek = boy / f.unitsPerEm
-  const { glyphs, positions } = f.layout(metin)
-  let ileri = 0
+  const { glyphs, positions, advanceWidth } = f.layout(metin)
+  let ileri = -advanceWidth * olcek * hiza
   const d = glyphs.map((glyph, i) => {
     const yol = glyph.path.scale(olcek, -olcek).translate(x + ileri, y).toSVG()
     ileri += positions[i].xAdvance * olcek

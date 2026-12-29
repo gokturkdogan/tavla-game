@@ -11,6 +11,7 @@ import { amblemler } from './amblem.mjs'
 import { avatarKimlikleri, avatarSvg } from './avatarlar.mjs'
 import { cerceveKimlikleri, cerceveSvg } from './cerceveler.mjs'
 import { ozelKimlikler, ozelSvg } from './ozel-avatarlar.mjs'
+import { imza, teknolojiler, yolculuk } from './readme.mjs'
 
 const kok = new URL('../../', import.meta.url)
 
@@ -37,6 +38,9 @@ export function svgDosyalari() {
     'public/brand/amblem-acik.svg': amblemler.acik,
     'public/brand/amblem-tek-renk.svg': amblemler.tekRenk,
     'docs/media/banner.svg': afis,
+    'docs/media/tech.svg': teknolojiler,
+    'docs/media/flow.svg': yolculuk,
+    'docs/media/developer.svg': imza,
     'public/brand/marka-yazisi-koyu.svg': markaYazisi(brand.colors.sedef),
     'public/brand/marka-yazisi-acik.svg': markaYazisi(brand.colors.petrol),
     ...Object.fromEntries(avatarKimlikleri.map(id => [`public/avatars/${id}.svg`, avatarSvg(id)])),

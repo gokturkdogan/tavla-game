@@ -3,8 +3,11 @@
 | Varlık | Kaynak | Lisans |
 | --- | --- | --- |
 | Amblem, uygulama simgeleri, favicon | Bu proje için çizildi · `scripts/marka/amblem.mjs` | Projeye ait |
-| README afişi · `docs/media/banner.svg` | Bu proje için çizildi, yazılar harf çizgisidir · `scripts/marka/afis.mjs` | Projeye ait, harfler SIL OFL 1.1 |
-| README kayıtları · `docs/media/*.webp` | Üretim derlemesinden, örnek hesaplarla çekilir · `pnpm tanitim` | Projeye ait |
+| Eski README afişi, artık kullanılmıyor · `docs/media/banner.svg` | Bu proje için çizildi, yazılar harf çizgisidir · `scripts/marka/afis.mjs` | Projeye ait, harfler SIL OFL 1.1 |
+| README oyun kayıtları · `docs/media/{two-phones,opening,hit,gammon,shop,languages}.webp` | Üretim derlemesinden, örnek hesaplarla çekilir · `pnpm tanitim` | Projeye ait |
+| README vitrini · `docs/media/{hero,boards,checkers,dice,treats}.webp` | Projenin 3D sahnesinden kare kare çekilir · `pnpm marka:vitrin` | Projeye ait, afiş harfleri SIL OFL 1.1 |
+| README çizimleri · `docs/media/{tech,flow,developer}.svg` | Bu proje için çizildi, yazılar harf çizgisidir · `scripts/marka/readme.mjs` | Projeye ait, harfler SIL OFL 1.1 |
+| Teknoloji logoları · `scripts/marka/simgeler.mjs` | [Simple Icons](https://simpleicons.org) 16.42.0, Playwright 11.0.0 sürümünden. Ably rozeti [@ably/ui](https://www.npmjs.com/package/@ably/ui) 20.0.3 | CC0 1.0, Ably Apache-2.0. Logolar sahiplerinin markasıdır |
 | 16 avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/avatarlar.mjs` | Projeye ait |
 | 12 hareketli avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/ozel-avatarlar.mjs` | Projeye ait |
 | 8 şekilli avatar çerçevesi · `public/frames/` | Bu proje için çizildi · `scripts/marka/cerceveler.mjs` | Projeye ait |

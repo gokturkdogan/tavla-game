@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { inArray } from 'drizzle-orm'
 import { applyAction, initialState, legalTurns, pipCount, type Action, type Die, type GameState, type Step } from '@/game'
 import type { MatchEvent } from '@/play/match-view'
 import { getDatabase } from '@/server/db/client'
-import { user } from '@/server/db/schema'
+import { matchTreats, user, wallets } from '@/server/db/schema'
+import { takeItem } from '@/server/shop/store'
+import { HOOKAH_SLOT, treatPrices, type ItemId, type TreatId } from '@/shop'
 import { join, newEmail, texts } from '../e2e-db/yardimci'
 import { readMatch, resign, seatAt, table, type Account } from '../e2e-db/masa'
 import { seeded } from '../game/yardimci'
@@ -30,6 +33,9 @@ test.beforeAll(async ({ browser }) => {
   await join(vera, accounts[1].email, accounts[1].name, texts.ru)
   const rows = await getDatabase().select({ id: user.id, email: user.email }).from(user).where(inArray(user.email, accounts.map(({ email }) => email)))
   people = accounts.map(account => ({ ...account, id: rows.find(row => row.email === account.email)!.id })) as [Account, Account]
+  await getDatabase().insert(wallets).values(people.map(({ id }, i) => ({ userId: id, gold: 20_000, points: [1840, 2310][i]! })))
+  await wearAll(0, ['pul-neon', 'zar-neon', 'tahta-neon', 'robot', 'cerceve-neon', 'isim-gokkusagi'])
+  await wearAll(1, ['pul-gul', 'zar-gul', 'tahta-gul', 'anka', 'cerceve-gul', 'isim-pembe'])
 })
 test.afterAll(async () => {
   test.setTimeout(180_000)
@@ -60,6 +66,16 @@ async function scene(size: { width: number; height: number }, events: readonly M
   if (open && !(await readMatch(ali, open)).match.ending) await resign(ali, open)
   await Promise.all([ali, vera].map(page => page.setViewportSize(size)))
   return seatAt([ali, vera], people, events)
+}
+/** Oyuncu ürünleri dükkânın kendi yazma yolundan alır ve takar. */
+async function wearAll(player: 0 | 1, items: readonly ItemId[]) {
+  for (const item of items) await takeItem(getDatabase(), people[player].id, item)
+}
+/** Masa önceden kurulmuş gibi başlar: ikramlar siparişle değil doğrudan kayıtla gelir. */
+async function serve(matchId: string, treats: Readonly<Record<'A' | 'B', readonly [TreatId, TreatId, TreatId]>>) {
+  const rows = (['A', 'B'] as const).flatMap(seat => treats[seat].map((itemId, i) => ({ matchId, seat, slot: i === 2 ? HOOKAH_SLOT : i, itemId, price: treatPrices[itemId], commandId: randomUUID() })))
+  await getDatabase().insert(matchTreats).values(rows)
+  await Promise.all([ali, vera].map(page => page.reload()))
 }
 const revisionOf = async (id: string) => (await readMatch(ali, id)).match.revision
 const shows = (page: Page, revision: number) => expect(page.locator(`main[data-surum="${revision}"]`)).toBeVisible({ timeout: 15_000 })
@@ -106,6 +122,7 @@ test('açılış · kamera tanıtımı ve başlama zarı', async () => {
 
 test('iki telefon · zar, hamle ve karşı ekran', async () => {
   const id = await scene(portrait, [{ type: 'opening', dice: { A: 6, B: 4 } }])
+  await serve(id, { A: ['cay', 'baklava', 'nargile-elma'], B: ['kahve', 'lokum', 'nargile-gul'] })
   await Promise.all([ali, vera].map(ready))
   await ali.waitForTimeout(4500)
   const stops = await Promise.all([ali, vera].map(film))
@@ -123,6 +140,7 @@ test('iki telefon · zar, hamle ve karşı ekran', async () => {
 })
 
 test('kırma · Rusça ekranda açık pul bara gider', async () => {
+  await wearAll(1, ['pul-yildiz', 'zar-galaksi', 'tahta-uzay'])
   const step = (from: number, to: number, die: Die) => ({ from, to, die })
   await scene(landscape, [
     { type: 'opening', dice: { A: 2, B: 1 } },
@@ -144,6 +162,7 @@ test('kırma · Rusça ekranda açık pul bara gider', async () => {
 })
 
 test('mars · son pullar toplanır, sonuç açılır', async () => {
+  await wearAll(0, ['pul-ejder', 'zar-alev', 'tahta-ejder', 'ejder', 'cerceve-alev', 'isim-alev'])
   await scene(landscape, untilMars())
   await ready(ali)
   await ali.waitForTimeout(4500)
@@ -173,4 +192,33 @@ test('dil · lobi Türkçeden Rusçaya geçer', async () => {
   await ali.locator('button[lang=tr]').click()
   await ali.waitForTimeout(900)
   keep('languages', [await stop()], from)
+})
+
+test('dükkân · tahta döner, zar atılır, alınan takılır', async () => {
+  await ali.setViewportSize(portrait)
+  await ali.goto('/profil')
+  const shelf = (name: string) => ali.getByRole('group', { name: 'Ürünleri süz' }).getByRole('button', { name, exact: true })
+  const show = async (name: string) => {
+    await ali.getByRole('listitem').getByRole('button', { name }).dispatchEvent('click')
+    return ali.getByRole('dialog', { name })
+  }
+  await shelf('Tahtalar').click()
+  await ali.waitForLoadState('networkidle')
+  const stop = await film(ali)
+  await ali.waitForTimeout(300)
+  const from = Date.now()
+  await ali.waitForTimeout(900)
+  let box = await show('İznik çinisi')
+  await ali.waitForTimeout(3400)
+  await box.getByRole('button', { name: /karşılığında al$/ }).dispatchEvent('click')
+  await ali.waitForTimeout(1300)
+  await ali.keyboard.press('Escape')
+  await ali.waitForTimeout(500)
+  await shelf('Zarlar').dispatchEvent('click')
+  await ali.waitForTimeout(700)
+  box = await show('Yıldırım')
+  await ali.waitForTimeout(2600)
+  await box.getByRole('button', { name: /karşılığında al$/ }).dispatchEvent('click')
+  await ali.waitForTimeout(1500)
+  keep('shop', [await stop()], from)
 })

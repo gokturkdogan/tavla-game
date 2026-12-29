@@ -22,15 +22,15 @@ Ortam: Apple M4 Pro, macOS, `next start`, yerel PostgreSQL 18. Yinelemek için `
 
 | Ölçüm | Sonuç | Hedef |
 | --- | --- | --- |
-| Giriş sayfası, soğuk aktarım (gzip) | 361 KB, betik 177 KB, Three.js yok | Three.js yok |
-| Masa, soğuk aktarım (gzip) | 411 KB, betik 340 KB | 4 MB altı |
+| Giriş sayfası, soğuk aktarım (gzip) | 381 KB, betik 191 KB, Three.js yok | Three.js yok |
+| Masa, soğuk aktarım (gzip) | 478 KB, betik 402 KB | 4 MB altı |
 | Kare süresi, ekran kartı, 1×/4×/6× yavaş işlemci | p50 16,7 ms, p95 16,8 ms, 60 FPS (824×1678) | 60 FPS'ye yakın |
-| Kare süresi, ekran kartsız yazılım çizici | Hareketin ikinci yarısında p50 67 ms, p95 yaklaşık 300 ms, 15 FPS. Kalite üç koşuda da en alt basamağa indi (412×839) | Yalnız kötü durum örneği |
+| Kare süresi, ekran kartsız yazılım çizici | Hareketin ikinci yarısında p50 67 ms, p95 yaklaşık 400 ms, 15 FPS. Kalite her koşuda en alt basamağa indi (412×839) | Yalnız kötü durum örneği |
 | Boşta çizim | 0 kare | 0 |
 | On kez masaya giriş ve çıkış | Açık WebGL bağlamı, doku ve tampon 0. Dinleyici, DOM ve ses düğümü sabit | Birikme yok |
-| Rakibe ulaşma, sorgulu mod p50 / p95 | 1308 / 2128 ms | Yerel değer |
-| Rakibe ulaşma, bildirimli mod p50 / p95 | 53 / 74 ms | Yerel değer, sağlayıcı taklit |
-| Komut ve sürüm sorgusu p95 | 38 ms ve 21 ms | Yerel değer |
+| Rakibe ulaşma, sorgulu mod p50 / p95 | 1525 / 2161 ms | Yerel değer |
+| Rakibe ulaşma, bildirimli mod p50 / p95 | 51 / 79 ms | Yerel değer, sağlayıcı taklit |
+| Komut ve sürüm sorgusu p95 | 28 ms ve 19 ms | Yerel değer |
 
 Yavaşlatma yalnız işlemciyi yavaşlatır, telefonun ekran kartını taklit etmez. Bu yüzden 60 FPS satırı telefon sonucu sayılmaz.
 
