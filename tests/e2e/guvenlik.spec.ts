@@ -45,7 +45,7 @@ test('çevrimdışı ekran yalnız kendi betiğine izin verir', async ({ page })
   const response = await page.goto('/cevrimdisi')
   expect(response!.headers()['content-security-policy']).not.toMatch(/unsafe|nonce/)
   await expect(page.getByRole('button', { name: 'Tekrar dene' })).toHaveCSS('background-color', 'rgb(202, 167, 106)')
-  await expect(page).toHaveTitle('Sedef · Tavla')
+  await expect(page).toHaveTitle('Tavla')
   expect(blocked).toEqual([])
 })
 

@@ -10,7 +10,8 @@ import { databaseErrorOf } from '@/server/db/errors'
 import { account, rateLimit, session, user, verification } from '@/server/db/schema'
 
 const DAY = 24 * 60 * 60
-export const cookiePrefix = brand.name.toLowerCase()
+/** Marka adından türemez. Değişirse açık bütün oturumlar düşer. */
+export const cookiePrefix = 'sedef'
 
 export type Auth = ReturnType<typeof createAuth>
 

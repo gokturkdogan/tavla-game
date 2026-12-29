@@ -16,7 +16,7 @@ test.describe('Türkçe tarayıcı', () => {
     expect(response?.status()).toBe(200)
     expect(response?.headers()['content-type']).toMatch(/charset=utf-8/i)
     expect(await response?.text()).toContain('<html lang="tr"')
-    await expect(page).toHaveTitle('Sedef · Tavla')
+    await expect(page).toHaveTitle('Tavla')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Masaya otur')
     expect(external).toEqual([])
     expect(problems).toEqual([])
@@ -28,7 +28,7 @@ test.describe('Türkçe tarayıcı', () => {
     await page.getByRole('button', { name: 'Русский' }).click()
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
-    await expect(page).toHaveTitle('Sedef · Короткие нарды')
+    await expect(page).toHaveTitle('Tavla · Короткие нарды')
     await expect(page.getByRole('group', { name: 'Язык' })).toBeVisible()
     await expect(page.locator('body')).toHaveAttribute('data-iz', 'aynı sayfa')
 

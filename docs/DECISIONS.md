@@ -10,7 +10,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 ## Başlangıç varsayımları
 
-- Sedef geçici marka. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
+- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. Eski Sedef adı ve S amblemi faz 16'da kalkar, `sedef` ile başlayan teknik adlar kalır. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
 - Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
 - Şifresiz e-posta kodu, Better Auth, gönderim Gmail SMTP ile. Takma ad ve 16 yerel avatar.
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.

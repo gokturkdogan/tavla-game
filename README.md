@@ -32,7 +32,7 @@ Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kö
 | [13](docs/phases/13.md) | İki cihazda tam maç ve sonuç ekranı |
 | [14](docs/phases/14.md) | PWA kurulumu, önbellek ve telefon uyumu |
 | [15](docs/phases/15.md) | Görsel kalite, performans ve uçtan uca test |
-| [16](docs/phases/16.md) | Vercel Preview ve üretim geçişi |
+| [16](docs/phases/16.md) | Tavla adı ve harfsiz logo, üretim doğrulaması, tanıtım README'si |
 
 ## Bağlam ve token kullanımı
 

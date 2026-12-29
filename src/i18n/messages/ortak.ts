@@ -3,7 +3,7 @@ import { defineCatalog } from '../catalog'
 
 export const ortak = defineCatalog(
   {
-    baslik: `${brand.name} · Tavla`,
+    baslik: brand.name,
     aciklama: 'Telefonda iki kişilik tavla.',
     dil: 'Dil',
     masaGorseli: 'Açılış dizilişinde tavla masası',

@@ -1,6 +1,6 @@
 ---
 name: tavla-faz
-description: Numarası verilen tek Sedef fazını uygular ve doğrular.
+description: Numarası verilen tek Tavla fazını uygular ve doğrular.
 argument-hint: "[01-16]"
 disable-model-invocation: true
 allowed-tools: Bash(node scripts/faz.mjs *)

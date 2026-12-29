@@ -59,7 +59,7 @@ describe('takma ad', () => {
     expect(new Set(names.map(nameKey)).size).toBe(names.length)
   })
 
-  test.each(['Sedef', 'SEDEF', 'Ѕedef'.replace('Ѕ', 'S'), 'Аdmin', 'A d m i n', 'Yonetici', 'админ', 'Destek'])('%s ayrılmıştır', name => {
+  test.each(['Tavla', 'TAVLA', 'Sedef', 'SEDEF', 'Ѕedef'.replace('Ѕ', 'S'), 'Аdmin', 'A d m i n', 'Yonetici', 'админ', 'Destek'])('%s ayrılmıştır', name => {
     expect(check(name)).toBe('adAlinmis')
   })
 })

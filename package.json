@@ -1,9 +1,9 @@
 {
-  "name": "sedef-tavla",
+  "name": "tavla",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Sedef · Türkçe ve Rusça mobil 3D tavla PWA",
+  "description": "Tavla · Türkçe ve Rusça mobil 3D tavla PWA",
   "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": "26.x"

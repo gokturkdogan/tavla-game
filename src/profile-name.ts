@@ -26,7 +26,7 @@ export const nameKey = (name: string): string =>
     .map(letter => LOOKALIKES[letter] ?? letter)
     .join('')
 
-const reserved = new Set(['Sedef', 'Admin', 'Moderatör', 'Yönetici', 'Destek', 'Support', 'Sistem', 'Админ', 'Модератор', 'Поддержка', 'Система'].map(nameKey))
+const reserved = new Set(['Tavla', 'Sedef', 'Admin', 'Moderatör', 'Yönetici', 'Destek', 'Support', 'Sistem', 'Админ', 'Модератор', 'Поддержка', 'Система'].map(nameKey))
 
 /** `cleanName` çıktısını denetler. Adın başkasında olup olmadığını yalnız veritabanı bilir. */
 export function nameError(name: string): NameError | null {

@@ -57,7 +57,7 @@ Emülasyon ekran boyutunu ve dokunmayı taklit eder, kurulum penceresini, ana ek
 
 HTTPS adresi gerekir, yayındaki veya önizlemedeki Vercel adresi yeterlidir.
 
-1. Lobide kurulum bağlantısını izle, simge ana ekrana “Sedef” adıyla gelsin. Android'de simge daireye tam otursun.
+1. Lobide kurulum bağlantısını izle, simge ana ekrana “Tavla” adıyla gelsin. Android'de simge daireye tam otursun.
 2. Simgeden aç. Adres çubuğu görünmesin, üst satır çentiğin ve saatin altında kalmasın, kurulum bağlantısı kaybolsun.
 3. iPhone'da ilk açılışta giriş istenirse giriş yap, kapatıp aç, oturum kalsın.
 4. Maçta telefonu yan çevir, başka uygulamaya geçip bir dakika sonra dön. Tahta son hâliyle gelsin.

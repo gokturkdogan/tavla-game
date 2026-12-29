@@ -107,8 +107,8 @@ test.describe('Rusça', () => {
     const [email, name] = [newEmail(), 'Щука ' + [...newName('')].map(letter => 'бгджлпфц'['abcdefgh'.indexOf(letter)]).join('')]
     await join(page, email, name, texts.ru)
     const [mail] = mailsTo(email)
-    expect(mail!.headers).toMatch(/^From: Sedef <sedef@example\.test>$/m)
-    expect(mail!.subject).toMatch(/^\d{6} — код для входа в Sedef$/)
+    expect(mail!.headers).toMatch(/^From: Tavla <sedef@example\.test>$/m)
+    expect(mail!.subject).toMatch(/^\d{6} — код для входа в Tavla$/)
     expect(mail!.html).toContain('Код действует 5 минут')
     await expect(page.getByRole('button', { name: `${name}, открыть профиль` })).toBeVisible()
 

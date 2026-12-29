@@ -1,4 +1,4 @@
-# Sedef · Claude Code
+# Tavla · Claude Code
 Mobil öncelikli, tarayıcıdan oynanan iki kişilik 3D tavla PWA. Türkçe ve Rusça.
 Three.js, Next.js, TypeScript, Neon PostgreSQL ve Vercel. Kullanıcıya Türkçe yaz.
 

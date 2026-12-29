@@ -21,7 +21,7 @@ test.describe('bildirim ve simgeler', () => {
     const response = await request.get('/manifest.webmanifest')
     expect(response.headers()['content-type']).toContain('application/manifest+json')
     const manifest = await response.json() as Record<string, unknown> & { icons: { src: string; sizes: string; type: string; purpose: string }[] }
-    expect(manifest).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone', name: 'Sedef', short_name: 'Sedef', theme_color: '#102E30', background_color: '#102E30' })
+    expect(manifest).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone', name: 'Tavla', short_name: 'Tavla', theme_color: '#102E30', background_color: '#102E30' })
     expect(manifest).not.toHaveProperty('orientation')
     expect(manifest.icons.map(({ sizes, purpose }) => `${sizes} ${purpose}`).sort()).toEqual(['192x192 any', '192x192 maskable', '512x512 any', '512x512 maskable'])
     for (const { src, sizes, type } of manifest.icons) {
@@ -47,7 +47,7 @@ test.describe('bildirim ve simgeler', () => {
     // iOS saydam yeri siyah doldurur.
     expect(clearest).toBe(255)
     await expect(page.locator('meta[name=apple-mobile-web-app-capable]')).toHaveAttribute('content', 'yes')
-    await expect(page.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'Sedef')
+    await expect(page.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'Tavla')
     const viewport = await page.locator('meta[name=viewport]').getAttribute('content')
     expect(viewport).toContain('viewport-fit=cover')
     expect(viewport).not.toMatch(/user-scalable|maximum-scale/)
@@ -92,7 +92,7 @@ test.describe('servis çalışanı', () => {
     await expect(page).toHaveURL(/\/mac\//)
     await page.goto(vekil.address)
     await expect(heading(page)).toHaveText(offline.tr)
-    await expect(page).toHaveTitle('Sedef · Tavla')
+    await expect(page).toHaveTitle('Tavla')
     expect(await page.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1280)
     expect(await page.evaluate(() => [...document.fonts].filter(({ status }) => status === 'loaded').length)).toBeGreaterThan(0)
 

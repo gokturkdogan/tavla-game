@@ -15,8 +15,8 @@ describe('giriş e-postası', () => {
   test('Türkçe ve Rusça konu, süre ve uyarı taşır', () => {
     const tr = loginCodeMail('a@example.test', '012345', 'tr')
     const ru = loginCodeMail('a@example.test', '012345', 'ru')
-    expect(tr.subject).toBe('012345 · Sedef giriş kodun')
-    expect(ru.subject).toBe('012345 — код для входа в Sedef')
+    expect(tr.subject).toBe('012345 · Tavla giriş kodun')
+    expect(ru.subject).toBe('012345 — код для входа в Tavla')
     expect(tr.html).toContain('<html lang="tr">')
     expect(ru.html).toContain('<html lang="ru">')
     expect(tr.text).toContain('Kod 5 dakika geçerli')
@@ -45,7 +45,7 @@ describe('Gmail', async () => {
     const [{ login, headers, text, html, ...rest }] = received as [SentMail]
     expect(rest).toMatchObject({ to: mail.to, subject: mail.subject })
     expect(login).toBe('sedef@example.test:abcdefghijklmnop')
-    expect(headers).toMatch(/^From: Sedef <sedef@example\.test>$/m)
+    expect(headers).toMatch(/^From: Tavla <sedef@example\.test>$/m)
     expect(headers).toMatch(/^Auto-Submitted: auto-generated$/m)
     expect(text.replace(/\r\n/g, '\n').trim()).toBe(mail.text)
     expect(html.replace(/\r\n/g, '\n').trim()).toBe(mail.html)
