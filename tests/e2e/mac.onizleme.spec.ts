@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { applyAction, initialBoard, legalTurns, type Action, type Die, type GameState } from '@/game'
 import type { MatchEvent, MatchNews, MatchView, Rematch } from '@/play/match-view'
-import { expectFits, phoneSizes, setHidden } from './yardimci'
+import { expectFits, screenSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
 const players = { A: { name: 'Işıl', avatar: 'tilki' }, B: { name: 'Kaptan', avatar: 'kaptan' } } as const
@@ -28,13 +28,13 @@ async function serve(page: Page, routes: { get: () => object; command?: (route: 
 for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
-    for (const query of ['durum=sira', 'durum=pas&koltuk=B', 'durum=toplama&koltuk=B', 'durum=sure&rakip=accepted', 'durum=teslim&rakip=gone', 'durum=sure&rakip=undecided']) {
+    for (const query of ['durum=sira', 'durum=pas&koltuk=B', 'durum=toplama&koltuk=B', 'durum=sure&rakip=accepted', 'durum=teslim&rakip=gone', 'durum=sure&rakip=undecided', 'durum=katmerli']) {
       test(`${query} her boyutta sığar`, async ({ page }) => {
         await serve(page, { get: () => ({}) })
         await page.goto(`/onizleme/mac?${query}`)
         await expect(page.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
         await expect(page.getByRole('main').getByRole('button').last()).toBeVisible()
-        for (const size of [...phoneSizes, { width: 1280, height: 800 }]) await expectFits(page, size)
+        for (const size of screenSizes) await expectFits(page, size)
       })
     }
   })

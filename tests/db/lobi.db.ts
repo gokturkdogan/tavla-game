@@ -122,14 +122,19 @@ describe('hızlı eşleşme', () => {
 
   test('iptal ile eşleşme yarışında tek sonuç çıkar, başlamış maç iptal görünmez', async () => {
     const outcomes = new Set<string>()
+    // Kazanan taraf bir sonraki turda geç başlar. Yarış, makine ne kadar yavaş olursa olsun berabere noktasında kalır.
+    let lag = 0
+    let step = 1
     for (let round = 0; round < 24; round++) {
       const [waiting, incoming] = await newPlayers(2) as [string, string]
       await join(waiting)
-      const pause = new Promise(resolve => setTimeout(resolve, round % 6))
-      const [left, joined] = await Promise.all(round % 2 ? [pause.then(() => leaveWait(db.app, waiting)), join(incoming)] : [leaveWait(db.app, waiting), pause.then(() => join(incoming))])
+      const after = (delay: number) => new Promise(resolve => setTimeout(resolve, Math.max(delay, 0)))
+      const [left, joined] = await Promise.all([after(lag).then(() => leaveWait(db.app, waiting)), after(-lag).then(() => join(incoming))])
       const label = `tur ${round} · iptal ${left.kind} · arama ${joined.kind}`
       expect([await place(waiting), (await place(incoming)).kind], label).toEqual([left, joined.kind])
       expect([left.kind, joined.kind], label).toEqual(left.kind === 'match' ? ['match', 'match'] : ['idle', 'queue'])
+      step = outcomes.has(left.kind) && outcomes.size === 1 ? Math.min(step * 2, 64) : 1
+      lag += left.kind === 'idle' ? step : -step
       outcomes.add(left.kind)
       await leaveWait(db.app, incoming)
     }

@@ -4,8 +4,11 @@ export const phoneSizes = [
   { width: 320, height: 568 },
   { width: 360, height: 800 },
   { width: 390, height: 844 },
+  { width: 430, height: 932 },
   { width: 844, height: 390 },
 ]
+/** Telefonlar, iki yönde tablet ve masaüstü. */
+export const screenSizes = [...phoneSizes, { width: 820, height: 1180 }, { width: 1180, height: 820 }, { width: 1280, height: 800 }]
 
 /** Yatay taşma, kesilen yazı ve kadraj dışında veya 44 px altında kalan hedef olmamalı. Kapalı pencerelerin içi, Next geliştirici düğmesi ve yalnız odaklanınca görünen 1 px düğmeler sayılmaz. */
 export async function expectFits(page: Page, size: { width: number; height: number }) {
@@ -54,3 +57,12 @@ export const setHidden = (page: Page, hidden: boolean) => page.evaluate(value =>
   Object.defineProperty(document, 'hidden', { configurable: true, value })
   document.dispatchEvent(new Event('visibilitychange'))
 }, hidden)
+
+/** Güvenlik kuralının engellediği her şeyi biriktirir. Sayfa açılmadan çağrılır. */
+export async function watchPolicy(page: Page): Promise<string[]> {
+  const blocked: string[] = []
+  await page.exposeBinding('kuralBildir', (_source, text: string) => blocked.push(text))
+  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', event =>
+    (window as unknown as { kuralBildir: (text: string) => void }).kuralBildir(`${event.violatedDirective} · ${event.blockedURI} · ${event.sourceFile}`)))
+  return blocked
+}

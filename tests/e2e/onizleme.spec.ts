@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectFits, expectReachable, missingImages, phoneSizes } from './yardimci'
-
-const desktop = { width: 1280, height: 800 }
+import { expectFits, expectReachable, missingImages, screenSizes } from './yardimci'
 
 for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
@@ -21,7 +19,7 @@ for (const locale of ['tr-TR', 'ru-RU']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(0, 2))
         expect(await missingImages(page)).toEqual([])
-        for (const size of [...phoneSizes, desktop]) await (path === '/onizleme/profil' ? expectReachable : expectFits)(page, size)
+        for (const size of screenSizes) await (path === '/onizleme/profil' ? expectReachable : expectFits)(page, size)
         expect(problems).toEqual([])
       })
     }
@@ -50,7 +48,7 @@ for (const { locale, send, title, enter, wrong } of codeStep) {
       await code.fill('000000')
       await page.getByRole('button', { name: enter }).click()
       await expect(code).toHaveAccessibleDescription(wrong)
-      for (const size of [...phoneSizes, desktop]) await expectLayout(page, size)
+      for (const size of screenSizes) await expectLayout(page, size)
       await code.fill('123456')
       await page.getByRole('button', { name: enter }).click()
       await expect(page.getByRole('status')).toHaveText('Giriş tamam')
@@ -101,7 +99,7 @@ test.describe('kurallar ve paylaşım', () => {
   test('kısa kurallar lobiden açılır, her boyutta okunur ve odağı geri verir', async ({ page }) => {
     await page.goto('/onizleme/lobi')
     const open = page.getByRole('button', { name: 'Как играть?' })
-    for (const size of [...phoneSizes, desktop]) {
+    for (const size of screenSizes) {
       await page.setViewportSize(size)
       await open.click()
       const rules = page.getByRole('dialog', { name: 'Как играть?' })

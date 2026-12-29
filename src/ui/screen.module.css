@@ -64,6 +64,17 @@
   gap: var(--space-3);
 }
 
+/* Dik tablette başparmak alt kenara uzanmaz. Metin ve eylemler ayrılmadan birlikte ortalanır. */
+@media (max-aspect-ratio: 1/1) and (min-width: 40rem) {
+  .intro {
+    margin-bottom: 0;
+  }
+
+  .actions {
+    margin-bottom: auto;
+  }
+}
+
 /* Yatay telefon ve masaüstü: masa solda, yazı ve eylemler sağ başparmağın altında. */
 @media (min-aspect-ratio: 1/1) {
   .main {

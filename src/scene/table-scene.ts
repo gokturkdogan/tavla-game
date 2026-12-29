@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, AmbientLight, CylinderGeometry, DirectionalLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
-  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
+  NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
   Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three'
 import { brand } from '@/brand'
@@ -15,10 +15,11 @@ import { CHECKER, landing, outer, placeCheckers, spotCenter, TABLE, type Badge, 
 import { MarkLayer, noMarks, type Marks } from './marks'
 import { boardsBetween } from '@/play/path'
 import { createPicker } from './picking'
+import { createQuality, levels } from './quality'
 import { buildTable } from './table'
 import { badgeTexture, feltTextures, glintTexture, pearlTexture, shadowTexture, woodTextures } from './textures'
 
-export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number }
+export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number; level: number }
 /** Sonuç bilinmiyorken zarlar bu renklerle havada döner. */
 export type Waiting = { readonly waiting: readonly [Side, Side] }
 type Point = { x: number; y: number }
@@ -57,6 +58,8 @@ const ENTER_MS = 900
 const GLINT_MS = 1300
 /** Bandın masaya göre darlığı ve eğikliği. */
 const BAND = { narrow: 2.6, tilt: 0.35 }
+/** Cihazın hızı bir kez öğrenilir, sonraki masalar aynı basamakla açılır. */
+const quality = createQuality()
 /** Pirincin durağan parlaklığı. */
 const SHINE = 0.85
 
@@ -128,7 +131,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
 
   const checkers = {
     A: { palette: { body: '#f6ecd8', ring: '#a98d58', edge: '#f6ecd8' }, material: { map: pearl, roughness: 0.3, clearcoat: 0.55, clearcoatRoughness: 0.22, iridescence: 0.35, iridescenceIOR: 1.5 } },
-    B: { palette: { body: '#171413', ring: '#8d7142', edge: '#b3925a' }, material: { roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.18 } },
+    B: { palette: { body: '#171413', ring: '#8d7142', edge: '#b3925a' }, material: { roughness: 0.62, specularIntensity: 0.45, clearcoat: 0.18, clearcoatRoughness: 0.4 } },
   }
   const checkerMesh = (side: Side) => {
     const { palette, material } = checkers[side]
@@ -181,10 +184,9 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   key.position.set(-8, 15, -7)
   key.castShadow = true
   Object.assign(key.shadow.camera, { left: -11, right: 11, top: 10, bottom: -10, near: 4, far: 34 })
-  key.shadow.mapSize.set(2048, 2048)
-  key.shadow.radius = 3.5
   key.shadow.bias = -0.0004
   key.shadow.normalBias = 0.018
+  setShadow()
   scene.add(key, key.target, new AmbientLight('#cfe0e0', 0.35))
 
   const badgeMaterials = new Map<number, SpriteMaterial>()
@@ -258,6 +260,37 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     return entry !== null || glintStart !== null
   }
 
+  /** Gölge haritası küçülünce kenarın yumuşaklığı sahnede aynı genişlikte kalır. */
+  function setShadow() {
+    const size = levels[quality.level()]!.shadow
+    key.shadow.radius = 3.5 * size / 2048
+    if (key.shadow.mapSize.x === size) return
+    key.shadow.mapSize.set(size, size)
+    key.shadow.map?.dispose()
+    key.shadow.map = null
+  }
+
+  function setSize({ width, height }: Frame) {
+    renderer.setPixelRatio(Math.min(levels[quality.level()]!.ratio, window.devicePixelRatio))
+    renderer.setSize(width, height, false)
+  }
+
+  /** Zar, el sonu ışığı ve yığın rozeti de masa açılırken bir kez çizilir. Yoksa gölgelendiricileri oyun sırasında derlenir ve hareket takılır. */
+  function warm() {
+    const badge = new Sprite(badgeMaterial(6))
+    scene.add(badge)
+    const hidden: Object3D[] = []
+    scene.traverse(object => { if (!object.visible) hidden.push(object) })
+    for (const object of hidden) object.visible = true
+    // Three.js gölge geçişinde ışık sayısını bir önceki kareden bilir, bu yüzden kalıcı gölgelendirici ikinci karede derlenir.
+    for (let pass = 0; pass < 2; pass++) {
+      renderer.shadowMap.needsUpdate = true
+      renderer.render(scene, camera)
+    }
+    for (const object of hidden) object.visible = false
+    scene.remove(badge)
+  }
+
   const render = () => {
     request = 0
     if (!frame) return
@@ -271,7 +304,17 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     renderer.info.reset()
     renderer.render(scene, camera)
     frames++
-    if (active || directing) invalidate()
+    if (active || directing) {
+      quality.frame(performance.now())
+      invalidate()
+    } else if (quality.settle()) {
+      // Boyut değişince tuval silinir, bu yüzden aynı karede yeniden çizilir.
+      setShadow()
+      setSize(frame)
+      stale = true
+      render()
+      return
+    }
     if (!pulls.moving && queue.length === 0 && pathDone) {
       const done = pathDone
       pathDone = undefined
@@ -396,15 +439,16 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
 
     setFrame(next, view) {
       if (next.width < 1 || next.height < 1) return
+      const first = frame === null
       if (frame && (frame.width !== next.width || frame.height !== next.height)) entry = null
       frame = next
       look = view
-      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
-      renderer.setSize(next.width, next.height, false)
+      setSize(next)
       frameCamera(camera, next, view)
       sizeBadges()
       // Boyut değişince tuval silinir, boş kare görünmesin diye hemen çizilir.
       cancelAnimationFrame(request)
+      if (first) warm()
       render()
     },
 
@@ -424,7 +468,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
 
     stats: () => ({
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, frames,
+      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, frames, level: quality.level(),
     }),
 
     dispose() {

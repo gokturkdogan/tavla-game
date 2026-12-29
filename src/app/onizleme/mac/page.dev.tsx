@@ -25,6 +25,10 @@ const states: Record<string, Partial<MatchView>> = {
   rakip: { state: { phase: 'roll', board: initialBoard, player: 'B' }, last: { type: 'turn', player: 'A', steps: [] } },
   hamle: { state: { phase: 'move', board: initialBoard, player: 'A', dice: [3, 1] }, last: { type: 'roll', player: 'A', dice: [3, 1] }, roll: { id: 4, dice: [3, 1], colors: ['A', 'A'] } },
   sure: { ending: { winner: 'A', kind: 'mars', points: 2, reason: 'timeout' }, remainingMs: null },
+  katmerli: {
+    state: { phase: 'over', board: board({ 6: -1, 19: -8, 21: -6 }, [0, 0], [15, 0]), result: { winner: 'A', kind: 'katmerli', points: 3 } },
+    last: { type: 'turn', player: 'A', steps: [] }, ending: { winner: 'A', kind: 'katmerli', points: 3, reason: 'board' }, remainingMs: null,
+  },
   teslim: { ending: { winner: 'B', kind: 'normal', points: 1, reason: 'resign' }, remainingMs: null },
 }
 

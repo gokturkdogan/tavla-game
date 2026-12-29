@@ -82,6 +82,97 @@ test.describe('3D masa', () => {
     await expect.poll(() => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => [canvas.width, canvas.height])).toEqual([844, 390])
   })
 
+  test('zar, işaret ve el sonu ışığı oyun sırasında yeni gölgelendirici derletmez', async ({ page }) => {
+    await page.addInitScript(() => {
+      const link = WebGL2RenderingContext.prototype.linkProgram
+      const { derleme } = Object.assign(window, { derleme: new Set<string>() })
+      WebGL2RenderingContext.prototype.linkProgram = function (program) {
+        derleme.add(this.getAttachedShaders(program)!.map(shader => this.getShaderSource(shader)).join())
+        return link.call(this, program)
+      }
+    })
+    const compiled = () => page.evaluate(() => (window as unknown as { derleme: Set<string> }).derleme.size)
+    await page.goto('/onizleme/masa')
+    await ready(page)
+    await settle(page)
+    const before = await compiled()
+    expect(before).toBeGreaterThan(5)
+    await page.evaluate(() => new Promise<void>(resolve => window.masa!.setRoll({ id: 101, dice: [6, 1], colors: ['A', 'A'] }, true, resolve)))
+    await page.getByRole('button', { name: 'Dolu bar' }).click()
+    await page.evaluate(() => window.masa!.glint())
+    await page.waitForTimeout(1500)
+    expect(await compiled()).toBe(before)
+  })
+
+  test('siyah ve beyaz pul her köşede, iki yönde ve her ekranda parlaklıkla ayrılır', async ({ page }) => {
+    const found: string[] = []
+    for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height })
+      for (const viewer of ['A', 'B'] as const) {
+        await page.goto(`/onizleme/masa?oyuncu=${viewer}`)
+        await ready(page)
+        await settle(page)
+        const { data, info } = await sharp(await page.screenshot()).greyscale().raw().toBuffer({ resolveWithObject: true })
+        // Açılışta beşer pulun durduğu dört hane. Her birinin ortasındaki pul yüzü örneklenir.
+        const tone = async (spot: 6 | 12 | 13 | 19) => {
+          const { x, y } = await page.evaluate(spot => window.masa!.locate(spot), spot)
+          const values: number[] = []
+          for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) values.push(data[(Math.round(y + dy) * info.width + Math.round(x + dx)) * info.channels]!)
+          return values.sort((a, b) => a - b)[Math.floor(values.length / 2)]!
+        }
+        const [white, black] = [await Promise.all([tone(6), tone(13)]), await Promise.all([tone(12), tone(19)])]
+        if (Math.max(...black) > 95 || Math.min(...white) < 170) found.push(`${width}×${height} ${viewer} · beyaz ${white.join()} · siyah ${black.join()}`)
+      }
+    }
+    expect(found).toEqual([])
+  })
+
+  test.describe('yavaş cihaz', () => {
+    test.use({ deviceScaleFactor: 2 })
+
+    /** Zarı atar, durunca ve kalite seçilince tuvalin genişliğini ve basamağı verir. */
+    const roll = async (page: Page, id: number) => {
+      await page.evaluate(id => new Promise<void>(resolve => window.masa!.setRoll({ id, dice: [6, 1], colors: ['A', 'A'] }, true, resolve)), id)
+      await settle(page)
+      const { frames, level } = await stats(page)
+      await settle(page)
+      expect((await stats(page)).frames, 'boşta çizim').toBe(frames)
+      return { level, width: await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width) }
+    }
+    /** Kareyi verilen genişliğin üstündeki tuvalde geciktirir. */
+    const slowAbove = (page: Page, width: number) => page.addInitScript(limit => {
+      const original = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = callback => original(() => setTimeout(() => callback(performance.now()), (document.querySelector('canvas')?.width ?? 0) > limit ? 22 : 0))
+    }, width)
+
+    test('çözünürlük ve gölge bir basamak iner, akıcı olunca orada kalır, yeni masa aynı basamakla açılır', async ({ page }) => {
+      await slowAbove(page, 600)
+      await page.goto('/onizleme/masa')
+      await ready(page)
+      expect((await stats(page)).level).toBe(0)
+      expect(await roll(page, 101)).toEqual({ level: 1, width: 585 })
+      const { data } = await sharp(await page.locator('canvas').screenshot()).resize(39, 84, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+      expect(new Set(data).size, 'tuval boş kalmaz').toBeGreaterThan(40)
+      expect(await roll(page, 102)).toEqual({ level: 1, width: 585 })
+      await page.getByRole('button', { name: 'Masayı kapat' }).click()
+      await page.getByRole('button', { name: 'Masayı aç' }).click()
+      await ready(page)
+      expect((await stats(page)).level).toBe(1)
+    })
+
+    test('inmek hızlandırmıyorsa eski görüntüye döner', async ({ page }) => {
+      await slowAbove(page, 0)
+      await page.goto('/onizleme/masa')
+      await ready(page)
+      const seen: number[] = []
+      for (let id = 101; id < 107; id++) seen.push((await roll(page, id)).level)
+      expect(seen[0]).toBeGreaterThan(0)
+      expect(seen).toContain(3)
+      expect(seen.slice(-2)).toEqual([0, 0])
+      expect(await roll(page, 107)).toEqual({ level: 0, width: 780 })
+    })
+  })
+
   test.describe('WebGL olmayan tarayıcı', () => {
     test.use({ locale: 'ru-RU' })
 

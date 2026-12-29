@@ -29,6 +29,7 @@
     "phase": "node scripts/faz.mjs",
     "marka": "node scripts/marka/uret.mjs",
     "marka:masa": "node scripts/marka/masa.mjs",
+    "olcum": "node scripts/ozet.mjs olcum node --conditions=react-server scripts/db/test.ts olcum",
     "shots": "node scripts/ekran.mjs",
     "shots:hareket": "node scripts/hareket.mjs"
   },
@@ -46,6 +47,7 @@
     "three": "0.188.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
     "@types/node": "^26.6.12",
     "@types/pg": "8.23.1",

@@ -1,7 +1,8 @@
 // Veritabanı isteyen komutlar. Her koşu kendi veritabanını açar ve siler, var olana dokunmaz.
-// Kullanım: node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | dev
+// Kullanım: node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | olcum | dev
 // yerel · Docker'da geçici PostgreSQL ile vitest. neon · Aynı testler, TEST_DATABASE_URL üzerinde.
-// e2e · Üretim derlemesi ve geçici veritabanı ile Playwright. dev · Geçici veritabanı ile next dev.
+// e2e · Üretim derlemesi ve geçici veritabanı ile Playwright. olcum · Aynı ortamda aktarım, kare ve gecikme sayıları.
+// dev · Geçici veritabanı ile next dev.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readConnection, sameTarget } from '../../src/server/env.ts'
@@ -14,18 +15,14 @@ const jobs: Record<string, () => Promise<number>> = {
   yerel: async () => vitest(await startLocal()),
   neon: async () => vitest(separateServer()),
   // Testler maçı sunucu işleviyle açar, bu yüzden Playwright süreci de sunucu koşuluyla çalışır.
-  e2e: async () => {
-    const env = await appEnv()
-    // Derleme de gerçek ayarları görmez. CI kendi adımında derler.
-    const failed = process.env.CI ? 0 : await run('next', ['build'], env)
-    return failed || run('playwright', ['test', '--config', 'playwright.db.config.ts', ...rest], { ...env, NODE_OPTIONS: '--conditions=react-server' })
-  },
+  e2e: () => playwright('playwright.db.config.ts'),
+  olcum: () => playwright('playwright.olcum.config.ts'),
   dev: async () => run('next', ['dev', ...rest], await appEnv()),
 }
 
 const job = target && Object.hasOwn(jobs, target) ? jobs[target] : undefined
 if (!job) {
-  console.error('Kullanım · node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | dev')
+  console.error('Kullanım · node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | olcum | dev')
   process.exit(2)
 }
 try {
@@ -39,6 +36,13 @@ try {
 function run(command: string, args: string[], env: Record<string, string>): Promise<number> {
   const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, ...env } })
   return new Promise((resolve, reject) => child.on('error', reject).on('close', code => resolve(code ?? 1)))
+}
+
+async function playwright(config: string): Promise<number> {
+  const env = await appEnv()
+  // Derleme de gerçek ayarları görmez. CI kendi adımında derler.
+  const failed = process.env.CI ? 0 : await run('next', ['build'], env)
+  return failed || run('playwright', ['test', '--config', config, ...rest], { ...env, NODE_OPTIONS: '--conditions=react-server' })
 }
 
 function vitest(url: string): Promise<number> {

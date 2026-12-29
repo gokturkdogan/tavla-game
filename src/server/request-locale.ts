@@ -7,7 +7,8 @@ import { getMember } from './account/member'
 export async function getRequestLocale(): Promise<Locale> {
   const saved = (await cookies()).get(localeCookie)?.value
   if (isLocale(saved)) return saved
-  const member = await getMember()
-  if (member.status === 'ready') return member.profile.locale
+  // Dil yüzünden sayfa düşmez. Üyelik okunamadıysa hatayı, çerçevesi ve dili duran sayfanın kendisi gösterir.
+  const member = await getMember().catch(() => null)
+  if (member?.status === 'ready') return member.profile.locale
   return resolveLocale(undefined, (await headers()).get('accept-language'))
 }

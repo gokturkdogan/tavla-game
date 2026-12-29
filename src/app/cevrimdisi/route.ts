@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { brand } from '@/brand'
@@ -5,6 +6,7 @@ import { defaultLocale, localeCookie, locales } from '@/i18n/locale'
 import { ortak } from '@/i18n/messages/ortak'
 import { pwa } from '@/i18n/messages/pwa'
 import { offlinePath } from '@/pwa/policy'
+import { contentPolicy } from '@/security'
 
 // Derlemede bir kez üretilir ve servis çalışanıyla saklanır. Tek dosyadır: yazı tipi, biçim ve betik içindedir,
 // yalnız masa görselini aynı önbellekten alır. Oturum, ad veya maç bilgisi taşımaz.
@@ -45,7 +47,10 @@ ${locales.map(shown => locales.filter(other => other !== shown).map(other => `ht
 @media (min-aspect-ratio:1/1) and (max-height:30rem){body{grid-template-columns:1fr 1fr;align-items:center}img{max-height:80dvh}}
 `
 
+const hash = (text: string) => `sha256-${createHash('sha256').update(text).digest('base64')}`
+
 export async function GET(): Promise<Response> {
+  const css = await style()
   const screens = locales.map(locale => {
     const { cevrimdisi, cevrimdisiMetin, tekrarDene } = pwa[locale]
     return `<main lang="${locale}"><h1>${cevrimdisi}</h1><p>${cevrimdisiMetin}</p><button type="button">${tekrarDene}</button></main>`
@@ -58,7 +63,7 @@ export async function GET(): Promise<Response> {
 <meta name="theme-color" content="${petrol}">
 <meta name="robots" content="noindex">
 <title>${ortak[defaultLocale].baslik}</title>
-<style>${await style()}</style>
+<style>${css}</style>
 </head>
 <body>
 <img src="/brand/masa.webp" width="1280" height="960" alt="">
@@ -67,5 +72,7 @@ ${screens.join('\n')}
 </body>
 </html>
 `
-  return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } })
+  // Sayfa derlemede sabitlenir, bu yüzden tek kullanımlık izin yerine içindeki betik ve biçimin özeti yazılır.
+  const policy = contentPolicy({ scripts: [hash(script)], styles: [hash(css)], fonts: ['data:'] })
+  return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': policy } })
 }

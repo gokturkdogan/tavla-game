@@ -5,6 +5,7 @@ import { cache } from 'react'
 import { getSessionCookie } from 'better-auth/cookies'
 import { avatarIds, type AvatarId } from '@/avatars'
 import { localeCookie } from '@/i18n/locale'
+import { read } from '@/server/page'
 import { cookiePrefix } from './auth'
 import { readProfile, type Profile } from './profile'
 import { getServices } from './services'
@@ -19,10 +20,13 @@ export type Member =
 export const getMember = cache(async (): Promise<Member> => {
   const requestHeaders = await headers()
   if (!getSessionCookie(requestHeaders, { cookiePrefix })) return { status: 'guest' }
-  const { auth, database } = getServices()
-  const session = await auth.api.getSession({ headers: requestHeaders })
-  if (!session) return { status: 'guest' }
-  const profile = await readProfile(database, session.user.id)
+  const found = await read(async () => {
+    const { auth, database } = getServices()
+    const session = await auth.api.getSession({ headers: requestHeaders })
+    return session && { session, profile: await readProfile(database, session.user.id) }
+  })
+  if (!found) return { status: 'guest' }
+  const { session, profile } = found
   const stale = 'needsRefresh' in session && session.needsRefresh === true
   if (!profile) return { status: 'new', suggestedAvatar: avatarIds[randomInt(avatarIds.length)]!, refresh: stale }
   const chosen = (await cookies()).get(localeCookie)?.value

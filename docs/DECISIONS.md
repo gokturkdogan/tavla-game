@@ -105,6 +105,15 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Varsayılan masa 3D'dir. 3D açılamayan cihaz aynı taslak, düğme ve sunucu akışıyla sade tahtada oynar.
 - Ayrıntı, sürüm akışı ve gerçek telefon listesi `docs/PWA.md`.
 
+## Güvenlik ve başarım
+
+- İçerik güvenlik kuralı `src/security.ts` içindedir, `src/proxy.ts` her sayfaya tek kullanımlık betik izni verir. Satır içi biçim ve betik kapalıdır, bu yüzden sunucuda çizilen öğeye `style` yazılmaz. Yerel görseller `next/image` değil `src/ui/picture.tsx` ile çizilir.
+- Ably adresleri kurala yalnız `ABLY_API_KEY` varken girer. Paket yükselince test adres farkını yakalar.
+- Sayfa, veriyi `src/server/page.ts` içindeki `read` ile okur. Aksi hâlde Next, sorgunun değerlerini ve oturum belirtecini loga yazar.
+- Çizim kalitesi cihaz adına göre değil, ölçülen kare süresine göre `src/scene/quality.ts` ile iner. Değişim yalnız hareket bitince olur.
+- Masa açılırken gizli zar, rozet ve ışık da bir kez çizilir. Yeni bir malzeme eklenince oyun sırasında derlenmediğini test denetler.
+- Ölçümler `pnpm olcum`, sonuçlar ve eksik cihazlar `docs/QA.md`.
+
 ## Üyelik
 
 - Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Dört dar rota (`/api/giris/kod`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.

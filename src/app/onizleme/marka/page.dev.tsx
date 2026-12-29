@@ -1,10 +1,10 @@
-import Image from 'next/image'
 import { avatarIds } from '@/avatars'
 import { brand } from '@/brand'
 import { avatarNames } from '@/i18n/avatar-names'
 import { getRequestLocale } from '@/server/request-locale'
 import { Avatar } from '@/ui/avatar'
 import { Emblem } from '@/ui/emblem'
+import { Picture } from '@/ui/picture'
 import styles from './page.module.css'
 
 /** Yalnız geliştirmede açılan marka kareleri. `pnpm shots --yol /onizleme/marka` ile çekilir. */
@@ -19,14 +19,14 @@ export default async function BrandPreview() {
         <div className={styles.light}>
           <Emblem size={160} tone="acik" />
           <Emblem size={40} tone="acik" />
-          <Image src="/brand/marka-yazisi-acik.svg" alt="" width={180} height={90} unoptimized />
+          <Picture src="/brand/marka-yazisi-acik.svg" alt="" width={180} height={90} />
         </div>
       </section>
       <section className={styles.row} aria-label="Simgeler">
-        {[16, 32, 48].map(size => <Image key={size} src="/icon.svg" alt="" width={size} height={size} unoptimized />)}
-        <Image src="/icons/icon-192.png" alt="" width={96} height={96} unoptimized />
-        <Image src="/apple-icon.png" alt="" width={96} height={96} unoptimized />
-        <Image className={styles.mask} src="/icons/maskable-192.png" alt="" width={96} height={96} unoptimized />
+        {[16, 32, 48].map(size => <Picture key={size} src="/icon.svg" alt="" width={size} height={size} />)}
+        <Picture src="/icons/icon-192.png" alt="" width={96} height={96} />
+        <Picture src="/apple-icon.png" alt="" width={96} height={96} />
+        <Picture className={styles.mask} src="/icons/maskable-192.png" alt="" width={96} height={96} />
       </section>
       <section className={styles.row} aria-label="40 px avatarlar">
         {avatarIds.map(id => <Avatar key={id} id={id} name="" />)}

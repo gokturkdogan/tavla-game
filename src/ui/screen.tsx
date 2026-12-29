@@ -1,11 +1,11 @@
 'use client'
 
-import Image from 'next/image'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ortak } from '@/i18n/messages/ortak'
 import { Emblem } from './emblem'
 import { LanguageSwitch } from './language-switch'
 import { useText } from './locale-provider'
+import { Picture } from './picture'
 import { UpdateNotice } from './pwa/update-notice'
 import styles from './screen.module.css'
 import { leaveTable } from './table-handoff'
@@ -30,15 +30,14 @@ export function Screen({ title, text, profile, picture = true, children }: Props
       </header>
       <UpdateNotice />
       <main className={picture ? styles.main : `${styles.main} ${styles.plain}`}>
-        {picture && <Image
+        {picture && <Picture
           ref={table}
           className={styles.table}
           src="/brand/masa.webp"
           alt={t('masaGorseli')}
           width={1280}
           height={960}
-          unoptimized
-          priority
+          first
         />}
         <div className={styles.intro}>
           <h1>{title}</h1>
