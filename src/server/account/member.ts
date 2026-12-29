@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { getSessionCookie } from 'better-auth/cookies'
-import { avatarIds, type AvatarId } from '@/avatars'
+import { freeAvatarIds, type AvatarId } from '@/avatars'
 import { localeCookie } from '@/i18n/locale'
 import { read } from '@/server/page'
 import { cookiePrefix } from './auth'
@@ -28,7 +28,7 @@ export const getMember = cache(async (): Promise<Member> => {
   if (!found) return { status: 'guest' }
   const { session, profile } = found
   const stale = 'needsRefresh' in session && session.needsRefresh === true
-  if (!profile) return { status: 'new', suggestedAvatar: avatarIds[randomInt(avatarIds.length)]!, refresh: stale }
+  if (!profile) return { status: 'new', suggestedAvatar: freeAvatarIds[randomInt(freeAvatarIds.length)]!, refresh: stale }
   const chosen = (await cookies()).get(localeCookie)?.value
   return { status: 'ready', userId: session.user.id, profile, refresh: stale || (chosen !== undefined && chosen !== profile.locale) }
 })

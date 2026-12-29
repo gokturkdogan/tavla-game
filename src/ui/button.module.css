@@ -40,6 +40,15 @@
   }
 }
 
+/* Basılamayan ana düğme altın rengini bırakır, neden kapalı olduğu yanında yazar. */
+.ana:disabled {
+  border-color: transparent;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  filter: none;
+  cursor: default;
+}
+
 @media (max-height: 30rem) {
   .button {
     min-height: var(--tap-target);

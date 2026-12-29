@@ -4,18 +4,22 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { colors, countAt, opponent, relative, type Board, type Color } from '@/game'
 import { hata } from '@/i18n/messages/hata'
 import { mac } from '@/i18n/messages/mac'
+import { shopNames } from '@/i18n/shop-names'
+import type { Treat } from '@/play/match-view'
 import { boardsBetween } from '@/play/path'
 import type { Contact } from '@/scene/contact'
 import type { Spot } from '@/scene/layout'
 import type { Marks } from '@/scene/marks'
 import styles from './flat-board.module.css'
-import { useText } from './locale-provider'
+import { useLocale, useText } from './locale-provider'
+import { Picture } from './picture'
 
 type Props = {
   path: readonly Board[]
   instant: boolean
   viewer: Color
   marks: { readonly marks: Marks; readonly hover: Spot | null } | undefined
+  treats: readonly Treat[]
   onTap: ((spot: Spot) => void) | undefined
   onArrive: (board: Board) => void
   onContact: (contact: Contact) => void
@@ -45,9 +49,10 @@ function markOf({ sources, selected, targets }: Marks, spot: Spot) {
  * 3D açılamayan cihazın tahtası. Aynı yolu, işaretleri ve dokunuşu kullanır, kuralı ve akışı değiştirmez.
  * Klavye yolu masadaki gibi MoveOptions düğmeleridir, bu yüzden haneler sekme sırasına girmez.
  */
-export function FlatBoard({ path, instant, viewer, marks, onTap, onArrive, onContact }: Props) {
+export function FlatBoard({ path, instant, viewer, marks, treats, onTap, onArrive, onContact }: Props) {
   const t = useText(mac)
   const errorText = useText(hata)
+  const { locale } = useLocale()
   const [shown, setShown] = useState<readonly Board[]>(() => path.slice(-1))
   const board = shown.at(-1)!
 
@@ -95,14 +100,26 @@ export function FlatBoard({ path, instant, viewer, marks, onTap, onArrive, onCon
     )
   }
 
+  /** İkramlar söyleyenin tarafında, tahtanın kenarında durur. */
+  const served = (seat: Color) => {
+    const own = treats.filter(treat => treat.seat === seat)
+    return own.length > 0 && (
+      <ul className={styles.treats}>
+        {own.map(({ slot, item }) => <li key={slot}><Picture src={`/treats/${item}.webp`} alt={shopNames[locale][item]} width={40} height={40} /></li>)}
+      </ul>
+    )
+  }
+
   return (
     <div className={styles.frame}>
       <p className={styles.note} role="status">{errorText('masaAcilmadi')}</p>
+      {served(opponent(viewer))}
       <div className={styles.space}>
         <div className={styles.board} role="group" aria-label={t('masa')}>
           {rows.map((places, row) => places.map(place => cell(place, row === 0 ? opponent(viewer) : viewer)))}
         </div>
       </div>
+      {served(viewer)}
     </div>
   )
 }

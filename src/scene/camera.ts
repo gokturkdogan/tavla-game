@@ -31,9 +31,10 @@ export function angles(aspect: number, view: View): Angles {
 /**
  * Kamerayı masanın gerçek köşe izdüşümleri boş alana tam sığacak en yakın yere koyar.
  * Kamera ekseninde her köşe için sınırlar doğrusaldır, bu yüzden arama gerekmez.
+ * `extra` kadraja giren diğer köşelerdir. Kameranın masaya uzaklığını döndürür, küçük olan masayı büyük gösterir.
  */
-export function frameCamera(camera: PerspectiveCamera, frame: Frame, view: View): void {
-  placeCamera(camera, frame, anglesOf(frame, view))
+export function frameCamera(camera: PerspectiveCamera, frame: Frame, view: View, extra: readonly Vector3[] = []): number {
+  return placeCamera(camera, frame, anglesOf(frame, view), extra)
 }
 
 function anglesOf({ width, height, insets }: Frame, view: View): Angles {
@@ -49,7 +50,7 @@ const PICTURE_PAD = 0.05
  * Görseldeki masadan oyun kadrajına süzülme. `progress` 0 iken masa görselin üstüne oturur, 1 iken kendi yerindedir.
  * Her ara karede kadraj yeniden kurulur, masa hiçbir anda ekranın dışına kaymaz.
  */
-export function glideCamera(camera: PerspectiveCamera, frame: Frame, view: View, from: PictureBox, progress: number): void {
+export function glideCamera(camera: PerspectiveCamera, frame: Frame, view: View, from: PictureBox, progress: number, extra: readonly Vector3[] = []): void {
   const mix = (a: number, b: number) => MathUtils.lerp(a, b, progress)
   const pad = from.width * PICTURE_PAD
   const goal = anglesOf(frame, view)
@@ -61,6 +62,7 @@ export function glideCamera(camera: PerspectiveCamera, frame: Frame, view: View,
   }
   placeCamera(camera, { ...frame, insets },
     { azimuth: mix(start.azimuth, goal.azimuth), elevation: mix(start.elevation, goal.elevation) },
+    extra,
     // Görselin kendi merceği: ekseni görselin ortasında, açısı görselin boyuna göredir. Eşitlenmezse masa çift görünür.
     {
       slope: mix(2 * SHORT_HALF / from.height, lensOf(frame).slope),
@@ -73,7 +75,7 @@ type Lens = { slope: number; x: number; y: number }
 const lensOf = ({ width, height }: Pick<Frame, 'width' | 'height'>): Lens =>
   ({ slope: 2 * SHORT_HALF / Math.min(width, height), x: width / 2, y: height / 2 })
 
-function placeCamera(camera: PerspectiveCamera, { width, height, insets }: Frame, { azimuth, elevation }: Angles, lens = lensOf({ width, height })): void {
+function placeCamera(camera: PerspectiveCamera, { width, height, insets }: Frame, { azimuth, elevation }: Angles, extra: readonly Vector3[], lens = lensOf({ width, height })): number {
   const direction = new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - elevation), MathUtils.degToRad(azimuth))
 
   camera.fov = 2 * MathUtils.radToDeg(Math.atan(lens.slope * height / 2))
@@ -84,7 +86,7 @@ function placeCamera(camera: PerspectiveCamera, { width, height, insets }: Frame
   camera.lookAt(0, 0, 0)
 
   const inverse = camera.quaternion.clone().invert()
-  const points = extent.map(point => point.clone().applyQuaternion(inverse))
+  const points = [...extent, ...extra].map(point => point.clone().applyQuaternion(inverse))
   const range = (axis: 'x' | 'y', low: number, high: number) => {
     const min = Math.min(...points.map(point => point[axis] + low * point.z))
     const max = Math.max(...points.map(point => point[axis] + high * point.z))
@@ -96,10 +98,12 @@ function placeCamera(camera: PerspectiveCamera, { width, height, insets }: Frame
   camera.position.set(x.center(distance), y.center(distance), distance).applyQuaternion(camera.quaternion)
 
   const depths = points.map(point => distance - point.z)
-  camera.near = Math.max(0.1, Math.min(...depths) - 2)
+  // Yukarıdan inen ikram ve yükselen kazanç kameraya masadan yakındır, kesilmez.
+  camera.near = Math.max(0.1, Math.min(...depths) - 12)
   camera.far = Math.max(...depths) + 12
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
+  return distance
 }
 
 /** Sahne noktasının canvas içindeki CSS piksel konumu. */

@@ -92,5 +92,5 @@ test('duyurular durumdan türer ve yinelenen durumda aynı anahtarı taşır', (
   // Rakip teslim olunca durum ilerlemez, yine de sıra değil sonuç duyulur.
   expect(cueOf(waiting, roll, ['B'], 'B')).toEqual({ key: 'son 4', sound: 'kazanma' })
   expect([cueOf(over, roll, ['A'])?.sound, cueOf(over, roll, ['B'])?.sound, cueOf(over, roll, ['A', 'B'])?.sound]).toEqual(['kazanma', 'kayip', 'kazanma'])
-  expect(contactSound).toEqual({ die: 'zar', checker: 'pul', hit: 'kir', tray: 'cep' })
+  expect(contactSound).toEqual({ die: 'zar', checker: 'pul', hit: 'kir', tray: 'cep', treat: 'ikram', coin: 'altin', gain: 'puan' })
 })

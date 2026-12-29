@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from 'three'
 
-type Point = readonly [number, number, number]
+export type Point = readonly [number, number, number]
 type Corner = { at: Point; normal: Point; uv: readonly [number, number]; shade?: number }
 
 /** Aynı malzemenin tüm parçalarını tek geometride toplar, böylece malzeme başına tek çizim çağrısı kalır. */
@@ -28,19 +28,23 @@ export class MeshBuilder {
     return this
   }
 
-  /** Hazır bir three geometrisini yerine koyarak ekler ve kaynağını bırakır. */
-  add(geometry: BufferGeometry, matrix: Matrix4, tint: Point = [1, 1, 1]): this {
+  /** Hazır bir three geometrisini yerine koyarak ekler ve kaynağını bırakır. Renk köşeye göre değişecekse işlev verilir. */
+  add(geometry: BufferGeometry, matrix: Matrix4, tint: Point | ((x: number, y: number, z: number) => Point) = [1, 1, 1]): this {
     const start = this.positions.length / 3
     geometry.applyMatrix4(matrix)
     const { position, normal, uv } = geometry.attributes
     this.positions.push(...position!.array)
     this.normals.push(...normal!.array)
     this.uvs.push(...uv!.array)
-    for (let i = 0; i < position!.count; i++) this.shades.push(...tint)
+    for (let i = 0; i < position!.count; i++) this.shades.push(...(typeof tint === 'function' ? tint(position!.getX(i), position!.getY(i), position!.getZ(i)) : tint))
     const index = geometry.index?.array ?? Array.from({ length: position!.count }, (_, i) => i)
     for (const i of index) this.indices.push(start + i)
     geometry.dispose()
     return this
+  }
+
+  get empty(): boolean {
+    return this.indices.length === 0
   }
 
   build(): BufferGeometry {

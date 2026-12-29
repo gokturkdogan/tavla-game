@@ -3,6 +3,18 @@
   gap: var(--space-2);
 }
 
+/* Yatay telefonda kod ve şifre yan yana durur, hata çıkınca da düğmeler ekranda kalır. */
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .pair {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-3);
+  }
+
+  .pair button[type='submit'] {
+    grid-column: 1 / -1;
+  }
+}
+
 .address {
   overflow-wrap: anywhere;
 }

@@ -121,6 +121,14 @@ export function shadowTexture(inside: number): DataTexture {
   return map
 }
 
+/** Sıcak içecekten yükselen duman lekesi. */
+export function steamTexture(): DataTexture {
+  const map = shadowTexture(0)
+  const data = map.image.data as Uint8Array
+  for (let i = 0; i < data.length; i++) if (i % 4 < 3) data[i] = 236
+  return map
+}
+
 /** El sonunda masanın üstünden geçen ışık bandı. Kenarları saydamdır, kaydırılınca bant dışarıda kalır. */
 export function glintTexture(): DataTexture {
   const size = 128

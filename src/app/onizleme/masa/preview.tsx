@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import type { Color } from '@/game'
+import type { Treat } from '@/play/match-view'
+import type { Gain } from '@/play/rewards'
 import type { View } from '@/scene/camera'
 import type { TableScene } from '@/scene/table-scene'
 import { TableCanvas } from '@/ui/table-canvas'
@@ -16,11 +18,24 @@ declare global {
 }
 const publish = (scene: TableScene | null) => { window.masa = scene }
 
+/** İki oyuncuya sırayla gelen altı yer. */
+const allTreats = (['cay', 'baklava', 'kahve', 'karpuz', 'semaver', 'limonata'] as const).map((item, i): Treat => ({ seat: i % 2 ? 'B' : 'A', slot: Math.floor(i / 2), item }))
+const gain = (kind: Gain['kind'], player: Color, points: number, point: number | null = null, gold = 0): Gain => ({ kind, player, points, point, gold, count: 1 })
+const prizes: Record<string, readonly Gain[]> = {
+  'Çift zar': [gain('cift', 'A', 5)],
+  'Kapı ve kırma': [gain('kirma', 'A', 8, 5), gain('kapi', 'A', 3, 5), gain('kapi', 'A', 3, 6)],
+  'Pul toplama': [gain('ilkPul', 'A', 12), gain('pul', 'A', 6)],
+  'Rakip': [gain('kapi', 'B', 3, 18), gain('cift', 'B', 5)],
+  'Galibiyet': [gain('galibiyet', 'A', 80, null, 100)],
+}
+
 type Settings = { scene: string; viewer: Color; view: View }
 
-export function TablePreview({ initial, bare }: { initial: Settings; bare: boolean }) {
+export function TablePreview({ initial, bare, served }: { initial: Settings; bare: boolean; served: number }) {
   const [settings, setSettings] = useState(initial)
   const [open, setOpen] = useState(true)
+  const [count, setCount] = useState(served)
+  const treats = useMemo(() => allTreats.slice(0, count), [count])
   const { board } = previewBoards[settings.scene] ?? previewBoards.acilis!
   const path = useMemo(() => [board], [board])
   const button = (label: string, pressed: boolean, change: Partial<Settings>) => (
@@ -28,7 +43,7 @@ export function TablePreview({ initial, bare }: { initial: Settings; bare: boole
   )
   return (
     <main className={bare ? styles.bare : styles.stage}>
-      {open && <TableCanvas path={path} viewer={settings.viewer} view={settings.view} onScene={publish} />}
+      {open && <TableCanvas path={path} viewer={settings.viewer} view={settings.view} treats={treats} onScene={publish} />}
       {!bare && (
         <div className={styles.controls}>
           <div role="group" aria-label="Sahne">
@@ -37,6 +52,8 @@ export function TablePreview({ initial, bare }: { initial: Settings; bare: boole
           <div role="group" aria-label="Görünüm">
             {(['A', 'B'] as const).map(viewer => button(`${viewer} oyuncusu`, viewer === settings.viewer, { viewer }))}
             {button('Dik bakış', settings.view === 'dik', { view: settings.view === 'dik' ? 'capraz' : 'dik' })}
+            <button type="button" onClick={() => setCount((count + 1) % (allTreats.length + 1))}>İkram</button>
+            {Object.entries(prizes).map(([name, gains]) => <button key={name} type="button" onClick={() => window.masa?.reward(gains, settings.viewer)}>{name}</button>)}
             <button type="button" onClick={() => setOpen(!open)}>{open ? 'Masayı kapat' : 'Masayı aç'}</button>
           </div>
         </div>

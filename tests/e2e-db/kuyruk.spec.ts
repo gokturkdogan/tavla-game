@@ -53,7 +53,7 @@ test('iki telefon hızlı oyunda buluşur, birlikte oynar, rövanşa geçer ve l
 
   await resign(vera, id)
   await expect(ali.getByRole('heading', { name: table.tr.won })).toBeVisible({ timeout: 15_000 })
-  await expect(ali.getByText('Rakibin teslim oldu. Mars · 2 puan')).toBeVisible()
+  await expect(ali.getByText('Rakibin teslim oldu. Mars · Kısa maç, ödül yok')).toBeVisible()
   await expect(vera.getByRole('heading', { name: table.ru.lost })).toBeVisible({ timeout: 15_000 })
 
   await ali.getByRole('button', { name: 'Rövanş' }).click()

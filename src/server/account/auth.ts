@@ -4,7 +4,7 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { emailOTP } from 'better-auth/plugins'
 import { brand } from '@/brand'
-import { loginPolicy } from '@/login-policy'
+import { loginPolicy, passwordLength } from '@/login-policy'
 import type { Database } from '@/server/db/client'
 import { databaseErrorOf } from '@/server/db/errors'
 import { account, rateLimit, session, user, verification } from '@/server/db/schema'
@@ -25,6 +25,8 @@ export function createAuth({ database, secret, baseUrl }: { database: Database; 
     baseURL: baseUrl,
     secret,
     database: drizzleAdapter(database, { provider: 'pg', schema: { user, session, account, verification, rateLimit }, transaction: true }),
+    // Şifreli hesap yalnız kodla onaylanan adrese açılır (`account/password.ts`), hazır kayıt yolu kapalıdır.
+    emailAndPassword: { enabled: true, disableSignUp: true, requireEmailVerification: true, minPasswordLength: passwordLength.min, maxPasswordLength: passwordLength.max },
     plugins: [emailOTP({
       otpLength: loginPolicy.codeLength,
       expiresIn: loginPolicy.codeSeconds,

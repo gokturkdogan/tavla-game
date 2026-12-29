@@ -1,6 +1,6 @@
-/** Sahnedeki fiziksel temas. Sesi sahne değil, dinleyen seçer. */
+/** Sahnede sesi olan an: temas, inen ikram, beliren kazanç. Sesi sahne değil, dinleyen seçer. */
 export type Contact = {
-  readonly kind: 'die' | 'checker' | 'hit' | 'tray'
+  readonly kind: 'die' | 'checker' | 'hit' | 'tray' | 'treat' | 'coin' | 'gain'
   /** 0–1. */
   readonly strength: number
   /** Masadaki yatay yer, birim hane genişliği. */

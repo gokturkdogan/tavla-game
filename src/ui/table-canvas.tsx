@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react'
 import type { Board, Color } from '@/game'
 import { mac } from '@/i18n/messages/mac'
+import type { Treat } from '@/play/match-view'
 import type { PictureBox, View } from '@/scene/camera'
 import type { Contact } from '@/scene/contact'
 import type { Roll } from '@/scene/dice'
@@ -27,6 +28,8 @@ type Props = {
   roll?: Roll | Waiting | null
   /** Bu atış daha önce bitti, zarlar hareketsiz konur. */
   rested?: boolean
+  /** Tahtanın yanında duran ikramlar. Masa açıkken gelenler yukarıdan iner. */
+  treats?: readonly Treat[]
   /** Zarlar durunca, masa açılamadıysa hemen çağrılır. */
   onRest?: () => void
   /** Son pul inince çağrılır. */
@@ -39,6 +42,7 @@ type Props = {
   onScene?: (scene: TableScene | null) => void
 }
 
+const noTreats: readonly Treat[] = []
 /** Ekran kartı bağlamı bu kadar kez üst üste kaybolursa yeniden kurmak bırakılır. */
 const MAX_LOSSES = 3
 /** Bu kadar ayakta kalan masanın önceki kayıpları unutulur. */
@@ -110,7 +114,7 @@ function useScene(host: RefObject<HTMLDivElement | null>, onContact: (contact: C
  * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
  * Three.js ilk gösterimde ayrı parça olarak iner. Cihaz 3D açamıyorsa aynı oyun sade tahtada oynanır.
  */
-export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, onArrive, onContact, pointer, onTap, onScene }: Props) {
+export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, treats = noTreats, onRest, onArrive, onContact, pointer, onTap, onScene }: Props) {
   const t = useText(mac)
   const host = useRef<HTMLDivElement>(null)
   const { scene, failed } = useScene(host, contact => onContact?.(contact))
@@ -144,6 +148,16 @@ export function TableCanvas({ path, instant = false, viewer, view = 'capraz', ma
     else if (failed) settled()
   }, [scene, failed, rollKey])
 
+  // Sahne ilk bağlanınca duran ikramlar yerinde belirir, sonradan gelen iner.
+  const served = useRef<TableScene | null>(null)
+  const serve = useEffectEvent((table: TableScene) => {
+    table.setTreats(treats, viewer, served.current === table)
+    served.current = table
+  })
+  useEffect(() => {
+    if (scene) serve(scene)
+  }, [scene, treats, viewer])
+
   useEffect(() => {
     if (marks) scene?.setMarks(marks.marks, marks.player, marks.hover)
   }, [scene, marks])
@@ -172,7 +186,7 @@ export function TableCanvas({ path, instant = false, viewer, view = 'capraz', ma
   if (failed) {
     return (
       <div ref={host} className={styles.table} data-hazir>
-        <FlatBoard path={path} instant={instant} viewer={viewer} marks={marks} onTap={onTap} onArrive={board => onArrive?.(board)} onContact={contact => onContact?.(contact)} />
+        <FlatBoard path={path} instant={instant} viewer={viewer} marks={marks} treats={treats} onTap={onTap} onArrive={board => onArrive?.(board)} onContact={contact => onContact?.(contact)} />
       </div>
     )
   }

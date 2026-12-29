@@ -1,13 +1,13 @@
 # Çalışma durumu
 
-- Tamamlanan fazlar · 01–15. Faz 16 kodda ve belgede bitti, canlı doğrulaması bekliyor
-- Yollar · scripts/marka/{amblem,afis}.mjs, tests/tanitim, playwright.tanitim.config.ts, docs/{DEPLOY,GELISTIRICI}.md, docs/media, vercel.json, src/server/env.ts
-- Doğrulandı · 307 birim, 149 veritabanı, 160 ekran testi (4 atlandı), üretim derlemesinde 64 hesaplı tarayıcı testi (3 atlandı). Ad iki dilde Tavla, eski ad hiçbir metinde yok. Amblemde harf görülmedi (ayrı görsel denetim). README iki temada, şemalar ve kayıtlarla çizildi
+- Tamamlanan fazlar · 01–15. Faz 16 kodda ve belgede bitti, canlı doğrulaması bekliyor. Faz dışı iki iş kodda bitti, commit edilmedi: şifreli kayıt ve giriş, puan, altın, dükkan ve ikramlar
+- Yollar · Kayıt: src/login-policy.ts, src/server/account, src/app/api/kayit, docs/HESAP.md. Ödül: src/{shop,avatars}.ts, src/play/rewards.ts, src/server/{shop,match}, src/app/api/dukkan, drizzle/0002_oduller.sql. Ekran: src/ui/{profile,match}. Sahne: src/scene/{treats,treat-models,rewards,reward-models}.ts
+- Doğrulandı · 346 birim, 177 veritabanı, 183 ekran testi (4 atlandı), üretim derlemesinde 70 hesaplı tarayıcı testi (3 atlandı). Tip ve lint temiz. Maç sonu, profil, sıralama ve ikramlar 320 px, 390 px, yatay telefon ve masaüstünde gözle incelendi
 - Gerçek tarayıcı · Masaüstü Chrome 159 oyunu kurulabilir sayar ve teklif eder. Gerçek iOS Safari ve Android Chrome denenmedi, bu makinede telefon veya emülatör yok. Liste docs/PWA.md içinde
 - Bekliyor · Canlıda iki cihazla kod e-postası, davet, hızlı eşleşme, maç sonu ve simge. Fonksiyonun `fra1` bölgesinde açılması. Aynı bölge gecikmesi, gerçek Ably, `pnpm test:db:neon`. README'ye canlı oyun bağlantısı
-- Başarısız · `repo:check` ve `test:repo`, çünkü `.claude/settings.json` içinde `.env` okuma yasakları yok. CI bu yüzden geçmez
-- Kullanıcı yapacak · Canlı adresi ver. `.env` okuma yasaklarını geri ekle. `neondb_owner` parolasını yenileyip yalnız `.env.local` içindeki `DATABASE_URL_DIRECT` değerini değiştir. Preview istersen ayrı Neon dalı ve `PREVIEW_DATABASE_URL` (docs/DEPLOY.md)
-- Yayın · Kullanıcı yayında olduğunu bildirdi, adres verilmedi, canlı site denetlenmedi. Neon salt okunur denetlendi: `eu-central-1`, 2 migration uygulanmış, 0 bekliyor, `sedef_app` yetkisi doğru. Preview canlı veritabanını açamaz, yerelde sınandı
+- Başarısız · `repo:check` ve `test:repo`, çünkü `.claude/settings.json` içinde `.env` okuma yasakları yok. CI bu yüzden geçmez. Ayrıca bu makinede `CI=1` (yazılım çizici) ile 3 masa önizleme testi kalır, son commit'te de aynı. Ekran kartıyla geçer. Aynı koşulda süre testi (mac.onizleme:82) bir kez kaldı, 16 tekrarda geçti. Hesaplı WebKit maç testinde testin kendi okuma isteği iki kez 5 sn yanıtsız kaldı (oyun.spec.ts:89), sonraki 34 tekrarda ve tam koşuda görülmedi, nedeni bulunamadı
+- Kullanıcı yapacak · Yayından önce `pnpm db:migrate canli` (0002, docs/VERITABANI.md). Canlı adresi ver. `.env` okuma yasaklarını geri ekle. `neondb_owner` parolasını yenileyip yalnız `.env.local` içindeki `DATABASE_URL_DIRECT` değerini değiştir. Preview istersen ayrı Neon dalı ve `PREVIEW_DATABASE_URL` (docs/DEPLOY.md)
+- Yayın · Kullanıcı yayında olduğunu bildirdi, adres verilmedi, canlı site denetlenmedi. Neon salt okunur denetlendi: `eu-central-1`, o gün 2 migration uygulanmıştı, 0002 bekliyor, `sedef_app` yetkisi doğru. Preview canlı veritabanını açamaz, yerelde sınandı
 - Anahtarsız deneme · `pnpm dev:yerel`, Docker ister. Kodlar `/onizleme/posta` sayfasında. İki oyuncu için iki ayrı tarayıcı profili aç
-- Bekleyen kontroller · Gerçek iPhone'da kurulum, arka plan, paylaşım, ses, dokunma ve kare hızı. Sesler kulakla onaylanmadı (`/onizleme/ses`). CI ilk push'ta denenecek
-- Sonraki komut · Canlı adresle `/tavla-faz 16`
+- Bekleyen kontroller · Gerçek iPhone'da kurulum, arka plan, paylaşım, ses, dokunma ve kare hızı, ikram ve kazanç animasyonları dahil. Sesler kulakla onaylanmadı (`/onizleme/ses`). CI ilk push'ta denenecek
+- Sonraki komut · `pnpm db:migrate canli`, yayın, ardından canlı adresle `/tavla-faz 16`

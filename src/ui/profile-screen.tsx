@@ -1,7 +1,7 @@
 'use client'
 
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { avatarIds, type AvatarId } from '@/avatars'
+import { useRef, useState, type FormEvent } from 'react'
+import { freeAvatarIds, type AvatarId } from '@/avatars'
 import { avatarNames } from '@/i18n/avatar-names'
 import type { Locale } from '@/i18n/locale'
 import { profil } from '@/i18n/messages/profil'
@@ -17,25 +17,31 @@ import { SoundMenu } from './sound-menu'
 import { useSoundReady } from './use-sound'
 
 export type ProfileInput = { name: string; avatar: AvatarId; locale: Locale }
-type Props = {
-  initial: { name: string; avatar: AvatarId }
-  /** Verilirse var olan profil düzenlenir, yoksa ilk kurulumdur. */
-  onBack?: () => void
+export type ProfileActions = {
   save: (profile: ProfileInput) => Promise<Failure | null>
   signOut: () => Promise<Failure | null>
-  /** Formun altındaki bölüm. */
-  children?: ReactNode
+}
+type Initial = { readonly name: string; readonly avatar: AvatarId }
+
+/** İlk kurulum. Üye ad ve avatar seçmeden lobiye geçmez. */
+export function ProfileScreen({ initial, ...actions }: ProfileActions & { initial: Initial }) {
+  const t = useText(profil)
+  useSoundReady()
+  return (
+    <Screen title={t('kurBaslik')} text={t('kurAciklama')} picture={false} profile={<SoundMenu />}>
+      <ProfileForm {...actions} initial={initial} avatars={freeAvatarIds} submitText={t('devam')} />
+    </Screen>
+  )
 }
 
 /** Ad ve avatar. Dil ve ses tercihleri üst çubuktadır, dil kaydedince profile de yazılır. */
-export function ProfileScreen({ initial, onBack, save, signOut, children }: Props) {
+export function ProfileForm({ initial, avatars, submitText, save, signOut }: ProfileActions & { initial: Initial; avatars: readonly AvatarId[]; submitText: string }) {
   const t = useText(profil)
   const { locale } = useLocale()
   const [avatar, setAvatar] = useState(initial.avatar)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  useSoundReady()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -61,7 +67,7 @@ export function ProfileScreen({ initial, onBack, save, signOut, children }: Prop
   }
 
   return (
-    <Screen title={t(onBack ? 'duzenleBaslik' : 'kurBaslik')} text={t('kurAciklama')} picture={false} profile={<SoundMenu />}>
+    <>
       <form method="post" className={styles.form} onSubmit={submit} noValidate>
         <Field
           ref={input}
@@ -80,20 +86,16 @@ export function ProfileScreen({ initial, onBack, save, signOut, children }: Prop
         />
         <fieldset className={styles.avatars}>
           <legend>{t('avatar')}</legend>
-          {avatarIds.map(id => (
+          {avatars.map(id => (
             <label key={id} className={styles.avatar}>
               <input type="radio" name="avatar" value={id} checked={id === avatar} onChange={() => setAvatar(id)} aria-label={avatarNames[locale][id]} />
               <Avatar id={id} name="" size={64} />
             </label>
           ))}
         </fieldset>
-        <Button tone="ana" type="submit" disabled={pending}>{t(onBack ? 'kaydet' : 'devam')}</Button>
+        <Button tone="ana" type="submit" disabled={pending}>{submitText}</Button>
       </form>
-      <div className={styles.more}>
-        {onBack && <Button tone="ikincil" disabled={pending} onClick={onBack}>{t('geri')}</Button>}
-        <Button tone="ikincil" disabled={pending} onClick={() => run(signOut)}>{t('cikis')}</Button>
-      </div>
-      {children}
-    </Screen>
+      <Button tone="ikincil" disabled={pending} onClick={() => run(signOut)}>{t('cikis')}</Button>
+    </>
   )
 }

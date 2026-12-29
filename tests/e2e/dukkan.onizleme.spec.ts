@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test'
+import { expectReachable, phoneSizes } from './yardimci'
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/matches', route => route.fulfill({ json: { played: 0, won: 0, next: null, matches: [] } }))
+})
+
+const card = (page: Page) => page.getByRole('region', { name: /^(Birikimin|Ваши достижения)$/ })
+
+for (const locale of ['tr-TR', 'ru-RU']) {
+  test.describe(locale, () => {
+    test.use({ locale })
+
+    test('ürün kutusu ve kazanç rehberi telefonda sığar', async ({ page }) => {
+      await page.goto('/onizleme/profil')
+      for (const open of [card(page).getByRole('button'), page.getByRole('tabpanel').getByRole('listitem').getByRole('button').last()]) {
+        await open.click()
+        for (const size of phoneSizes) {
+          await page.setViewportSize(size)
+          const over = await page.getByRole('dialog').evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)
+          expect(over, JSON.stringify(size)).toBeLessThanOrEqual(0)
+          await expect(page.getByRole('dialog').getByRole('button').last()).toBeInViewport()
+        }
+        await page.keyboard.press('Escape')
+      }
+    })
+  })
+}
+
+test.describe('dükkân', () => {
+  test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
+
+  const item = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+  test('alınan ürün altını düşürür ve kartta hemen görünür, çıkarılıp yeniden takılır', async ({ page }) => {
+    await page.goto('/onizleme/profil?altin=400')
+    await expect(card(page)).toContainText('400')
+    const frame = page.getByRole('region', { name: 'Avatar çerçeveleri' }).getByRole('button', { name: /altın$/ }).first()
+    const [name, price] = /^(.+), (\d+ altın)/.exec(await frame.innerText())!.slice(1) as [string, string]
+    await frame.click()
+    const box = page.getByRole('dialog', { name })
+    await box.getByRole('button', { name: `${price} karşılığında al` }).click()
+    await expect(box.getByRole('status')).toHaveText('Senin oldu ve takıldı.')
+    await expect(card(page)).toContainText(String(400 - parseInt(price)))
+    await box.getByRole('button', { name: 'Çıkar' }).click()
+    await expect(box).toHaveCount(0)
+
+    await item(page, `${name}, senin`).click()
+    await box.getByRole('button', { name: 'Tak', exact: true }).click()
+    await expect(item(page, `${name}, takılı`)).toBeVisible()
+    await expect(card(page)).toContainText(String(400 - parseInt(price)))
+  })
+
+  test('altın yetmezse ne kadar eksik olduğu yazar ve alınamaz', async ({ page }) => {
+    await page.goto('/onizleme/profil?altin=5')
+    await page.getByRole('region', { name: 'İsim efektleri' }).getByRole('button').first().click()
+    const box = page.getByRole('dialog')
+    await expect(box.getByRole('status')).toContainText(/^\d+ altın daha gerekiyor\. Altın maç kazanınca gelir\.$/)
+    await expect(box.getByRole('button', { name: /karşılığında al$/ })).toBeDisabled()
+  })
+
+  test('sıralamada oyuncu ilk listede olmasa da kendi yerini görür', async ({ page }) => {
+    await page.goto('/onizleme/profil')
+    // Bölümler ok tuşuyla da gezilir.
+    await page.getByRole('tab', { name: 'Dükkân' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('tab', { name: 'Sıralama' })).toBeFocused()
+    const rows = page.getByRole('tabpanel').getByRole('listitem')
+    await expect(rows).toHaveCount(6)
+    await expect(rows.first()).toContainText('18.450')
+    await expect(rows.last()).toContainText('34')
+    await expect(rows.last()).toContainText('sen')
+    await expectReachable(page, phoneSizes[0]!)
+  })
+
+  test('hareketi azaltan oyuncuda avatar ve isim efekti durur', async ({ page }) => {
+    const running = () => page.getByRole('tabpanel').evaluate(panel => panel.getAnimations({ subtree: true }).filter(({ playState }) => playState === 'running').length)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/onizleme/profil')
+    await expect.poll(running).toBeGreaterThan(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(running).toBe(0)
+  })
+})
+
+test('dönen avatar çerçevesi dar ekranı yana kaydırmaz', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize(phoneSizes[0]!)
+  await page.goto('/onizleme/lobi')
+  await expect(page.locator('header [data-cerceve]')).toBeVisible()
+  const wide = await page.evaluate(() => {
+    const spins = document.querySelector('header [data-cerceve]')!.getAnimations({ subtree: true })
+    if (spins.length === 0) throw new Error('Çerçeve dönmüyor')
+    return Array.from({ length: 24 }, (_, i) => {
+      for (const spin of spins) {
+        spin.pause()
+        spin.currentTime = Number(spin.effect!.getComputedTiming().duration) * i / 24
+      }
+      return document.documentElement.scrollWidth - innerWidth
+    })
+  })
+  expect(Math.max(...wide)).toBe(0)
+})

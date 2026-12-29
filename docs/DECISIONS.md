@@ -10,9 +10,9 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 ## Başlangıç varsayımları
 
-- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
+- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, ödeme, sohbet ve bot kapsam dışında. Altın parayla alınmaz, bahse konmaz, oyuncular arasında aktarılmaz.
 - Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
-- Şifresiz e-posta kodu, Better Auth, gönderim Gmail SMTP ile. Takma ad ve 16 yerel avatar.
+- Giriş e-posta ve şifreyle, Better Auth. E-posta kodu yalnız kayıtta adresi onaylar ve unutulan şifreyi yeniler, gönderim Gmail SMTP ile. Takma ad, 16 ücretsiz ve altınla alınan 8 hareketli yerel avatar.
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
 - Dikey ve yatay telefonda oynanır. Çevrimdışı ekran desteklenir. Canlı maç bağlantı ister.
 
@@ -77,7 +77,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 - Durum yalnız oturumla korunan HTTP uçlarından okunur. Bildirim tahta taşımaz, "yenisi var" der. Bu yüzden kayıp, geç veya yinelenen bildirim yanlış tahta gösteremez.
 - Her ekranın tek akışı vardır (`createFeed`, `useFeed`): `subscribe`, `unsubscribe`, `resync`. Aynı anda tek istek yürür, gizli sekmede durur, hata olunca bekleme 1 saniyeden 30 saniyeye katlanır. Süreler `src/live/policy.ts` içindedir.
-- `GET /api/matches/{id}?after=N` değişiklik yoksa yalnız sürüm ve kalan süreyi döner. En çok dört olay geride kalan ekran aradaki olayları alıp oynatır, daha gerideki son duruma sessizce geçer.
+- `GET /api/matches/{id}?after=N&ikram=K` değişiklik yoksa yalnız sürüm ve kalan süreyi döner. `K` ekranın bildiği ikram sayısıdır, ikram maçın sürümünü artırmaz. En çok dört olay geride kalan ekran aradaki olayları alıp oynatır, daha gerideki son duruma sessizce geçer.
 - Ekran kaydedilmiş sürümleri `Playback` ile sırayla gösterir, komutlar her zaman bilinen son sürümle gider. Arka plandan dönüşte zar, pul ve ses oynatılmaz.
 - Yanıtı gelmeyen komut sekme deposunda durur ve aynı kimlikle yeniden sorulur, sayfa yenilense de. Akıbeti belli olmadan ve bağlantı yokken yeni karar alınmaz.
 - Sunucu Ably'yi paket kullanmadan çağırır: JWT imzası ve tek HTTP yayını. Yayın commit'ten sonra `after` ile gider, 2 saniyeyle sınırlıdır, hatası yalnız türüyle loglanır.
@@ -95,6 +95,17 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Girişi yeni biten oyuncunun süren maçı varsa lobide durmadan masasına geçer. Lobiye kendi isteğiyle dönen oyuncu orada kalır.
 - Lobiye çıkmak maçı bitirmez. Teslim menüde ayrı eylemdir ve puanı söyleyen bir onay ister. Onay sırasında rakip oynadıysa teslim yeni sürümle kendiliğinden yinelenir.
 - Maç geçmişi `GET /api/matches?after=ID` ile onar onar gelir. Sınır son görülen maçtır, başkasının maçı sınır olamaz. Yanıtta e-posta ve kullanıcı kimliği yoktur.
+
+## Puan, altın ve ikramlar
+
+- Katsayılar `src/play/rewards.ts` içinde tek yerdedir. Kapı 3, çift zar 5, kırılan pul 8, ilk toplanan pul 12, sonraki her pul 2. Galibiyet normal 50, mars 80, katmerli 120 puan. Altını yalnız kazanan alır: 50, 100, 150.
+- Kazancı olaydan `gainsOf` bulur. Sunucu puanı bununla yazar, ekran animasyonunu aynı işlevle seçer. İstemciden puan veya altın alınmaz.
+- Kapı turun sonunda sayılır, tur içinde açılıp kapanan hane puan vermez. Kırma, rakibin tek puluna basmaktır.
+- Kazanç maç bitince cüzdana geçer. Sekiz olaya kadar biten maç (açılış ve ikişer tur) hiçbir şey kazandırmaz, hemen teslim olarak altın toplanamaz. Bu sistemden önceki maçlar sayılmaz, herkes 0 altınla başlar.
+- Fiyatlar `src/shop.ts` içindedir, istek yalnız ürünü söyler. Altın tek koşullu yazmayla düşer, bakiye eksiye inmez. Alınan ürün kalıcıdır, yinelenen istek ikinci kez altın düşmez. Takılacak ürünün alınmış olduğunu veritabanı da denetler.
+- İkram yalnız o maçın masasında durur. Kişi başı üç yer vardır, `commandId` aynı siparişi bir kez işler. İkram maçın olayı değildir, zarı, sırayı ve süreyi etkilemez.
+- İkramlar ekrana göre tahtanın önüne ve arkasına veya soluna dizilir. Kadraj ikramları da içine alır. Azaltılmış harekette düşmeden belirir, kazanç yalnız yazıyla bildirilir.
+- Çerçeve ve isim efekti CSS'tir, kimlikleri yerel katalogdadır. Hareket `prefers-reduced-motion` ile durur, ad her efektte düz yazı olarak okunur.
 
 ## PWA ve telefon
 
@@ -121,10 +132,10 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 ## Üyelik
 
-- Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Dört dar rota (`/api/giris/kod`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.
+- Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Beş dar rota (`/api/giris/kod`, `/api/kayit`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.
 - Oturum belirteci yalnız HttpOnly çerezdedir, yanıt gövdesinde dönmez. 30 gün geçerlidir, kullanıldıkça günde bir uzar. Kod HMAC ile saklanır.
 - Üyelik isteyen sayfa içeriğini `Gate` içine koyar. Sunucuda üyelik isteyen her işlem `requirePlayer` ile başlar, profil bitmeden 403 döner.
-- Rakibe açık alanlar yalnız ad, avatar ve dildir. E-posta profil türünde yer almaz.
+- Rakibe açık alanlar yalnız ad, avatar, takılı çerçeve, isim efekti ve dildir. Sıralama ayrıca puanı gösterir. E-posta profil türünde yer almaz.
 - E-posta, kod istenirken seçili olan dille gider. Ses tercihi cihazda kalır.
 - Kodlar kişisel bir Gmail hesabından uygulama şifresiyle gider (`nodemailer`). Alan adı istemez, günde 500 e-posta sınırı vardır. Gönderici tek dosyadadır, sağlayıcı değişirse yalnız `mailer.ts` değişir.
 - Politika, kurulum ve ad normalizasyonu `docs/HESAP.md`.

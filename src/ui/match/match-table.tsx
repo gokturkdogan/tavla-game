@@ -4,9 +4,11 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } 
 import { sound } from '@/audio/sound'
 import { countAt, opponent, pipCount, type Board, type Color, type GameState, type Step } from '@/game'
 import { mac } from '@/i18n/messages/mac'
+import { odul } from '@/i18n/messages/odul'
 import type { TurnClock } from '@/live/turn-clock'
 import { emptyDraft, reduceDraft, viewDraft, type Draft, type DraftEvent, type From, type To, type Turn } from '@/play/draft'
-import type { MatchView } from '@/play/match-view'
+import type { MatchView, Treat } from '@/play/match-view'
+import { MIN_EVENTS, type Gain, type Score, type Scores } from '@/play/rewards'
 import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { MarkKind } from '@/scene/marks'
@@ -14,7 +16,10 @@ import type { Contact } from '@/scene/contact'
 import type { TableScene } from '@/scene/table-scene'
 import { Avatar } from '../avatar'
 import { Button } from '../button'
+import { PointStar } from '../coin'
 import { useText } from '../locale-provider'
+import { PlayerName } from '../player-name'
+import { Spoken } from '../spoken'
 import { UpdateNotice } from '../pwa/update-notice'
 import { TableCanvas } from '../table-canvas'
 import { useSoundReady } from '../use-sound'
@@ -25,6 +30,7 @@ import { MatchIntro, type Players } from './match-intro'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
 import { placeOf, spotOf } from './spots'
+import { TableNews, type News } from './table-news'
 import { useTableInput } from './use-table-input'
 
 type Props = {
@@ -36,6 +42,12 @@ type Props = {
   route?: readonly Board[]
   /** Sunucunun verdiği sürüm. Hareketi bitince ekrana yazılır, iki cihazın eşitliği buradan denetlenir. */
   revision?: number
+  /** Oyuncuların bu maçta kazandıkları. Verilmezse puan yazılmaz. */
+  scores?: Scores
+  /** Bu sürümün kazandırdıkları. Hareket bitince masada bir kez gösterilir. */
+  gains?: readonly Gain[]
+  /** Masadaki ikramlar. Yeni gelen yukarıdan iner. */
+  treats?: readonly Treat[]
   /** Durumu doğuran son atış. */
   roll: Roll | null
   notice: 'esit' | 'pas' | null
@@ -97,20 +109,26 @@ function Count({ name, count, children }: { name: string; count: number; childre
   )
 }
 
-function PlayerTag({ color, board, active, won, players }: { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined }) {
+function PlayerTag({ color, board, active, won, players, score }: { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined; score: Score | undefined }) {
   const t = useText(mac)
+  const reward = useText(odul)
   const player = players?.[color]
   const [broken, off] = [board.bar[color], board.off[color]]
   return (
     <div className={styles.player} data-sirada={active}>
-      {player && <Avatar id={player.avatar} name="" size={40} />}
-      <span className={styles.disc} data-renk={color} role={player && 'img'} aria-label={player && t(`renk${color}`)} aria-hidden={!player} />
+      {player && <Avatar id={player.avatar} name="" size={40} frame={player.frame} />}
+      <span className={styles.disc} data-renk={color} data-kose={player !== undefined} role={player && 'img'} aria-label={player && t(`renk${color}`)} aria-hidden={!player} />
       <div className={styles.name}>
         <strong>
           {won && <svg className={styles.crown} viewBox="0 0 20 16" role="img" aria-label={t('galip')}><path d="M2 14h16l1-10-5 4-4-7-4 7-5-4z" /></svg>}
-          <span>{player?.name ?? t(`renk${color}`)}</span>
+          <span>{player ? <PlayerName name={player.name} effect={player.effect} /> : t(`renk${color}`)}</span>
         </strong>
         <small>
+          {score && (
+            <span className={styles.score} role="img" aria-label={reward('puan', { sayi: score.points })}>
+              <PointStar /><b key={score.points} aria-hidden="true">{score.points}</b>
+            </span>
+          )}
           <span>{t('kalanYol', { sayi: pipCount(board, color) })}</span>
           <Count name={t('kirikSayisi', { sayi: broken })} count={broken}><path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM9.5 1.8 6.5 6l3.5 2.5-2.5 5.8" /></Count>
           <Count name={t('toplananSayisi', { sayi: off })} count={off}><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" /></Count>
@@ -124,8 +142,9 @@ const endText = { resign: ['teslimOldun', 'rakipTeslim'], timeout: ['surenDoldu'
 const winText = { normal: 'kazancNormal', mars: 'kazancMars', katmerli: 'kazancKatmerli' } as const
 
 /** Oynanan maç ekranı: masa, zarlar, taslak hamle ve onay. Zar, pas ve sonuç yalnız dışarıdan gelir. */
-export function MatchTable({ id, players, announce = false, state, route, revision, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
+export function MatchTable({ id, players, announce = false, state, route, revision, scores, gains, treats, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
   const t = useText(mac)
+  const reward = useText(odul)
   const scene = useRef<TableScene | null>(null)
   // Süren maça dönünce son atış yeniden atılmaz, zarlar yerinde durur.
   const [restedRoll, setRestedRoll] = useState<number | null>(announce || !roll ? null : roll.id)
@@ -133,6 +152,9 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
   const [pointed, setPointed] = useState<From | To | null>(null)
   const [arrived, setArrived] = useState<Board | null>(null)
   const [greeted, setGreeted] = useState(!announce)
+  const [tally, setTally] = useState({ revision, scores })
+  const [servedCount, setServedCount] = useState(treats?.length ?? 0)
+  const [news, setNews] = useState<News | null>(null)
   useSoundReady()
   useEffect(() => {
     if (greeted) return
@@ -186,6 +208,18 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
   // Önce hamle görünür: sıra ve sonuç, son pul masaya inince duyurulur.
   const landed = introduced && !rolling && arrived === path.at(-1)
   const over = ended && landed
+  // Puan ve kazanç, onu doğuran zar durup pullar inince görünür. Geçmişten devralınan kazanç yeniden kutlanmaz.
+  if ((landed || still) && tally.revision !== revision) {
+    setTally({ revision, scores })
+    if (!still && gains && gains.length > 0) setNews({ gains })
+  }
+  if (treats && treats.length > servedCount) {
+    setServedCount(treats.length)
+    setNews({ treat: treats.at(-1)! })
+  }
+  useEffect(() => {
+    if (news && 'gains' in news) scene.current?.reward(news.gains, viewer)
+  }, [news, viewer])
   const cue = landed ? cueOf(state, roll, seats, result?.winner) : null
   const [cueKey, cueSound] = [cue && `${id} ${cue.key}`, cue?.sound]
   const missed = useRef<string | null>(null)
@@ -232,12 +266,19 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
   }
   /** Açılışın iki zarı ayrı renktedir. Kazanan onları oynar, yeniden atmaz. */
   const opened = roll !== null && roll.colors[0] !== roll.colors[1] && seats.length === 1
+  /** Oyuncunun bu maçtan kazandığı. Çok kısa maç cüzdana yazılmaz. */
+  const earned = (): string[] => {
+    if (!tally.scores || !revision) return []
+    if (revision <= MIN_EVENTS) return [reward('macKisa')]
+    const { points, gold } = tally.scores[viewer]
+    return [...(points > 0 ? [reward('puan', { sayi: points })] : []), ...(gold > 0 ? [reward('altin', { sayi: gold })] : [])]
+  }
   const status = () => {
     if (rolling && !problem) return t('zarlarHavada')
     if (result) {
       if (!over) return ''
       const cause = result.reason === 'board' ? '' : `${t(endText[result.reason][result.winner === viewer ? 1 : 0])} `
-      return `${cause}${t(winText[result.kind])} · ${t('puan', { sayi: result.points })}`
+      return [`${cause}${t(winText[result.kind])}`, ...earned()].join(' · ')
     }
     if (problem) return problem
     if (sending) return t('gonderiliyor')
@@ -267,6 +308,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         // Açılış zarları tanıtımdan sonra atılır, oyuncular ikisini de görür.
         roll={waiting ? { waiting: acting ? [acting, acting] : ['A', 'B'] } : introduced ? roll : null}
         rested={!rolling}
+        treats={treats}
         onRest={() => { if (roll && introduced) setRestedRoll(roll.id) }}
         onArrive={setArrived}
         onContact={hear}
@@ -275,17 +317,15 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         onScene={connect}
       />
       <header className={styles.top}>
-        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} />
-        <div className={styles.menu}>
-          {clock?.seat === opponent(viewer) && <Clock time={clock.time} own={false} />}
-          {menu}
-        </div>
+        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} score={tally.scores?.[opponent(viewer)]} />
+        <div className={styles.menu}>{menu}</div>
       </header>
+      <TableNews news={news} viewer={viewer} onDone={shown => setNews(now => (now === shown ? null : now))} />
       <section className={styles.panel}>
         {!introduced && players ? <MatchIntro players={players} viewer={viewer} /> : (
           <>
             <div className={`${styles.row} ${styles.own}`}>
-              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} />
+              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} score={tally.scores?.[viewer]} />
               <DiceTray
                 roll={roll}
                 rolling={rolling}
@@ -297,10 +337,11 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
             {over && <h1 className={styles.result}>{verdict}</h1>}
             <div className={styles.row}>
               <p className={styles.status} role="status">
-                {!rolling && roll && <span className={styles.spoken}>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </span>}
+                {!rolling && roll && <Spoken>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </Spoken>}
                 {status()}
               </p>
-              {clock?.seat === viewer && <Clock time={clock.time} own />}
+              {/* Süre hep aynı yerde işler, kimin olduğunu yanındaki yazı söyler. */}
+              {clock && <Clock time={clock.time} own={clock.seat === viewer} />}
             </div>
             {player && view && !view.complete && (
               <MoveOptions player={player} view={view} choice={draft.choice} dispatch={dispatch} onPoint={setPointed} />

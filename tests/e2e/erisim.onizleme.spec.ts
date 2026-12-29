@@ -8,6 +8,7 @@ async function audit(page: Page): Promise<string[]> {
 }
 
 const lobby = ['lobi', 'mac', 'arama', 'oda', 'kodsuz', 'davet', 'aciliyor', 'arkadas'].map(screen => `/onizleme/lobi?ekran=${screen}`)
+const profile = ['dukkan', 'siralama', 'maclar', 'ayarlar'].map(tab => `/onizleme/profil?bolum=${tab}`)
 const match = ['sira', 'pas&koltuk=B', 'toplama&koltuk=B', 'sure&rakip=accepted', 'teslim&rakip=gone', 'katmerli'].map(query => `/onizleme/mac?durum=${query}`)
 
 for (const locale of ['tr-TR', 'ru-RU']) {
@@ -17,7 +18,7 @@ for (const locale of ['tr-TR', 'ru-RU']) {
     test('giriş, lobi ve profil', async ({ page }) => {
       await page.route('**/api/matches', route => route.fulfill({ json: { played: 0, won: 0, next: null, matches: [] } }))
       const found: string[] = []
-      for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/profil']) {
+      for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', ...profile, '/onizleme/profil?ekran=kur']) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         found.push(...(await audit(page)).map(text => `${path} · ${text}`))
@@ -26,6 +27,8 @@ for (const locale of ['tr-TR', 'ru-RU']) {
     })
 
     test('maç, sonuç ve menüler', async ({ page }) => {
+      // Yedi kez 3D masa açılır, yazılım çizicili CI makinesinde her biri birkaç saniye sürer.
+      test.setTimeout(90_000)
       await page.route('**/api/matches/onizleme**', route => route.fulfill({ json: {} }))
       const found: string[] = []
       for (const path of match) {
@@ -36,6 +39,9 @@ for (const locale of ['tr-TR', 'ru-RU']) {
       }
       await page.goto(match[0]!)
       await expect(page.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
+      await page.getByRole('button', { name: /^(Masaya ikram söyle|Заказать к столу)$/ }).click()
+      found.push(...(await audit(page)).map(text => `ikram · ${text}`))
+      await page.getByRole('dialog').getByRole('button', { name: /^(Kapat|Закрыть)$/ }).click()
       // Ses ayarları maç menüsünün içinden açılır.
       for (const open of [/^(Maç menüsü|Меню партии)$/, /^(Ses ayarları|Настройки звука)$/]) {
         await page.getByRole('button', { name: open }).click()
@@ -50,7 +56,7 @@ test.describe('klavye', () => {
   test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
 
   test('her odak durağı görünür çerçeve taşır', async ({ page }) => {
-    for (const path of ['/onizleme/giris', '/onizleme/lobi', '/onizleme/profil', '/onizleme/oyun?zar=61']) {
+    for (const path of ['/onizleme/giris', '/onizleme/lobi', '/onizleme/profil', '/onizleme/profil?bolum=ayarlar', '/onizleme/oyun?zar=61']) {
       await page.goto(path)
       await expect(page.getByRole('heading').or(page.locator('[data-hazir="true"]')).first()).toBeVisible({ timeout: 20_000 })
       const missing: string[] = []

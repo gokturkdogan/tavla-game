@@ -4,12 +4,12 @@ import { expectReachable, phoneSizes } from './yardimci'
 
 const match = (id: number, own: Partial<PastMatch> = {}): PastMatch => ({
   id: String(id), finishedAt: new Date(Date.UTC(2026, 10, 20, 18, 30) - id * 86_400_000).toISOString(),
-  won: id % 2 === 0, kind: 'normal', points: 1, reason: 'board', rival: { name: `Rakip ${id}`, avatar: 'baykus' }, ...own,
+  won: id % 2 === 0, kind: 'normal', points: 1, reason: 'board', rival: { name: `Rakip ${id}`, avatar: 'baykus', frame: null, effect: null }, earned: null, ...own,
 })
 const first: MatchHistory = {
   played: 5, won: 3, next: '3',
   matches: [
-    match(1, { kind: 'mars', points: 2, reason: 'resign', rival: { name: 'Kaptan Барбаросса', avatar: 'kaptan' } }),
+    match(1, { kind: 'mars', points: 2, reason: 'resign', rival: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: 'cerceve-neon', effect: 'isim-pembe' }, earned: { points: 143, gold: 100 } }),
     match(2, { kind: 'katmerli', points: 3, reason: 'timeout', won: false }), match(3),
   ],
 }
@@ -23,7 +23,7 @@ async function serve(page: Page, opening: MatchHistory, later: (MatchHistory | n
     const answer = later.shift()
     return answer ? route.fulfill({ json: answer }) : route.abort()
   })
-  await page.goto('/onizleme/profil')
+  await page.goto('/onizleme/profil?bolum=maclar')
   return asked
 }
 
@@ -44,9 +44,11 @@ test.describe('maç geçmişi', () => {
   test('sayfalar eklenir, araya giren maç satır çoğaltmaz, dil değişince yalnız yazılar değişir', async ({ page }) => {
     const asked = await serve(page, first, [{ played: 6, won: 4, next: null, matches: [match(3), match(4), match(5)] }])
     await expect(rows(page).first()).toContainText('Kaptan Барбаросса')
-    await expect(rows(page).first()).toContainText('Mars, 2 puan · teslim')
+    await expect(rows(page).first()).toContainText(/Mars · teslim.*143 puan.*100 altın/)
     await expect(rows(page).nth(1)).toContainText('Kaybettin')
-    await expect(rows(page).nth(1)).toContainText('Katmerli mars, 3 puan · süre doldu')
+    await expect(rows(page).nth(1)).toContainText('Katmerli mars · süre doldu')
+    // Ödülü yazılmamış maç kazanç göstermez.
+    await expect(rows(page).nth(1)).not.toContainText('puan')
     await expect(page.getByText('5 maç · 3 galibiyet')).toBeVisible()
     await page.getByRole('button', { name: 'Daha fazla göster' }).click()
     await expect(rows(page)).toHaveCount(5)
@@ -56,7 +58,7 @@ test.describe('maç geçmişi', () => {
     await page.getByRole('button', { name: 'Русский' }).click()
     await expect(page.getByText('6 партий · 4 победы')).toBeVisible()
     await expect(rows(page)).toHaveCount(5)
-    await expect(rows(page).first()).toContainText('Марс, 2 очка · сдача')
+    await expect(rows(page).first()).toContainText(/Марс · сдача.*143 очка.*100 монет/)
     expect(asked).toEqual(['?after=3'])
   })
 

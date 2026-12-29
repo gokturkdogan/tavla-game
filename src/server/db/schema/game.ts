@@ -5,6 +5,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { avatarIds } from '../../../avatars.ts'
 import { locales } from '../../../i18n/locale.ts'
+import { effectIds, frameIds, itemIds, treatIds, TREATS_PER_PLAYER, type ItemId } from '../../../shop.ts'
 import { user } from './auth.ts'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
@@ -16,11 +17,39 @@ const oneOf = (column: AnyColumn, values: readonly string[]) =>
   sql`${column} in (${sql.raw(values.map(value => `'${value}'`).join(', '))})`
 const isSha256 = (column: AnyColumn) => sql`${column} ~ '^[0-9a-f]{64}$'`
 const isActive = (column: AnyColumn) => sql`${column} = 'active'`
+const count = (name: string) => integer(name).notNull().default(0)
+/** Birikim sütunları maçta ve cüzdanda aynıdır, biten maçın satırı cüzdana olduğu gibi eklenir. */
+const earnings = () => ({
+  points: count('points'), gold: count('gold'), doubles: count('doubles'), doors: count('doors'), hits: count('hits'), borneOff: count('borne_off'),
+})
 
 const seats = ['A', 'B'] as const
 /** Bekleyişlerde ve maçta canlı durum aynı sözcüktür. `player_slots` hedefini bu sözcükle bağlar. */
 const waitStatuses = ['active', 'matched', 'closed'] as const
 const matchStatuses = ['active', 'finished'] as const
+
+/** Hesapta kalan kozmetik. Bir kez alınır, silinmez. `price` alındığı günün fiyatıdır. */
+export const ownedItems = pgTable('owned_items', {
+  userId: userId(),
+  itemId: text('item_id').$type<ItemId>().notNull(),
+  price: integer('price').notNull(),
+  createdAt: createdAt(),
+}, table => [
+  primaryKey({ name: 'owned_items_pkey', columns: [table.userId, table.itemId] }),
+  check('owned_items_item_id_check', oneOf(table.itemId, itemIds)),
+  check('owned_items_price_check', sql`${table.price} > 0`),
+])
+
+/** Puan yalnız artar, altın harcanınca azalır. Satır ilk ödülle doğar. */
+export const wallets = pgTable('wallets', {
+  userId: text('user_id').primaryKey().references(() => user.id, { onDelete: 'restrict' }),
+  ...earnings(),
+  updatedAt: updatedAt(),
+}, table => [
+  index('wallets_points_idx').on(table.points.desc(), table.userId),
+  check('wallets_gold_check', sql`${table.gold} >= 0`),
+  check('wallets_points_check', sql`${table.points} >= 0`),
+])
 
 /** Oyun profili. E-posta yalnız `auth_users` içindedir. */
 export const profiles = pgTable('profiles', {
@@ -30,9 +59,16 @@ export const profiles = pgTable('profiles', {
   nameKey: text('name_key').notNull().unique(),
   avatarId: text('avatar_id', { enum: avatarIds }).notNull(),
   locale: text('locale', { enum: locales }).notNull(),
+  frameId: text('frame_id', { enum: frameIds }),
+  effectId: text('effect_id', { enum: effectIds }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, table => [
+  // Takılan çerçeve ve efekt alınmış olmalıdır.
+  foreignKey({ name: 'profiles_frame_fkey', columns: [table.userId, table.frameId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
+  foreignKey({ name: 'profiles_effect_fkey', columns: [table.userId, table.effectId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
+  check('profiles_frame_id_check', oneOf(table.frameId, frameIds)),
+  check('profiles_effect_id_check', oneOf(table.effectId, effectIds)),
   check('profiles_display_name_check', sql`char_length(${table.displayName}) between 3 and 20 and ${table.displayName} = btrim(${table.displayName})`),
   check('profiles_name_key_check', sql`${table.nameKey} <> ''`),
   check('profiles_avatar_id_check', oneOf(table.avatarId, avatarIds)),
@@ -113,6 +149,35 @@ export const matchEvents = pgTable('match_events', {
   check('match_events_revision_check', sql`${table.revision} >= 1`),
   check('match_events_type_check', oneOf(table.type, ['opening', 'roll', 'turn', 'resign', 'timeout'])),
   check('match_events_actor_check', sql`(${table.type} = 'opening') = (${table.actor} is null)`),
+])
+
+/** Koltuğun bu maçta kazandıkları. Olaylarla aynı işlemde yürür, maç bitince cüzdana eklenir. İlk kazançtan önce satır yoktur. */
+export const matchScores = pgTable('match_scores', {
+  matchId: uuid('match_id').notNull(),
+  seat: text('seat', { enum: seats }).notNull(),
+  ...earnings(),
+}, table => [
+  primaryKey({ name: 'match_scores_pkey', columns: [table.matchId, table.seat] }),
+  foreignKey({ name: 'match_scores_player_fkey', columns: [table.matchId, table.seat], foreignColumns: [matchPlayers.matchId, matchPlayers.seat] }),
+  check('match_scores_earnings_check', sql`least(${table.points}, ${table.gold}, ${table.doubles}, ${table.doors}, ${table.hits}, ${table.borneOff}) >= 0`),
+])
+
+/** Masaya konan ikram. Maç boyunca durur. `command_id` yinelenen isteğin ikinci kez altın almasını engeller. */
+export const matchTreats = pgTable('match_treats', {
+  matchId: uuid('match_id').notNull(),
+  seat: text('seat', { enum: seats }).notNull(),
+  slot: smallint('slot').notNull(),
+  itemId: text('item_id', { enum: treatIds }).notNull(),
+  price: integer('price').notNull(),
+  commandId: uuid('command_id').notNull(),
+  createdAt: createdAt(),
+}, table => [
+  primaryKey({ name: 'match_treats_pkey', columns: [table.matchId, table.seat, table.slot] }),
+  unique('match_treats_command_key').on(table.matchId, table.seat, table.commandId),
+  foreignKey({ name: 'match_treats_player_fkey', columns: [table.matchId, table.seat], foreignColumns: [matchPlayers.matchId, matchPlayers.seat] }),
+  check('match_treats_slot_check', sql`${table.slot} between 0 and ${sql.raw(String(TREATS_PER_PLAYER - 1))}`),
+  check('match_treats_item_id_check', oneOf(table.itemId, treatIds)),
+  check('match_treats_price_check', sql`${table.price} > 0`),
 ])
 
 export const rooms = pgTable('rooms', {

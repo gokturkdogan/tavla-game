@@ -4,10 +4,11 @@ import type { MatchEvent, MatchNews, MatchView, Rematch } from '@/play/match-vie
 import { expectFits, screenSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
-const players = { A: { name: 'Işıl', avatar: 'tilki' }, B: { name: 'Kaptan', avatar: 'kaptan' } } as const
+const players = { A: { name: 'Işıl', avatar: 'tilki', frame: null, effect: null }, B: { name: 'Kaptan', avatar: 'kaptan', frame: null, effect: null } } as const
 const mine: MatchView = {
   id: 'onizleme', revision: 4, seat: 'A', players, ending: null, remainingMs: 60_000,
   state: { phase: 'roll', board: initialBoard, player: 'A' }, last: { type: 'turn', player: 'B', steps: [] }, roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
+  scores: { A: { points: 0, gold: 0 }, B: { points: 0, gold: 0 } }, treats: [],
 }
 const rolled: MatchView = {
   ...mine, revision: 5, state: { phase: 'move', board: initialBoard, player: 'A', dice: [3, 1] },
@@ -28,7 +29,7 @@ async function serve(page: Page, routes: { get: () => object; command?: (route: 
 for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
-    for (const query of ['durum=sira', 'durum=pas&koltuk=B', 'durum=toplama&koltuk=B', 'durum=sure&rakip=accepted', 'durum=teslim&rakip=gone', 'durum=sure&rakip=undecided', 'durum=katmerli']) {
+    for (const query of ['durum=sira', 'durum=pas&koltuk=B', 'durum=toplama&koltuk=B', 'durum=sure&rakip=accepted', 'durum=teslim&rakip=gone', 'durum=sure&rakip=undecided', 'durum=katmerli', 'durum=sira&ikram=6']) {
       test(`${query} her boyutta sığar`, async ({ page }) => {
         await serve(page, { get: () => ({}) })
         await page.goto(`/onizleme/mac?${query}`)
@@ -116,7 +117,7 @@ test.describe('oyuncunun gördüğü', () => {
     }
     await ask()
     await expect(menu).toBeHidden()
-    await expect(question.getByText('Rakibin kazanır. Hiç pul toplamadığın için mars sayılır, 2 puan.')).toBeVisible()
+    await expect(question.getByText('Rakibin kazanır. Hiç pul toplamadığın için mars sayılır.')).toBeVisible()
     await question.getByRole('button', { name: 'Oyuna dön' }).click()
     await expect(question).toBeHidden()
     await page.waitForTimeout(500)
@@ -125,7 +126,7 @@ test.describe('oyuncunun gördüğü', () => {
     await ask()
     await question.getByRole('button', { name: 'Teslim ol' }).click()
     await expect(page.getByRole('heading', { name: 'Kaybettin' })).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByText('Teslim oldun. Mars · 2 puan')).toBeVisible()
+    await expect(page.getByText('Teslim oldun. Mars · Kısa maç, ödül yok')).toBeVisible()
     expect(sent.map(({ type, expectedRevision }) => [type, expectedRevision])).toEqual([['resign', 4], ['resign', 5]])
     expect(new Set(sent.map(({ commandId }) => commandId)).size).toBe(2)
     // Biten maçta teslim edilecek bir şey kalmaz.
@@ -334,7 +335,7 @@ test.describe('ağ', () => {
     })
     await page.goto('/onizleme/mac?durum=sira')
     await expect(page.getByRole('heading', { name: 'Kaybettin' })).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByText('Süren doldu. Mars · 2 puan')).toBeVisible()
+    await expect(page.getByText('Süren doldu. Mars · Kısa maç, ödül yok')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Zar at' })).toHaveCount(0)
     expect(sent).toEqual([{ type: 'checkTimeout', commandId: expect.any(String), expectedRevision: 4 }])
   })
@@ -379,5 +380,107 @@ test.describe('ağ', () => {
     await expect(page.getByRole('button', { name: 'Rakip ayrıldı' })).toBeDisabled({ timeout: 15_000 })
     await page.waitForTimeout(5_000)
     expect(votes).toEqual([{ accept: true }, { accept: true }, { accept: true }])
+  })
+})
+
+test.describe('ikram ve kazanç', () => {
+  test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
+
+  const at = (page: Page, revision: number) => expect(page.locator(`main[data-surum="${revision}"]`)).toBeVisible({ timeout: 20_000 })
+  const news = (page: Page) => page.locator('main div[aria-live][data-acik]')
+  const menu = (page: Page) => page.getByRole('dialog', { name: 'Masaya ikram söyle' })
+  const openMenu = (page: Page) => page.getByRole('button', { name: 'Masaya ikram söyle' }).click()
+  const quiet = () => ({ revision: 4, remainingMs: 60_000 })
+
+  test('ikram altınla söylenir, yanıtsız kalan sipariş aynı kimlikle yinelenir', async ({ page }) => {
+    const sent: Sent[] = []
+    await serve(page, {
+      get: quiet,
+      command: (route, body) => {
+        expect(new URL(route.request().url()).pathname).toBe('/api/matches/onizleme/treats')
+        sent.push(body)
+        return sent.length === 1 ? route.abort() : route.fulfill({ json: { treats: [{ seat: 'A', slot: 0, item: 'baklava' }], gold: 10 } })
+      },
+    })
+    await page.goto('/onizleme/mac?durum=sira')
+    await at(page, 4)
+    await openMenu(page)
+    await expect(menu(page).getByText('40 altın', { exact: true })).toBeVisible()
+    await expect(menu(page).getByText('Söylenen 0/3')).toBeVisible()
+    await menu(page).getByRole('button', { name: 'Baklava, 30 altın' }).click()
+    const order = menu(page).getByRole('button', { name: 'Baklava söyle, 30 altın' })
+    await order.click()
+    await expect(menu(page).getByRole('status')).toContainText(/bağlan/i)
+    await order.click()
+    // Kutu kapanır, masaya inen ikram yazıyla da söylenir.
+    await expect(menu(page)).toHaveCount(0)
+    await expect(news(page)).toHaveText('Baklava masada')
+    expect(sent).toEqual([{ commandId: expect.any(String), item: 'baklava' }, sent[0]])
+
+    await openMenu(page)
+    await expect(menu(page).getByText('Söylenen 1/3')).toBeVisible()
+    await menu(page).getByRole('button', { name: 'Çay, 10 altın' }).click()
+    await expect(menu(page).getByRole('button', { name: 'Çay söyle, 10 altın' })).toBeEnabled()
+    await menu(page).getByRole('button', { name: 'Semaver, 50 altın' }).click()
+    await expect(menu(page).getByRole('status')).toContainText('40 altın daha gerekiyor')
+    await expect(menu(page).getByRole('button', { name: 'Semaver söyle, 50 altın' })).toBeDisabled()
+  })
+
+  test('üç ikramdan sonra yeni sipariş kapanır, biten maçta düğme kalkar', async ({ page }) => {
+    await serve(page, { get: quiet })
+    await page.goto('/onizleme/mac?durum=sira&ikram=6&altin=500')
+    await at(page, 4)
+    await openMenu(page)
+    await expect(menu(page).getByRole('status')).toHaveText('Masada kendi tarafın doldu.')
+    await expect(menu(page).getByRole('button', { name: /söyle,/ })).toBeDisabled()
+    await page.goto('/onizleme/mac?durum=sure&ikram=6')
+    await at(page, 40)
+    await expect(page.getByRole('button', { name: 'Masaya ikram söyle' })).toHaveCount(0)
+  })
+
+  test('rakibin ikramı maç ilerlemeden gelir ve kimin söylediği yazar', async ({ page }) => {
+    const asked: (string | null)[] = []
+    let served = false
+    await page.route('**/api/matches/onizleme**', route => {
+      asked.push(new URL(route.request().url()).searchParams.get('ikram'))
+      return route.fulfill({ json: { ...quiet(), ...(served && { treats: [{ seat: 'B', slot: 0, item: 'kahve' }] }) } satisfies MatchNews })
+    })
+    await page.goto('/onizleme/mac?durum=rakip')
+    await at(page, 4)
+    served = true
+    await expect(news(page)).toHaveText('Rakibin söyledi: Türk kahvesi', { timeout: 15_000 })
+    await at(page, 4)
+    // Haber okunduktan sonra kalkar, sonraki sorgu masadaki ikram sayısını taşır.
+    await expect(news(page)).toHaveText('', { timeout: 8_000 })
+    expect(asked[0]).toBe('0')
+    await expect.poll(() => asked.at(-1), { timeout: 10_000 }).toBe('1')
+  })
+
+  test('çift zarın puanı zarlar durunca eklenir, kazanan ve kaybeden maç ödülünü okur', async ({ page }) => {
+    const double: MatchView = {
+      ...mine, revision: 5, state: { phase: 'move', board: initialBoard, player: 'B', dice: [4, 4] }, last: { type: 'roll', player: 'B', dice: [4, 4] },
+      roll: { id: 5, dice: [4, 4], colors: ['B', 'B'] }, scores: { A: { points: 24, gold: 0 }, B: { points: 16, gold: 0 } },
+    }
+    let thrown = false
+    await serve(page, { get: () => (thrown ? { revision: 5, remainingMs: 60_000, match: double, events: [{ type: 'roll', player: 'B', dice: [4, 4] }] } : quiet()) })
+    await page.goto('/onizleme/mac?durum=rakip')
+    await at(page, 4)
+    const rival = page.locator('main header')
+    await expect(rival).toContainText('11')
+    thrown = true
+    await expect(news(page)).toHaveText('Rakibin: Çift zar +5', { timeout: 15_000 })
+    await expect(rival).toContainText('16')
+
+    thrown = false
+    for (const [query, text] of [
+      ['durum=sure', 'Rakibin süresi doldu. Mars · 131 puan · 100 altın'],
+      ['durum=sure&koltuk=B', 'Süren doldu. Mars · 42 puan'],
+      ['durum=katmerli', 'Katmerli mars · 214 puan · 150 altın'],
+      ['durum=teslim&koltuk=B', 'Rakibin teslim oldu. Normal bitiş · Kısa maç, ödül yok'],
+    ] as const) {
+      await page.goto(`/onizleme/mac?${query}`)
+      await expect(page.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('main p[role=status]')).toHaveText(new RegExp(`(^|\\. )${text}$`), { timeout: 20_000 })
+    }
   })
 })

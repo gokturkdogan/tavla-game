@@ -7,16 +7,18 @@ import { mac } from '@/i18n/messages/mac'
 import type { Health } from '@/live/feed'
 import { livePolicy } from '@/live/policy'
 import { createTurnClock } from '@/live/turn-clock'
-import type { MatchNews, MatchView, Rematch } from '@/play/match-view'
+import type { MatchNews, MatchView, Rematch, Serving, Treat } from '@/play/match-view'
 import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
-import { call, signedOut, unanswered, useFailureText, type Failure } from '../api'
+import type { TreatId } from '@/shop'
+import { call, newId, signedOut, unanswered, useFailureText, type Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
 import { endSession, justSignedIn } from '../session-notes'
+import { Spoken } from '../spoken'
 import { useFeed } from '../use-feed'
 import { MatchMenu } from './match-menu'
 import { MatchTable } from './match-table'
-import styles from './match-table.module.css'
+import { TreatMenu } from './treat-menu'
 import { useCommand } from './use-command'
 
 const TIMEOUT_MS = 8_000
@@ -31,7 +33,7 @@ const PASS_MS = 1_200
  * İki cihazlı maç. Kararı sunucu verir, ekran gelen sürümleri sırayla gösterir. Aynı akış kanal açıkken bildirimle,
  * değilken düzenli sorguyla beslenir.
  */
-export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchView; initialRematch: Rematch | null; live: boolean }) {
+export function OnlineMatch({ initial, initialRematch, initialGold, live }: { initial: MatchView; initialRematch: Rematch | null; initialGold: number; live: boolean }) {
   const t = useText(mac)
   const failureText = useFailureText()
   const router = useRouter()
@@ -43,6 +45,10 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
   const [clock] = useState(() => createTurnClock())
   /** Yanıtı gelmiş son sürüm. Ekran çizilmeden gelen gecikmiş yanıt da bununla ayırt edilir. */
   const newest = useRef(initial.revision)
+  const [treats, setTreats] = useState(initial.treats)
+  const [gold, setGold] = useState(initialGold)
+  /** Yanıtı gelmeyen sipariş aynı kimlikle yinelenir, altın iki kez alınmaz. */
+  const unsure = useRef<{ item: TreatId; commandId: string } | null>(null)
   const [announce] = useState(initial.last?.type === 'opening' && !initial.ending)
   const path = `/api/matches/${initial.id}` as const
 
@@ -51,6 +57,9 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
   const over = known.ending !== null
   const rivalGone = rematch?.rival === 'gone' || (rematch !== null && rematch.matchId !== null && !wanted)
   const asking = over && wanted && !rivalGone
+
+  /** İkram kaldırılmaz. Daha azını taşıyan yanıt gecikmiştir. */
+  const takeTreats = (next: readonly Treat[]) => setTreats(now => (next.length > now.length ? next : now))
 
   /** Giriş aynı adreste biter, oyuncu maçına kaldığı yerden döner. */
   function leaveForLogin() {
@@ -64,6 +73,7 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
       newest.current = Math.max(newest.current, next.revision)
       clock.sync(next.revision, next.remainingMs)
       setPlayback(now => receive(now, next))
+      takeTreats(next.treats)
     }
     // Süre denetimini ekran kendisi ister, reddi oyuncuyu ilgilendirmez.
     if (failure && type !== 'checkTimeout') setRefused({ failure, revision: next?.revision ?? expectedRevision })
@@ -78,7 +88,7 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
     topic: { type: 'match', id: initial.id },
     live,
     everyMs: over ? (rivalGone ? null : livePolicy.waitMs) : 'player' in known.state && known.state.player === known.seat ? livePolicy.ownTurnMs : livePolicy.fastMs,
-    isNews: notice => (notice.type === 'match' ? notice.id === initial.id && notice.revision > known.revision : notice.type === 'rematch' && notice.id === initial.id),
+    isNews: notice => (notice.type === 'match' ? notice.id === initial.id && notice.revision > known.revision : (notice.type === 'rematch' || notice.type === 'treat') && notice.id === initial.id),
     onHealth: next => {
       setHealth(next)
       if (next === 'ok') retry()
@@ -87,12 +97,14 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
       // İstek yalnız bu ekran açıkken tazelenir. Masadan kalkan oyuncu yeni maça alınmaz.
       const { data, failure } = asking
         ? await call<MatchNews>('POST', `${path}/rematch`, { accept: true }, TIMEOUT_MS)
-        : await call<MatchNews>('GET', `${path}?after=${known.revision}`, undefined, TIMEOUT_MS)
+        : await call<MatchNews>('GET', `${path}?after=${known.revision}&ikram=${treats.length}`, undefined, TIMEOUT_MS)
       return unanswered(failure) ? null : { ...data, failure }
     },
     apply: (news, resumed) => {
       if (signedOut(news.failure)) return leaveForLogin()
       const { match: next, events, revision, remainingMs = null } = news
+      const table = next?.treats ?? news.treats
+      if (table) takeTreats(table)
       const current = revision !== undefined && revision >= newest.current
       if (current) {
         newest.current = revision
@@ -141,6 +153,18 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
     else feed.expect(RENEW_VOTE_MS)
   }
 
+  async function order(item: TreatId): Promise<Failure | null> {
+    const commandId = unsure.current?.item === item ? unsure.current.commandId : newId()
+    unsure.current = { item, commandId }
+    const { data, failure } = await call<Serving>('POST', `${path}/treats`, { commandId, item }, TIMEOUT_MS)
+    if (signedOut(failure)) leaveForLogin()
+    if (unanswered(failure)) return failure
+    unsure.current = null
+    if (data.treats) takeTreats(data.treats)
+    if (data.gold !== undefined) setGold(data.gold)
+    return failure
+  }
+
   const turn: Color | null = !over && 'player' in known.state ? known.state.player : null
   const weak = slow || (health === 'weak' && turn !== known.seat)
   const problem = health === 'lost' ? t('baglantiKoptu') : weak ? t('baglantiZayif') : refused?.revision === known.revision ? failureText(refused.failure) : null
@@ -152,6 +176,9 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
       revision={match.revision}
       roll={match.roll}
       route={match.path}
+      scores={match.scores}
+      gains={match.gains}
+      treats={treats}
       notice={passed ? 'pas' : null}
       viewer={match.seat}
       seats={[match.seat]}
@@ -174,21 +201,24 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
         send({ type: 'submitTurn', steps }, known.revision)
       }}
       menu={(
-        <MatchMenu
-          over={over}
-          mars={known.state.board.off[known.seat] === 0}
-          locked={health === 'lost' || pending !== null}
-          onLeave={() => router.push('/')}
-          onResign={() => {
-            setRefused(null)
-            send({ type: 'resign' }, known.revision)
-          }}
-        />
+        <>
+          {!over && <TreatMenu gold={gold} served={treats.filter(({ seat }) => seat === known.seat).length} locked={health === 'lost'} order={order} />}
+          <MatchMenu
+            over={over}
+            mars={known.state.board.off[known.seat] === 0}
+            locked={health === 'lost' || pending !== null}
+            onLeave={() => router.push('/')}
+            onResign={() => {
+              setRefused(null)
+              send({ type: 'resign' }, known.revision)
+            }}
+          />
+        </>
       )}
       after={(
         <>
           {/* Düğmenin yazısı değişince ekran okuyucu susar, rakibin yanıtı ayrıca duyurulur. */}
-          <span role="status" className={styles.spoken}>{rematchText !== 'rovans' && t(rematchText)}</span>
+          <Spoken live>{rematchText !== 'rovans' && t(rematchText)}</Spoken>
           <Button
             tone="ikincil"
             onClick={() => {

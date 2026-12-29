@@ -1,0 +1,11 @@
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.item,
+.item canvas {
+  display: block;
+  width: 256px;
+  height: 256px;
+}

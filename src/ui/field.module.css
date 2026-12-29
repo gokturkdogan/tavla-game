@@ -7,6 +7,14 @@
   font-weight: 600;
 }
 
+.box {
+  position: relative;
+}
+
+.box[data-dugme='true'] .input {
+  padding-right: 3.5rem;
+}
+
 .input {
   width: 100%;
   min-width: 0;
@@ -38,6 +46,11 @@
   font-size: 0.9375rem;
 }
 
+/* Altında başka alan varsa yer tutmaz, iki alanlı form küçük telefona da sığar. */
+.field:has(+ .field) .note {
+  min-height: 0;
+}
+
 .error {
   color: var(--color-error);
 }
@@ -48,6 +61,14 @@
 }
 
 @media (max-height: 30rem) {
+  .field {
+    gap: 0.25rem;
+  }
+
+  .note {
+    min-height: 0;
+  }
+
   .input {
     min-height: var(--tap-target);
   }

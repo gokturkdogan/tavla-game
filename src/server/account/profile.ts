@@ -1,18 +1,20 @@
 import 'server-only'
-import { eq } from 'drizzle-orm'
-import { isAvatarId, type AvatarId } from '@/avatars'
+import { and, eq } from 'drizzle-orm'
+import { isAvatarId, isSpecialAvatar } from '@/avatars'
 import { isLocale, type Locale } from '@/i18n/locale'
+import type { Player } from '@/play/match-view'
 import { cleanName, nameError, nameKey } from '@/profile-name'
 import type { Database } from '@/server/db/client'
 import { isUniqueViolation } from '@/server/db/errors'
-import { profiles } from '@/server/db/schema'
+import { ownedItems, profiles } from '@/server/db/schema'
 import { RequestError } from '@/server/http'
+import { playerColumns } from './look'
 
 /** Rakibe de gösterilebilen alanlar. E-posta burada hiçbir zaman bulunmaz. */
-export type Profile = { readonly name: string; readonly avatar: AvatarId; readonly locale: Locale }
+export type Profile = Player & { readonly locale: Locale }
 
 export async function readProfile(database: Database, userId: string): Promise<Profile | null> {
-  const [row] = await database.select({ name: profiles.displayName, avatar: profiles.avatarId, locale: profiles.locale })
+  const [row] = await database.select({ ...playerColumns, locale: profiles.locale })
     .from(profiles).where(eq(profiles.userId, userId))
   return row ?? null
 }
@@ -23,6 +25,12 @@ export async function writeProfile(database: Database, userId: string, input: Re
   if (problem) throw new RequestError(400, problem)
   if (!isAvatarId(input.avatar)) throw new RequestError(400, 'avatarSec')
   if (!isLocale(input.dil)) throw new RequestError(400, 'beklenmeyen')
+  if (isSpecialAvatar(input.avatar)) {
+    // Alınan ürün silinmediği için ayrı sorgu yeterlidir.
+    const [owned] = await database.select({ itemId: ownedItems.itemId }).from(ownedItems)
+      .where(and(eq(ownedItems.userId, userId), eq(ownedItems.itemId, input.avatar)))
+    if (!owned) throw new RequestError(403, 'urunSeninDegil')
+  }
   const values = { displayName, nameKey: nameKey(displayName), avatarId: input.avatar, locale: input.dil }
   // Ad yarışını benzersiz indeks çözer, önceden sorgulamak yetmezdi.
   const save = () => database.insert(profiles).values({ userId, ...values })

@@ -1,11 +1,12 @@
 import { applyAction, playSteps, type Board, type GameState } from '@/game'
 import type { MatchEvent, MatchView } from './match-view'
+import { addGains, gainsOf, type Gain } from './rewards'
 
 /** Sırada bekleyebilecek en çok hareket. Daha geride kalan ekran aradakileri oynatmaz, son duruma geçer. */
 export const MAX_FRAMES = 4
 
-/** `path`: hamle öncesinden son tahtaya kadar her adım. Rakibin pulları bu sırayla oynar. */
-export type Frame = MatchView & { readonly path?: readonly Board[] }
+/** `path`: hamle öncesinden son tahtaya kadar her adım. Rakibin pulları bu sırayla oynar. `gains`: bu olayın kazandırdıkları. */
+export type Frame = MatchView & { readonly path?: readonly Board[]; readonly gains?: readonly Gain[] }
 
 /**
  * Ekranda görünen an ile sunucudan bilinen son an arasındaki kareler. Rakip iki sorgu arasında zar atıp oynadıysa
@@ -37,19 +38,24 @@ function pathOf(state: GameState, event: MatchEvent): { path?: readonly Board[] 
 
 /** Aradaki olayları motorla yeniden kurar. Son kare her zaman sunucunun kendi görüntüsüdür. Olay eksik veya uyumsuzsa yalnız o kalır. */
 function framesBetween(from: MatchView, to: MatchView, events: readonly MatchEvent[]): Frame[] {
+  // Kendi komutunun yanıtı olay taşımaz: tahta zaten oynanmıştır, yalnız kazancı gösterilir.
+  if (events.length === 0 && to.last && to.revision === from.revision + 1) return [{ ...to, gains: gainsOf(from.state, to.last, to.state, to.revision) }]
   if (events.length !== to.revision - from.revision) return [to]
   const frames: Frame[] = []
-  let { state, roll } = from
+  let { state, roll, scores } = from
   for (const [index, event] of events.slice(0, -1).entries()) {
     const result = 'kind' in event ? null : applyAction(state, event)
     if (!result?.ok) return [to]
     const path = pathOf(state, event)
-    state = result.state
     const revision = from.revision + index + 1
+    const gains = gainsOf(state, event, result.state, revision)
+    state = result.state
+    scores = addGains(scores, gains)
     if (event.type === 'roll') roll = { id: revision, dice: event.dice, colors: [event.player, event.player] }
-    frames.push({ ...to, ...path, revision, state, roll, last: event, ending: null, remainingMs: null })
+    frames.push({ ...to, ...path, gains, scores, revision, state, roll, last: event, ending: null, remainingMs: null })
   }
-  return [...frames, { ...to, ...pathOf(state, events.at(-1)!) }]
+  const event = events.at(-1)!
+  return [...frames, { ...to, ...pathOf(state, event), gains: gainsOf(state, event, to.state, to.revision) }]
 }
 
 /**

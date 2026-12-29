@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { mac } from '@/i18n/messages/mac'
 import type { TurnClock } from '@/live/turn-clock'
 import { useText } from '../locale-provider'
+import { Spoken } from '../spoken'
 import styles from './match-table.module.css'
 
 /** Bu kadar saniye kalınca gösterge kalınlaşır ve sırası gelen oyuncuya söylenir. */
@@ -20,7 +21,7 @@ export function Clock({ time, own }: { time: TurnClock; own: boolean }) {
   return (
     <>
       <span role="timer" className={styles.clock} aria-label={t('kalanSure', { sure: text })} data-az={seconds <= LOW}>{text}</span>
-      {own && <span role="status" className={styles.spoken}>{seconds <= LOW && t('azSure', { sayi: LOW })}</span>}
+      {own && <Spoken live>{seconds <= LOW && t('azSure', { sayi: LOW })}</Spoken>}
     </>
   )
 }

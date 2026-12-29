@@ -1,9 +1,11 @@
 import 'server-only'
 import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm'
 import { colors } from '@/game'
-import type { MatchEvent, MatchView } from '@/play/match-view'
+import type { MatchEvent, MatchView, Player, Treat } from '@/play/match-view'
+import { noScores, type Scores } from '@/play/rewards'
+import { playerColumns } from '@/server/account/look'
 import type { Database, Transaction } from '@/server/db/client'
-import { matchEvents, matches, matchPlayers, profiles } from '@/server/db/schema'
+import { matchEvents, matches, matchPlayers, matchScores, matchTreats, profiles } from '@/server/db/schema'
 import { parseEvent } from './events'
 import { clock, CorruptMatchError, points, toStored } from './store'
 
@@ -11,24 +13,40 @@ export type Seating = Pick<MatchView, 'seat' | 'players'>
 
 /** Kullanıcının koltuğu ve iki profil. Maç yoksa veya kullanıcı katılımcı değilse null, ikisi dışarıdan ayırt edilmez. */
 export async function readSeating(database: Database | Transaction, matchId: string, userId: string): Promise<Seating | null> {
-  const rows = await database.select({ seat: matchPlayers.seat, userId: matchPlayers.userId, name: profiles.displayName, avatar: profiles.avatarId })
+  const rows = await database.select({ seat: matchPlayers.seat, userId: matchPlayers.userId, ...playerColumns })
     .from(matchPlayers).innerJoin(profiles, eq(profiles.userId, matchPlayers.userId)).where(eq(matchPlayers.matchId, matchId))
   const own = rows.find(row => row.userId === userId)
   if (!own) return null
-  const [A, B] = colors.map(color => rows.find(row => row.seat === color))
+  const [A, B] = colors.map((color): Player | undefined => {
+    const row = rows.find(({ seat }) => seat === color)
+    return row && { name: row.name, avatar: row.avatar, frame: row.frame, effect: row.effect }
+  })
   if (!A || !B) throw new CorruptMatchError('Maçın bir koltuğu boş')
-  return { seat: own.seat, players: { A: { name: A.name, avatar: A.avatar }, B: { name: B.name, avatar: B.avatar } } }
+  return { seat: own.seat, players: { A, B } }
 }
 
-export type Version = Pick<MatchView, 'seat' | 'revision' | 'remainingMs'> & { readonly finished: boolean }
+/** Maç satırıyla aynı sorguda okunur, kazanç ve ikram başka bir ana ait olamaz. */
+const scoresOf = sql<Partial<Scores> | null>`(select json_object_agg(${matchScores.seat}, json_build_object('points', ${matchScores.points}, 'gold', ${matchScores.gold}))
+  from ${matchScores} where ${matchScores.matchId} = ${matches.id})`
+const treatsOf = sql<Treat[] | null>`(select json_agg(json_build_object('seat', ${matchTreats.seat}, 'slot', ${matchTreats.slot}, 'item', ${matchTreats.itemId}) order by ${matchTreats.createdAt}, ${matchTreats.seat}, ${matchTreats.slot})
+  from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
+const treatCount = sql<number>`(select count(*)::int from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
 
-/** Düzenli sorgunun tek okuması: üyelik, sürüm ve süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
+/** Masadaki ikramlar, konma sırasıyla. */
+export async function readTreats(database: Database | Transaction, matchId: string): Promise<readonly Treat[]> {
+  return database.select({ seat: matchTreats.seat, slot: matchTreats.slot, item: matchTreats.itemId }).from(matchTreats)
+    .where(eq(matchTreats.matchId, matchId)).orderBy(asc(matchTreats.createdAt), asc(matchTreats.seat), asc(matchTreats.slot))
+}
+
+export type Version = Pick<MatchView, 'seat' | 'revision' | 'remainingMs'> & { readonly finished: boolean; readonly treats: number }
+
+/** Düzenli sorgunun tek okuması: üyelik, sürüm, ikram sayısı ve süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
 export async function readVersion(database: Database, matchId: string, userId: string): Promise<Version | null> {
-  const [row] = await database.select({ seat: matchPlayers.seat, revision: matches.revision, status: matches.status, deadlineAt: matches.deadlineAt, now: clock })
+  const [row] = await database.select({ seat: matchPlayers.seat, revision: matches.revision, status: matches.status, deadlineAt: matches.deadlineAt, treats: treatCount, now: clock })
     .from(matchPlayers).innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .where(and(eq(matchPlayers.matchId, matchId), eq(matchPlayers.userId, userId)))
   if (!row) return null
-  return { seat: row.seat, revision: row.revision, finished: row.status === 'finished', remainingMs: remaining(row.deadlineAt, row.now) }
+  return { seat: row.seat, revision: row.revision, finished: row.status === 'finished', treats: row.treats, remainingMs: remaining(row.deadlineAt, row.now) }
 }
 
 const remaining = (deadlineAt: Date | null, now: Date) => deadlineAt && Math.max(0, deadlineAt.getTime() - now.getTime())
@@ -59,7 +77,7 @@ export async function readMatchView(database: Database | Transaction, matchId: s
   const thrown = database.select({ id: matchEvents.revision, payload: matchEvents.payload }).from(matchEvents)
     .where(and(eq(matchEvents.matchId, matches.id), sql`${matchEvents.payload}->>'type' in ('opening', 'roll')`))
     .orderBy(desc(matchEvents.revision)).limit(1).as('atis')
-  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, now: clock }).from(matches)
+  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, scores: scoresOf, treats: treatsOf, now: clock }).from(matches)
     .leftJoin(matchEvents, and(eq(matchEvents.matchId, matches.id), eq(matchEvents.revision, matches.revision)))
     .leftJoinLateral(thrown, sql`true`)
     .where(eq(matches.id, matchId))
@@ -69,5 +87,7 @@ export async function readMatchView(database: Database | Transaction, matchId: s
     id, revision, state, seat, players, last: parseEvent(row.last), roll: toRoll(row.rollId, row.roll),
     ending: ending && { ...ending, points: points[ending.kind] },
     remainingMs: remaining(deadlineAt, at ?? row.now),
+    scores: { ...noScores, ...row.scores },
+    treats: row.treats ?? [],
   }
 }

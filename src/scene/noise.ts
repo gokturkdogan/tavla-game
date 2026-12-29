@@ -1,6 +1,6 @@
 // Tekrarlanabilir ve kenarları birbirine oturan gürültü. Rastgele sayı üreteci kullanmaz.
 
-function hash(x: number, y: number, seed: number): number {
+export function hash(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177)
   h = Math.imul(h ^ (h >>> 13), 1103515245)
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296

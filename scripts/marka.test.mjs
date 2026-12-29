@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { create } from 'fontkit'
 import sharp from 'sharp'
-import { avatarIds } from '../src/avatars.ts'
+import { avatarIds, avatarSrc, freeAvatarIds, specialAvatarIds, stillAvatarSrc } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
 import { masaGorseli } from './marka/masa.mjs'
+import { ozelKimlikler } from './marka/ozel-avatarlar.mjs'
 import { icoBoyutlari, pngDosyalari, svgDosyalari } from './marka/uret.mjs'
 
 const oku = yol => readFileSync(new URL('../' + yol, import.meta.url))
@@ -21,13 +22,24 @@ test('SVG dosyaları ana çizimle aynı ve bağımsız', () => {
   }
 })
 
-test('16 avatarın kimliği, dosyası ve iki dilde benzersiz adı eşleşir', () => {
-  assert.equal(avatarIds.length, 16)
-  assert.deepEqual(sirala(avatarKimlikleri), sirala(avatarIds))
-  assert.deepEqual(sirala(readdirSync(new URL('../public/avatars/', import.meta.url))), sirala(avatarIds.map(id => id + '.svg')))
+test('24 avatarın kimliği, dosyası ve iki dilde benzersiz adı eşleşir', () => {
+  assert.equal(avatarIds.length, 24)
+  assert.deepEqual(sirala(avatarKimlikleri), sirala(freeAvatarIds))
+  assert.deepEqual(sirala(ozelKimlikler), sirala(specialAvatarIds))
+  const dosyalar = [...avatarIds.map(avatarSrc), ...specialAvatarIds.map(stillAvatarSrc)].map(yol => yol.replace('/avatars/', ''))
+  assert.deepEqual(sirala(readdirSync(new URL('../public/avatars/', import.meta.url))), sirala(dosyalar))
   for (const [dil, adlar] of Object.entries(avatarNames)) {
     assert.deepEqual(sirala(Object.keys(adlar)), sirala(avatarIds), dil)
-    assert.equal(new Set(Object.values(adlar)).size, 16, dil)
+    assert.equal(new Set(Object.values(adlar)).size, 24, dil)
+  }
+})
+
+test('yalnız altınla alınan avatar oynar, azaltılmış hareketteki eşi durur', () => {
+  for (const id of avatarIds) {
+    const cizim = oku('public' + avatarSrc(id)).toString('utf8')
+    assert.equal(/<animate/.test(cizim), specialAvatarIds.includes(id), id)
+    assert.doesNotMatch(oku('public' + stillAvatarSrc(id)).toString('utf8'), /<animate/, id)
+    assert.ok(cizim.length < 24_000, id + ' ' + cizim.length + ' bayt')
   }
 })
 

@@ -3,10 +3,11 @@ import { isAPIError } from 'better-auth/api'
 import { parseCookies } from 'better-auth/cookies'
 import { isLocale, localeCookie, resolveLocale } from '@/i18n/locale'
 import type { ErrorKey } from '@/i18n/messages/hata'
-import { loginPolicy } from '@/login-policy'
+import { loginPolicy, passwordError, passwordLength } from '@/login-policy'
 import { clientIp, readFields, reply, RequestError, requireSameOrigin } from '@/server/http'
 import { loginCodeMail } from '@/server/mail/login-code'
 import type { Limit } from './limits'
+import { writePassword } from './password'
 import { readProfile, writeLocale, writeProfile, type Profile } from './profile'
 import type { Services } from './services'
 
@@ -16,6 +17,8 @@ const limits = {
   codeWait: { name: 'kod-bekleme', max: 1, seconds: loginPolicy.resendSeconds },
   codeByEmail: { name: 'kod-adres', max: 6, seconds: HOUR },
   signInByIp: { name: 'giris-ip', max: 30, seconds: HOUR / 6 },
+  // Tek adrese ağ değiştirerek yapılan şifre denemesini durdurur. Doğru şifre sayacı sıfırlar.
+  signInByEmail: { name: 'giris-adres', max: 10, seconds: HOUR / 4 },
   profile: { name: 'profil', max: 20, seconds: HOUR / 6 },
 } as const satisfies Record<string, Limit>
 
@@ -54,25 +57,52 @@ export async function requestCode({ auth, limiter, mailer, baseUrl }: Services, 
   return reply({ tamam: true })
 }
 
-const signInErrors: Readonly<Record<string, ErrorKey>> = {
+const codeErrors: Readonly<Record<string, ErrorKey>> = {
   INVALID_OTP: 'kodYanlis',
   OTP_EXPIRED: 'kodSuresi',
   TOO_MANY_ATTEMPTS: 'kodHakki',
 }
 
-/** `POST /api/giris`. Oturum belirteci yalnız HttpOnly çerezle gider, yanıt gövdesine yazılmaz. */
-export async function signIn({ auth, limiter, baseUrl }: Services, request: Request): Promise<Response> {
+/**
+ * `POST /api/kayit`. Kod adresin sahibini kanıtlar, şifre onunla birlikte yazılır. Kayıtlı adreste şifre yenilenmiş olur,
+ * böylece şifresini unutan ve şifreden önce üye olan oyuncu da aynı yoldan girer. Kod doğrulanmadan hiçbir hesap açılmaz.
+ */
+export async function register({ auth, database, limiter, baseUrl }: Services, request: Request): Promise<Response> {
   requireSameOrigin(request, baseUrl)
-  const { eposta, kod } = await readFields(request, ['eposta', 'kod'])
+  const { eposta, kod, sifre } = await readFields(request, ['eposta', 'kod', 'sifre'])
   const email = readEmail(eposta)
+  // Şifre koddan önce denetlenir, yoksa kısa şifre tek kullanımlık kodu harcardı.
+  const problem = passwordError(sifre)
+  if (problem) throw new RequestError(400, problem)
   if (!/^\d+$/.test(kod) || kod.length !== loginPolicy.codeLength) throw new RequestError(400, 'kodEksik')
   await limiter.take(limits.signInByIp, clientIp(request.headers))
   try {
-    const { headers } = await auth.api.signInEmailOTP({ body: { email, otp: kod }, headers: request.headers, returnHeaders: true })
+    const { headers, response } = await auth.api.signInEmailOTP({ body: { email, otp: kod }, headers: request.headers, returnHeaders: true })
+    await writePassword(database, response.user.id, sifre, response.token)
+    await limiter.release(limits.signInByEmail, email)
     return reply({ tamam: true }, 200, headers)
   } catch (error) {
-    const key = isAPIError(error) ? signInErrors[String(error.body?.code)] : undefined
+    const key = isAPIError(error) ? codeErrors[String(error.body?.code)] : undefined
     if (key) throw new RequestError(400, key)
+    throw error
+  }
+}
+
+/** `POST /api/giris`. Kayıtsız adres, şifresiz üye ve yanlış şifre aynı yanıtı alır. Oturum belirteci yalnız HttpOnly çerezle gider. */
+export async function signIn({ auth, limiter, baseUrl }: Services, request: Request): Promise<Response> {
+  requireSameOrigin(request, baseUrl)
+  const { eposta, sifre } = await readFields(request, ['eposta', 'sifre'])
+  const email = readEmail(eposta)
+  if (!sifre) throw new RequestError(400, 'sifreBos')
+  if (sifre.length > passwordLength.max) throw new RequestError(400, 'girisYanlis')
+  await limiter.take(limits.signInByIp, clientIp(request.headers))
+  await limiter.take(limits.signInByEmail, email)
+  try {
+    const { headers } = await auth.api.signInEmail({ body: { email, password: sifre }, headers: request.headers, returnHeaders: true })
+    await limiter.release(limits.signInByEmail, email)
+    return reply({ tamam: true }, 200, headers)
+  } catch (error) {
+    if (isAPIError(error) && error.body?.code === 'INVALID_EMAIL_OR_PASSWORD') throw new RequestError(400, 'girisYanlis')
     throw error
   }
 }

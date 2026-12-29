@@ -1,36 +1,36 @@
-// 16 avatarın özgün vektör çizimi. Ortak dil: 96 birimlik kare, sol üstten ışık,
-// sağ alt kenarda aynı yumuşak gölge, ceviz tonunda yuvarlak uçlu çizgi.
+// 16 ücretsiz avatarın özgün vektör çizimi. Ortak dil: 96 birimlik kare, sol üstten ışık,
+// sağ alt kenarda aynı yumuşak gölge, ceviz tonunda yuvarlak uçlu çizgi. Altınla alınan hareketliler ozel-avatarlar.mjs içindedir.
 import { brand } from '../../src/brand.ts'
 
 const { ceviz, petrol, sedef, pirinc, kiremit } = brand.colors
-const MUREKKEP = '#2A1914'
+export const MUREKKEP = '#2A1914'
 let sayac = 0
 
 /** Mutlak M, L, C, Q, Z komutlarından oluşan yolu x = 48 eksenine göre yansıtır. */
-const ayna = d => d.replace(/(-?[\d.]+)[ ,](-?[\d.]+)/g, (_, x, y) => `${+(96 - x).toFixed(2)} ${y}`)
+export const ayna = d => d.replace(/(-?[\d.]+)[ ,](-?[\d.]+)/g, (_, x, y) => `${+(96 - x).toFixed(2)} ${y}`)
 /** Mutlak eğrilerle elips, böylece `ayna` bunda da çalışır. */
-function elips(x, y, rx, ry = rx) {
+export function elips(x, y, rx, ry = rx) {
   const n = v => +v.toFixed(2)
   const [l, r, t, b] = [n(x - rx), n(x + rx), n(y - ry), n(y + ry)]
   const [kl, kr, kt, kb] = [n(x - rx * 0.552), n(x + rx * 0.552), n(y - ry * 0.552), n(y + ry * 0.552)]
   return `M${l} ${n(y)}C${l} ${kt} ${kl} ${t} ${n(x)} ${t}C${kr} ${t} ${r} ${kt} ${r} ${n(y)}` +
     `C${r} ${kb} ${kr} ${b} ${n(x)} ${b}C${kl} ${b} ${l} ${kb} ${l} ${n(y)}Z`
 }
-const duz = (d, fill) => `<path d="${d}" fill="${fill}"/>`
-const cift = (d, fill) => duz(d + ayna(d), fill)
-const cizgi = (d, w = 2.4, renk = MUREKKEP) =>
+export const duz = (d, fill) => `<path d="${d}" fill="${fill}"/>`
+export const cift = (d, fill) => duz(d + ayna(d), fill)
+export const cizgi = (d, w = 2.4, renk = MUREKKEP) =>
   `<path d="${d}" fill="none" stroke="${renk}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
 /** Dolu biçim ve ışığın görmediği sağ alt kenarın gölgesi. */
-function hacim(d, fill, dx = -5, dy = -4) {
+export function hacim(d, fill, dx = -5, dy = -4) {
   const id = 'k' + ++sayac
   return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${fill}"/><g clip-path="url(#${id})">` +
     `<path d="M-99 -99H199V199H-99Z${d}" transform="translate(${dx} ${dy})" fill="${MUREKKEP}" fill-opacity=".2" fill-rule="evenodd"/></g>`
 }
-const ciftHacim = (d, fill) => hacim(d, fill) + hacim(ayna(d), fill)
-const goz = (x, y, r = 3) => duz(elips(x, y, r, r * 1.1), MUREKKEP) + duz(elips(x - r * 0.35, y - r * 0.4, r * 0.32), '#fff')
-const gozler = (dx, y, r) => goz(48 - dx, y, r) + goz(48 + dx, y, r)
+export const ciftHacim = (d, fill) => hacim(d, fill) + hacim(ayna(d), fill)
+export const goz = (x, y, r = 3) => duz(elips(x, y, r, r * 1.1), MUREKKEP) + duz(elips(x - r * 0.35, y - r * 0.4, r * 0.32), '#fff')
+export const gozler = (dx, y, r) => goz(48 - dx, y, r) + goz(48 + dx, y, r)
 
-const buyut = (o, ic, x = 48, y = 52) => `<g transform="translate(${+(x - x * o).toFixed(2)} ${+(y - y * o).toFixed(2)}) scale(${o})">${ic}</g>`
+export const buyut = (o, ic, x = 48, y = 52) => `<g transform="translate(${+(x - x * o).toFixed(2)} ${+(y - y * o).toFixed(2)}) scale(${o})">${ic}</g>`
 
 const OMUZ = 'M8 100C10 84 27 77 48 77C69 77 86 84 88 100Z'
 /** İnsan portrelerinin ortak iskeleti. Yüz oranı, bakış, ağız ve aksesuar her karakterde ayrıdır. */
@@ -173,8 +173,9 @@ const cizimler = {
 
 export const avatarKimlikleri = Object.keys(cizimler)
 
-export function avatarSvg(kimlik) {
+export function portre([zemin, ciz]) {
   sayac = 0
-  const [zemin, ciz] = cizimler[kimlik]
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path fill="${zemin}" d="M0 0H96V96H0Z"/>${ciz()}</svg>\n`
 }
+
+export const avatarSvg = kimlik => portre(cizimler[kimlik])

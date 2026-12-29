@@ -15,8 +15,8 @@ describe('giriş e-postası', () => {
   test('Türkçe ve Rusça konu, süre ve uyarı taşır', () => {
     const tr = loginCodeMail('a@example.test', '012345', 'tr')
     const ru = loginCodeMail('a@example.test', '012345', 'ru')
-    expect(tr.subject).toBe('012345 · Tavla giriş kodun')
-    expect(ru.subject).toBe('012345 — код для входа в Tavla')
+    expect(tr.subject).toBe('012345 · Tavla onay kodun')
+    expect(ru.subject).toBe('012345 — код подтверждения Tavla')
     expect(tr.html).toContain('<html lang="tr">')
     expect(ru.html).toContain('<html lang="ru">')
     expect(tr.text).toContain('Kod 5 dakika geçerli')

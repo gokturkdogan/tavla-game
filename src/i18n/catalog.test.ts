@@ -4,13 +4,14 @@ import { avatarNames } from './avatar-names'
 import { defineCatalog, format, formatDate, type Catalog, type Message } from './catalog'
 import { locales, type Locale } from './locale'
 import { ortak } from './messages/ortak'
+import { shopNames } from './shop-names'
 
 const files = readdirSync(new URL('./messages/', import.meta.url)).map(file => file.replace(/\.ts$/, ''))
 const catalogs = await Promise.all(files.map(async file => {
   const loaded: Record<string, Catalog> = await import(`./messages/${file}.ts`)
   return [file, loaded[file]!] as const
 }))
-const all: (readonly [string, Record<Locale, Record<string, Message>>])[] = [...catalogs, ['avatar-names', avatarNames]]
+const all: (readonly [string, Record<Locale, Record<string, Message>>])[] = [...catalogs, ['avatar-names', avatarNames], ['shop-names', shopNames]]
 
 const variants = (message: Message) => (typeof message === 'string' ? [message] : Object.values(message))
 const fields = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort().join()
@@ -35,7 +36,7 @@ function mismatches(name: string, { tr, ru }: Record<Locale, Record<string, Mess
 
 describe('kataloglar', () => {
   it('iki dilde aynı anahtar, alan ve çoğul biçimlerini taşır', () => {
-    expect(files).toEqual(['davet', 'eposta', 'gecmis', 'giris', 'hata', 'kurallar', 'lobi', 'mac', 'ortak', 'profil', 'pwa', 'sayfa'])
+    expect(files).toEqual(['davet', 'eposta', 'gecmis', 'giris', 'hata', 'kurallar', 'lobi', 'mac', 'odul', 'ortak', 'profil', 'pwa', 'sayfa'])
     expect(all.flatMap(([name, catalog]) => mismatches(name, catalog))).toEqual([])
   })
 

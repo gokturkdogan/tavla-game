@@ -9,6 +9,7 @@ import { brand } from '../../src/brand.ts'
 import { afis } from './afis.mjs'
 import { amblemler } from './amblem.mjs'
 import { avatarKimlikleri, avatarSvg } from './avatarlar.mjs'
+import { ozelKimlikler, ozelSvg } from './ozel-avatarlar.mjs'
 
 const kok = new URL('../../', import.meta.url)
 
@@ -38,6 +39,7 @@ export function svgDosyalari() {
     'public/brand/marka-yazisi-koyu.svg': markaYazisi(brand.colors.sedef),
     'public/brand/marka-yazisi-acik.svg': markaYazisi(brand.colors.petrol),
     ...Object.fromEntries(avatarKimlikleri.map(id => [`public/avatars/${id}.svg`, avatarSvg(id)])),
+    ...Object.fromEntries(ozelKimlikler.flatMap(id => [[`public/avatars/${id}.svg`, ozelSvg(id)], [`public/avatars/${id}-sabit.svg`, ozelSvg(id, false)]])),
   }
 }
 

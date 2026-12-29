@@ -75,7 +75,7 @@ export async function expectSynced(id: string, screens: readonly Page[], timeout
   const pips = colors.map(color => pipCount(match.state.board, color)).sort((a, b) => a - b)
   await Promise.all(screens.map(async screen => {
     await expect(screen.locator(`main[data-surum="${match.revision}"]`)).toBeVisible({ timeout })
-    const shown = (await screen.locator('main strong + small').allInnerTexts()).map(text => Number(/\d+/.exec(text)![0]))
+    const shown = (await screen.locator('main strong + small').allInnerTexts()).map(text => Number(/(\d+) (?:adım|шаг)/.exec(text)![1]))
     expect(shown.sort((a, b) => a - b)).toEqual(pips)
   }))
   return match

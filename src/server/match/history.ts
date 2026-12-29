@@ -2,8 +2,10 @@ import 'server-only'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { MatchHistory } from '@/play/match-view'
+import { MIN_EVENTS } from '@/play/rewards'
+import { playerColumns } from '@/server/account/look'
 import type { Database } from '@/server/db/client'
-import { matches, matchPlayers, profiles } from '@/server/db/schema'
+import { matches, matchPlayers, matchScores, profiles } from '@/server/db/schema'
 
 export const HISTORY_PAGE = 10
 
@@ -20,11 +22,13 @@ export async function readHistory(database: Database, userId: string, after: str
 
   const rows = await database.select({
     id: matches.id, finishedAt: matches.finishedAt, winner: matches.winner, seat: matchPlayers.seat,
-    kind: matches.winKind, points: matches.points, reason: matches.endReason, name: profiles.displayName, avatar: profiles.avatarId,
+    kind: matches.winKind, points: matches.points, reason: matches.endReason, revision: matches.revision,
+    earnedPoints: matchScores.points, earnedGold: matchScores.gold, rival: playerColumns,
   }).from(matchPlayers)
     .innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .innerJoin(rival, and(eq(rival.matchId, matchPlayers.matchId), ne(rival.seat, matchPlayers.seat)))
     .innerJoin(profiles, eq(profiles.userId, rival.userId))
+    .leftJoin(matchScores, and(eq(matchScores.matchId, matchPlayers.matchId), eq(matchScores.seat, matchPlayers.seat)))
     .where(and(own, limit)).orderBy(desc(matches.finishedAt), desc(matches.id)).limit(HISTORY_PAGE + 1)
 
   const [totals] = await database.select({
@@ -36,8 +40,9 @@ export async function readHistory(database: Database, userId: string, after: str
     played: totals!.played,
     won: totals!.won,
     // Biten maçın sonuç sütunları veritabanı kısıtıyla doludur.
-    matches: page.map(({ id, finishedAt, winner, seat, kind, points, reason, name, avatar }) => ({
-      id, finishedAt: finishedAt!.toISOString(), won: winner === seat, kind: kind!, points: points!, reason: reason!, rival: { name, avatar },
+    matches: page.map(({ id, finishedAt, winner, seat, kind, points, reason, revision, earnedPoints, earnedGold, rival }) => ({
+      id, finishedAt: finishedAt!.toISOString(), won: winner === seat, kind: kind!, points: points!, reason: reason!, rival,
+      earned: earnedPoints === null || revision <= MIN_EVENTS ? null : { points: earnedPoints, gold: earnedGold ?? 0 },
     })),
     next: rows.length > HISTORY_PAGE ? page.at(-1)!.id : null,
   }

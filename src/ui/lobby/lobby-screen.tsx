@@ -2,10 +2,11 @@
 
 import { lobi } from '@/i18n/messages/lobi'
 import { matchPolicy } from '@/match-policy'
+import type { Player } from '@/play/match-view'
 import type { Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
-import { ProfileButton, type Player } from '../profile-button'
+import { ProfileButton } from '../profile-button'
 import { Install } from '../pwa/install'
 import { Rules } from '../rules'
 import { Screen } from '../screen'
@@ -16,6 +17,7 @@ import { StatusText } from './status-text'
 
 type Props = {
   player: Player
+  gold: number
   failure?: Failure | null
   busy?: boolean
   /** Verilirse oyuncunun süren maçı vardır ve tek eylem ona dönmektir. */
@@ -25,14 +27,14 @@ type Props = {
   onOpenProfile: () => void
 }
 
-export function LobbyScreen({ player, failure = null, busy = false, onReturn, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
+export function LobbyScreen({ player, gold, failure = null, busy = false, onReturn, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
   const t = useText(lobi)
   useSoundReady()
   return (
     <Screen
       title={t(onReturn ? 'macBaslik' : 'baslik')}
       text={<StatusText failure={failure}>{onReturn ? t('macMetin') : t('kural', { sayi: matchPolicy.turnSeconds })}</StatusText>}
-      profile={<><SoundMenu /><ProfileButton player={player} onClick={onOpenProfile} /></>}
+      profile={<><SoundMenu /><ProfileButton player={player} gold={gold} onClick={onOpenProfile} /></>}
     >
       {onReturn ? <Button tone="ana" onClick={onReturn}>{t('macaDon')}</Button> : (
         <>

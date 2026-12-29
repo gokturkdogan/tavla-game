@@ -1,13 +1,14 @@
 'use client'
 
-import type { AvatarId } from '@/avatars'
 import { opponent, type Color } from '@/game'
 import { mac } from '@/i18n/messages/mac'
+import type { Player } from '@/play/match-view'
 import { Avatar } from '../avatar'
 import { useText } from '../locale-provider'
+import { PlayerName } from '../player-name'
 import styles from './match-intro.module.css'
 
-export type Players = Readonly<Record<Color, { readonly name: string; readonly avatar: AvatarId }>>
+export type Players = Readonly<Record<Color, Player>>
 
 /** Eşleşme anı: iki oyuncu karşı karşıya gelir, altlarında hangi renkle oynadıkları yazar. */
 export function MatchIntro({ players, viewer }: { players: Players; viewer: Color }) {
@@ -18,8 +19,8 @@ export function MatchIntro({ players, viewer }: { players: Players; viewer: Colo
       <div className={styles.pair}>
         {[viewer, opponent(viewer)].map(color => (
           <div key={color} className={styles.player}>
-            <Avatar id={players[color].avatar} name="" size={88} />
-            <strong>{players[color].name}</strong>
+            <Avatar id={players[color].avatar} name="" size={88} frame={players[color].frame} />
+            <strong><PlayerName name={players[color].name} effect={players[color].effect} /></strong>
             <span className={styles.color}><i data-renk={color} aria-hidden="true" />{t(`renk${color}`)}</span>
           </div>
         ))}

@@ -3,7 +3,7 @@ import type { Color, GameState } from '@/game'
 import type { Roll } from '@/scene/dice'
 import type { Contact } from '@/scene/contact'
 
-export const contactSound: Record<Contact['kind'], Effect> = { die: 'zar', checker: 'pul', hit: 'kir', tray: 'cep' }
+export const contactSound: Record<Contact['kind'], Effect> = { die: 'zar', checker: 'pul', hit: 'kir', tray: 'cep', treat: 'ikram', coin: 'altin', gain: 'puan' }
 
 /**
  * Durumun duyurduğu an. `key` aynı durum yeniden gelince değişmez, böylece yinelenen sunucu olayı ikinci kez çalmaz.

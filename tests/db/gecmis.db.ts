@@ -85,7 +85,7 @@ test('yalnız kendi biten maçları gelir, aynı anda bitenler sayfa sınırınd
   const times = all.matches.map(({ finishedAt }) => finishedAt)
   expect(times).toEqual([...times].sort().reverse())
   expect(second.body).toMatchObject({ next: null, played: HISTORY_PAGE + 6 })
-  expect(all.matches.at(-1)).toEqual({ id: mars, finishedAt: new Date(start + 1000).toISOString(), won: true, kind: 'mars', points: 2, reason: 'timeout', rival: { name: names[1], avatar: 'tilki' } })
+  expect(all.matches.at(-1)).toEqual({ id: mars, finishedAt: new Date(start + 1000).toISOString(), won: true, kind: 'mars', points: 2, reason: 'timeout', rival: { name: names[1], avatar: 'tilki', frame: null, effect: null }, earned: null })
 
   // Galibiyet sayısı listeden değil kayıttan hesaplanır ve iki oyuncuda birbirini tamamlar.
   const [mine, theirs] = [await get(0), await get(1)]

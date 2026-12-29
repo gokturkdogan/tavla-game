@@ -1,11 +1,11 @@
 import { eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { avatarIds } from '@/avatars'
+import { freeAvatarIds, specialAvatarIds } from '@/avatars'
 import * as api from '@/server/account/api'
 import { createAuth } from '@/server/account/auth'
 import { createLimiter } from '@/server/account/limits'
 import type { Services } from '@/server/account/services'
-import { profiles, rateLimit, session, user, verification } from '@/server/db/schema'
+import { account, profiles, rateLimit, session, user, verification } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
 import { silent } from '@/server/live/notify'
 import { serve } from '@/server/http'
@@ -13,6 +13,7 @@ import type { Mail } from '@/server/mail/login-code'
 import { testDatabase } from './ortam'
 
 const db = testDatabase()
+const password = 'masadaki sedef pul'
 const secret = 'yalniz-test-icin-uzun-gizli-deger-123456'
 const baseUrl = 'https://sedef.example'
 const outbox: Mail[] = []
@@ -58,7 +59,8 @@ function browser({ language = 'tr-TR', services: own }: { language?: string; ser
   return {
     jar,
     ask: (eposta: string, headers?: Record<string, string>) => call(api.requestCode, { eposta }, headers),
-    signIn: (eposta: string, kod: string, extra = {}, headers?: Record<string, string>) => call(api.signIn, { eposta, kod, ...extra }, headers),
+    enter: (eposta: string, kod: string, extra = {}, headers?: Record<string, string>) => call(api.register, { eposta, kod, sifre: password, ...extra }, headers),
+    signIn: (eposta: string, sifre: string, extra = {}, headers?: Record<string, string>) => call(api.signIn, { eposta, sifre, ...extra }, headers),
     save: (ad: string, avatar = 'tilki', dil = 'tr', extra = {}) => call(api.saveProfile, { ad, avatar, dil, ...extra }),
     refresh: () => call(api.refreshSession),
     signOut: () => call(api.signOut),
@@ -74,28 +76,30 @@ const skipWait = () => db.app.delete(rateLimit)
 async function member(email = newEmail(), options?: Parameters<typeof browser>[0]) {
   const device = browser(options)
   expect((await device.ask(email)).status).toBe(200)
-  expect((await device.signIn(email, lastCode())).status).toBe(200)
+  expect((await device.enter(email, lastCode())).status).toBe(200)
   await skipWait()
   return { ...device, email, userId: (await users(email))[0]!.id }
 }
 
-describe('giriş', () => {
+describe('kayıt', () => {
   test('yeni adres üye olur, dönen adres aynı hesaba girer', async () => {
     const first = await member()
     const again = browser()
     await again.ask(`  ${first.email.toUpperCase()} `)
-    expect((await again.signIn(first.email, lastCode())).body).toEqual({ tamam: true })
+    expect((await again.enter(first.email, lastCode())).body).toEqual({ tamam: true })
     const found = await users(first.email)
     expect(found).toHaveLength(1)
     expect(found[0]).toMatchObject({ id: first.userId, emailVerified: true, name: '', image: null })
-    expect(await db.app.$count(session, eq(session.userId, first.userId))).toBe(2)
+    // Kod şifreyi de yenilediği için önceki cihazın oturumu kapanır.
+    expect(await db.app.$count(session, eq(session.userId, first.userId))).toBe(1)
+    expect((await first.refresh()).status).toBe(401)
   })
 
   test('çerez HttpOnly, Secure ve SameSite taşır, belirteç ve e-posta yanıtta yoktur', async () => {
     const device = browser()
     const email = newEmail()
     await device.ask(email)
-    const { body, cookies, headers } = await device.signIn(email, lastCode())
+    const { body, cookies, headers } = await device.enter(email, lastCode())
     expect(cookies).toHaveLength(1)
     expect(cookies[0]).toMatch(/^__Secure-sedef\.session_token=/)
     for (const attribute of [/; HttpOnly/i, /; Secure/i, /; SameSite=Lax/i, /; Path=\//i, /; Max-Age=2592000/i]) expect(cookies[0]).toMatch(attribute)
@@ -112,14 +116,14 @@ describe('giriş', () => {
 
   test('kullanılan kod ikinci kez geçmez', async () => {
     const { email } = await member()
-    expect((await browser().signIn(email, lastCode())).body).toEqual({ hata: 'kodYanlis' })
+    expect((await browser().enter(email, lastCode())).body).toEqual({ hata: 'kodYanlis' })
   })
 
   test('süresi dolan kod geçmez', async () => {
     const [device, email] = [browser(), newEmail()]
     await device.ask(email)
     await db.app.update(verification).set({ expiresAt: sql`now() - interval '1 second'` })
-    expect((await device.signIn(email, lastCode())).body).toEqual({ hata: 'kodSuresi' })
+    expect((await device.enter(email, lastCode())).body).toEqual({ hata: 'kodSuresi' })
     expect(await users(email)).toEqual([])
   })
 
@@ -133,18 +137,18 @@ describe('giriş', () => {
     expect(stored!.all).not.toContain(email)
     // Aynı kod başka gizli değerle farklı özet verir, tablo tek başına işe yaramaz.
     const other = browser({ services: { ...services, auth: createAuth({ database: db.app, secret: secret + 'x', baseUrl }) } })
-    expect((await other.signIn(email, lastCode())).body).toEqual({ hata: 'kodYanlis' })
+    expect((await other.enter(email, lastCode())).body).toEqual({ hata: 'kodYanlis' })
   })
 
   test('üç yanlış denemeden sonra doğru kod da geçmez, yeni kod geçer', async () => {
     const [device, email] = [browser(), newEmail()]
     await device.ask(email)
     const code = lastCode()
-    for (let attempt = 0; attempt < 3; attempt++) expect((await device.signIn(email, wrong(code))).body).toEqual({ hata: 'kodYanlis' })
-    expect((await device.signIn(email, code)).body).toEqual({ hata: 'kodHakki' })
+    for (let attempt = 0; attempt < 3; attempt++) expect((await device.enter(email, wrong(code))).body).toEqual({ hata: 'kodYanlis' })
+    expect((await device.enter(email, code)).body).toEqual({ hata: 'kodHakki' })
     await skipWait()
     await device.ask(email)
-    expect((await device.signIn(email, lastCode())).status).toBe(200)
+    expect((await device.enter(email, lastCode())).status).toBe(200)
   })
 
   test('yeniden gönderilen kod eskisini geçersiz kılar', async () => {
@@ -153,15 +157,15 @@ describe('giriş', () => {
     const old = lastCode()
     await skipWait()
     await device.ask(email)
-    if (old !== lastCode()) expect((await device.signIn(email, old)).body).toEqual({ hata: 'kodYanlis' })
-    expect((await device.signIn(email, lastCode())).status).toBe(200)
+    if (old !== lastCode()) expect((await device.enter(email, old)).body).toEqual({ hata: 'kodYanlis' })
+    expect((await device.enter(email, lastCode())).status).toBe(200)
   })
 
   test('aynı kodu iki cihaz aynı anda yollarsa tek oturum ve tek hesap açılır', async () => {
     for (let round = 0; round < 5; round++) {
       const email = newEmail()
       await browser().ask(email)
-      const results = await Promise.all([1, 2, 3, 4].map(() => browser().signIn(email, lastCode())))
+      const results = await Promise.all([1, 2, 3, 4].map(() => browser().enter(email, lastCode())))
       expect(results.map(result => result.status).sort()).toEqual([200, 400, 400, 400])
       const [only, ...rest] = await users(email)
       expect(rest).toEqual([])
@@ -173,7 +177,7 @@ describe('giriş', () => {
     const [device, email] = [browser(), newEmail()]
     await device.ask(email)
     for (const extra of [{ image: 'https://kotu.test/x.png' }, { name: 'Sedef' }, { emailVerified: 'true' }]) {
-      expect((await device.signIn(email, lastCode(), extra)).status).toBe(400)
+      expect((await device.enter(email, lastCode(), extra)).status).toBe(400)
     }
     expect(await users(email)).toEqual([])
   })
@@ -181,6 +185,91 @@ describe('giriş', () => {
   test.each(['', 'ad', 'ad@', 'ad@ev', '@example.test', 'a b@example.test', 'ad@example..test', 'ışıl@example.test', `${'a'.repeat(250)}@example.test`, 'a@example.test,b@example.test', 'a@example.test\nbcc:b@example.test'])('geçersiz adres %j reddedilir', async email => {
     expect((await browser().ask(email)).body).toEqual({ hata: 'epostaGecersiz' })
     expect(outbox).toEqual([])
+  })
+})
+
+describe('şifreyle giriş', () => {
+  const hashOf = async (userId: string) => (await db.app.select().from(account).where(eq(account.userId, userId)))
+
+  test('kayıttan sonra kod istemeden girilir, şifre düz saklanmaz', async () => {
+    const first = await member()
+    const again = browser()
+    expect((await again.signIn(`  ${first.email.toUpperCase()} `, password)).body).toEqual({ tamam: true })
+    expect((await again.save('Şifreli')).status).toBe(200)
+    expect(outbox).toHaveLength(1)
+    const [stored, ...rest] = await hashOf(first.userId)
+    expect(rest).toEqual([])
+    expect(stored).toMatchObject({ providerId: 'credential', accountId: first.userId })
+    expect(stored!.password).not.toContain(password)
+  })
+
+  test('çerez kayıttakiyle aynı korumayı taşır, belirteç yanıtta yoktur', async () => {
+    const { email } = await member()
+    const { body, cookies, headers } = await browser().signIn(email, password)
+    expect(body).toEqual({ tamam: true })
+    expect(cookies).toHaveLength(1)
+    for (const attribute of [/^__Secure-sedef\.session_token=/, /; HttpOnly/i, /; Secure/i, /; SameSite=Lax/i, /; Max-Age=2592000/i]) expect(cookies[0]).toMatch(attribute)
+    expect(headers.get('cache-control')).toBe('no-store')
+  })
+
+  test('yanlış şifre, kayıtsız adres ve şifresiz üye aynı yanıtı alır', async () => {
+    const [known, old] = [await member(), await member()]
+    await db.app.delete(account).where(eq(account.userId, old.userId))
+    const results = [await browser().signIn(known.email, 'baska bir sifre'), await browser().signIn(newEmail(), password), await browser().signIn(old.email, password)]
+    for (const { status, body, cookies } of results) expect([status, body, cookies]).toEqual([400, { hata: 'girisYanlis' }, []])
+  })
+
+  test('şifreden önce üye olan oyuncu kodla şifre belirler, hesabı aynı kalır', async () => {
+    const old = await member()
+    await db.app.delete(account).where(eq(account.userId, old.userId))
+    const device = browser()
+    await device.ask(old.email)
+    expect((await device.enter(old.email, lastCode(), { sifre: 'yeni şifre 42' })).status).toBe(200)
+    expect((await browser().signIn(old.email, 'yeni şifre 42')).status).toBe(200)
+    expect(await users(old.email)).toHaveLength(1)
+  })
+
+  test('yenilenen şifre eskisini ve öteki cihazların oturumunu geçersiz kılar', async () => {
+    const thief = await member()
+    const owner = browser()
+    await owner.ask(thief.email)
+    expect((await owner.enter(thief.email, lastCode(), { sifre: 'yepyeni şifre' })).status).toBe(200)
+    expect((await thief.refresh()).status).toBe(401)
+    expect((await owner.refresh()).status).toBe(200)
+    expect((await browser().signIn(thief.email, password)).body).toEqual({ hata: 'girisYanlis' })
+    expect((await browser().signIn(thief.email, 'yepyeni şifre')).status).toBe(200)
+    expect(await hashOf(thief.userId)).toHaveLength(1)
+  })
+
+  test('kısa ve uzun şifre reddedilir ve kodu harcamaz', async () => {
+    const [device, email] = [browser(), newEmail()]
+    await device.ask(email)
+    for (const [sifre, hata] of [['', 'sifreKisa'], ['yedi yed'.slice(0, 7), 'sifreKisa'], ['   a    ', 'sifreKisa'], ['x'.repeat(129), 'sifreUzun']]) {
+      expect((await device.enter(email, lastCode(), { sifre })).body).toEqual({ hata })
+    }
+    expect(await users(email)).toEqual([])
+    expect((await device.enter(email, lastCode(), { sifre: 'x'.repeat(128) })).status).toBe(200)
+  })
+
+  test('yanlış kod şifreyi değiştirmez', async () => {
+    const { email } = await member()
+    await browser().ask(email)
+    expect((await browser().enter(email, wrong(lastCode()), { sifre: 'saldırgan şifresi' })).body).toEqual({ hata: 'kodYanlis' })
+    expect((await browser().signIn(email, 'saldırgan şifresi')).body).toEqual({ hata: 'girisYanlis' })
+    expect((await browser().signIn(email, password)).status).toBe(200)
+  })
+
+  test('adres başına deneme sınırlıdır, doğru şifre sayacı sıfırlar, kodla yenilemek kilidi açar', async () => {
+    const { email } = await member()
+    const guess = () => browser().signIn(email, 'tahmin tahmin')
+    for (let attempt = 0; attempt < 9; attempt++) expect((await guess()).status).toBe(400)
+    expect((await browser().signIn(email, password)).status).toBe(200)
+    for (let attempt = 0; attempt < 10; attempt++) expect((await guess()).status).toBe(400)
+    expect((await browser().signIn(email, password)).status).toBe(429)
+    const device = browser()
+    await device.ask(email)
+    expect((await device.enter(email, lastCode())).status).toBe(200)
+    expect((await browser().signIn(email, password)).status).toBe(200)
   })
 })
 
@@ -214,7 +303,7 @@ describe('sınırlar', () => {
 
   test('giriş denemeleri IP başına sınırlıdır', async () => {
     const device = browser()
-    const results = await Promise.all(Array.from({ length: 35 }, () => device.signIn('yok@example.test', '000000')))
+    const results = await Promise.all(Array.from({ length: 35 }, (_, index) => index % 2 ? device.enter('yok@example.test', '000000') : device.signIn(`yok${index}@example.test`, password)))
     expect(results.map(result => result.status).sort()).toEqual([...Array(30).fill(400), ...Array(5).fill(429)])
   })
 
@@ -249,7 +338,8 @@ describe('gönderim ve origin', () => {
     const device = await member()
     const foreign = { origin: 'https://kotu.test' }
     expect((await device.ask(newEmail(), foreign)).status).toBe(403)
-    expect((await device.signIn(device.email, '123456', {}, foreign)).status).toBe(403)
+    expect((await device.enter(device.email, '123456', {}, foreign)).status).toBe(403)
+    expect((await device.signIn(device.email, password, {}, foreign)).status).toBe(403)
     for (const handler of [api.saveProfile, api.refreshSession, api.signOut]) {
       for (const origin of [foreign, {}]) {
         const request = new Request(baseUrl + '/api', { method: 'POST', headers: { ...origin, cookie: [...device.jar].map(pair => pair.join('=')).join('; ') } })
@@ -261,11 +351,11 @@ describe('gönderim ve origin', () => {
 
   test('e-posta seçili dilde, seçim yoksa tarayıcı dilinde gider', async () => {
     await browser({ language: 'ru-RU,ru;q=0.9' }).ask(newEmail())
-    expect(outbox.at(-1)!.subject).toContain('код для входа')
+    expect(outbox.at(-1)!.subject).toContain('код подтверждения')
     const device = browser({ language: 'ru-RU' })
     device.jar.set('sedef-dil', 'tr')
     await device.ask(newEmail())
-    expect(outbox.at(-1)!.subject).toContain('giriş kodun')
+    expect(outbox.at(-1)!.subject).toContain('onay kodun')
   })
 })
 
@@ -317,7 +407,7 @@ describe('profil', () => {
     expect(await saved(device.userId)).toMatchObject({ displayName: 'Işıl Щукина', avatarId: 'leylek', locale: 'ru' })
     expect(await device.save('IŞIL щукина', 'fok')).toMatchObject({ status: 200 })
     expect(await saved(device.userId)).toMatchObject({ displayName: 'IŞIL щукина', avatarId: 'fok', locale: 'tr' })
-    expect(await api.requirePlayer(services, cookiesOf(device))).toEqual({ userId: device.userId, profile: { name: 'IŞIL щукина', avatar: 'fok', locale: 'tr' } })
+    expect(await api.requirePlayer(services, cookiesOf(device))).toEqual({ userId: device.userId, profile: { name: 'IŞIL щукина', avatar: 'fok', frame: null, effect: null, locale: 'tr' } })
   })
 
   test('aynı veya benzer adı aynı anda isteyenlerden yalnız biri alır', async () => {
@@ -338,7 +428,9 @@ describe('profil', () => {
     }
     expect(await saved(device.userId)).toBeUndefined()
     await skipWait()
-    for (const avatar of avatarIds) expect((await device.save('Avatarcı', avatar)).status).toBe(200)
+    for (const avatar of freeAvatarIds) expect((await device.save('Avatarcı', avatar)).status).toBe(200)
+    // Altınla alınan avatar katalogdadır ama satın almadan seçilemez.
+    expect(await device.save('Avatarcı', specialAvatarIds[0])).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
   })
 
   test('kural dışı ad ve dil sunucuda da reddedilir', async () => {

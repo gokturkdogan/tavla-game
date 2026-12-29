@@ -2,13 +2,13 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 import { eq, sql } from 'drizzle-orm'
 import { applyAction, legalTurns, type Action, type Color, type GameState, type Step } from '@/game'
 import type { MatchEvent, MatchView } from '@/play/match-view'
-import { createLimiter } from '@/server/account/limits'
+import { winRates } from '@/play/rewards'
 import { getDatabase, transact } from '@/server/db/client'
-import { matches } from '@/server/db/schema'
+import { matches, wallets } from '@/server/db/schema'
 import { createMatch, databaseNow, lockMatch, recordEvents } from '@/server/match/store'
 import { seeded } from '../game/yardimci'
 import { expectSynced, newPair, playTurn, readMatch, record, seatAt, seatedAt, table } from './masa'
-import { lastCode, texts } from './yardimci'
+import { signIn } from './yardimci'
 
 // Kabul senaryoları. Ali Türkçe ve A koltuğunda, Vera Rusça ve B koltuğundadır. Her test kendi iki hesabını açar.
 test.describe.configure({ timeout: 120_000 })
@@ -29,8 +29,8 @@ const beforeHit: MatchEvent[] = [
 const afterHit: MatchEvent[] = [...beforeHit, { type: 'turn', player: 'B', steps: [step(1, 5, 4), step(12, 15, 3)] }]
 
 const endings = {
-  tr: { normal: 'Normal bitiş · 1 puan', mars: 'Mars · 2 puan', katmerli: 'Katmerli mars · 3 puan' },
-  ru: { normal: 'Обычный финал · 1 очко', mars: 'Марс · 2 очка', katmerli: 'Кокс · 3 очка' },
+  tr: { normal: 'Normal bitiş', mars: 'Mars', katmerli: 'Katmerli mars' },
+  ru: { normal: 'Обычный финал', mars: 'Марс', katmerli: 'Кокс' },
 }
 
 /** Oyunun ortasını sunucunun yazma yolundan, belirli zarlarla geçer. İki taraftan biri 11 pulunu toplayınca durur. */
@@ -71,9 +71,8 @@ test('biri Türkçe, diğeri Rusça iki oyuncu maçı açılıştan sonuca kadar
     const { player } = match.state
     const [own, rival] = player === 'A' ? [ali, vera] : [vera, ali]
     const [ownText, rivalText] = player === 'A' ? [table.tr, table.ru] : [table.ru, table.tr]
-    // Süre, sırası gelenin alt satırında ve rakibinin üst satırındadır.
-    await expect(own.locator('main section').getByRole('timer')).toBeVisible({ timeout: 15_000 })
-    await expect(rival.locator('main header').getByRole('timer')).toBeVisible({ timeout: 15_000 })
+    // Süre iki ekranda da tek yerde, sıranın kimde olduğunu yazan satırdadır.
+    for (const page of [own, rival]) await expect(page.locator('main section').getByRole('timer')).toBeVisible({ timeout: 15_000 })
     let revision = match.revision
     if (match.state.phase === 'roll') {
       await own.getByRole('button', { name: ownText.roll, disabled: false }).click({ timeout: 20_000 })
@@ -111,14 +110,20 @@ test('biri Türkçe, diğeri Rusça iki oyuncu maçı açılıştan sonuca kadar
   const { winner, kind } = ending!
   await expect(ali.getByRole('heading', { name: winner === 'A' ? table.tr.won : table.tr.lost })).toBeVisible()
   await expect(vera.getByRole('heading', { name: winner === 'B' ? table.ru.won : table.ru.lost })).toBeVisible()
-  await expect(status(ali)).toContainText(endings.tr[kind])
-  await expect(status(vera)).toContainText(endings.ru[kind])
+  // Son zarın sonucu önce yazılır. Altın yalnız kazananın satırındadır.
+  const { scores } = (await readMatch(ali, id)).match
+  const gold = winRates[kind].gold
+  expect(scores).toEqual({ A: { points: expect.any(Number), gold: winner === 'A' ? gold : 0 }, B: { points: expect.any(Number), gold: winner === 'B' ? gold : 0 } })
+  await expect(status(ali)).toHaveText(new RegExp(`(^|\\. )${endings.tr[kind]} · ${scores.A.points} puan${winner === 'A' ? ` · ${gold} altın` : ''}$`))
+  await expect(status(vera)).toHaveText(new RegExp(`(^|\\. )${endings.ru[kind]} · ${scores.B.points} очк(о|а|ов)${winner === 'B' ? ` · ${gold} монет[аы]?` : ''}$`))
   // Taç iki ekranda da aynı oyuncunun adındadır.
   await expect(ali.locator(winner === 'A' ? 'main section' : 'main header').getByRole('img', { name: 'Kazanan' })).toBeVisible()
   await expect(vera.locator(winner === 'B' ? 'main section' : 'main header').getByRole('img', { name: 'Победитель' })).toBeVisible()
 
   await ali.getByRole('button', { name: table.tr.lobby }).click()
   await ali.getByRole('button', { name: new RegExp(`^${people[0].name}`) }).click()
+  await expect(ali.getByText(`${scores.A.points.toLocaleString('tr')}`, { exact: true }).first()).toBeVisible({ timeout: 15_000 })
+  await ali.getByRole('tab', { name: 'Maçlar' }).click()
   await expect(ali.getByText(`1 maç · ${winner === 'A' ? 1 : 0} galibiyet`)).toBeVisible({ timeout: 15_000 })
   await expect(ali.getByRole('listitem').filter({ hasText: people[1].name })).toHaveCount(1)
   await vera.context().close()
@@ -170,14 +175,14 @@ test('teslim onayla biter, rövanş ancak iki taraf isteyince açılır', async 
   await vera.getByRole('button', { name: 'Меню партии' }).click()
   await vera.getByRole('dialog', { name: 'Меню партии' }).getByRole('button', { name: 'Сдаться' }).click()
   const question = vera.getByRole('dialog', { name: 'Сдаться?' })
-  await expect(question.getByText('Победит соперник. Вы не сняли ни одной шашки, это марс, 2 очка.')).toBeVisible()
+  await expect(question.getByText('Победит соперник. Вы не сняли ни одной шашки, это марс.')).toBeVisible()
   expect((await readMatch(ali, id)).match.ending).toBeNull()
   await question.getByRole('button', { name: 'Сдаться' }).click()
 
   await expect(vera.getByRole('heading', { name: table.ru.lost })).toBeVisible({ timeout: 15_000 })
-  await expect(status(vera)).toContainText('Вы сдались. Марс · 2 очка')
+  await expect(status(vera)).toContainText('Вы сдались. Марс · Партия короткая, без наград')
   await expect(ali.getByRole('heading', { name: table.tr.won })).toBeVisible({ timeout: 15_000 })
-  await expect(status(ali)).toContainText('Rakibin teslim oldu. Mars · 2 puan')
+  await expect(status(ali)).toContainText('Rakibin teslim oldu. Mars · Kısa maç, ödül yok')
 
   await ali.getByRole('button', { name: 'Rövanş', exact: true }).click()
   await expect(ali.getByRole('button', { name: 'Yanıt bekleniyor…' })).toBeDisabled()
@@ -199,18 +204,16 @@ test('süre iki ekranda işler, dolunca sunucu maçı bitirir', async ({ page: a
   const vera = await openVera(browser)
   const id = await seatAt([ali, vera], await newPair(ali, vera), afterHit)
   await getDatabase().update(matches).set({ deadlineAt: sql`clock_timestamp() + interval '9 seconds'` }).where(eq(matches.id, id))
-  const seconds = async (page: Page, part: string) => Number((await page.locator(`main ${part}`).getByRole('timer').innerText()).split(':')[1])
+  const seconds = async (page: Page) => Number((await page.getByRole('timer').innerText()).split(':')[1])
   // Bekleyen ekran iki saniyede bir sorar, sırası gelen ekran öne gelince.
   await ali.evaluate(() => window.dispatchEvent(new Event('focus')))
-  for (const [page, part] of [[ali, 'section'], [vera, 'header']] as const) {
-    await expect(page.locator(`main ${part}`).getByRole('timer')).toHaveAttribute('data-az', 'true', { timeout: 8_000 })
-  }
-  const [own, seen] = await Promise.all([seconds(ali, 'section'), seconds(vera, 'header')])
+  for (const page of [ali, vera]) await expect(page.getByRole('timer')).toHaveAttribute('data-az', 'true', { timeout: 8_000 })
+  const [own, seen] = await Promise.all([seconds(ali), seconds(vera)])
   expect(Math.abs(own - seen)).toBeLessThanOrEqual(1)
   await expect(ali.getByRole('heading', { name: table.tr.lost })).toBeVisible({ timeout: 25_000 })
-  await expect(status(ali)).toContainText('Süren doldu. Mars · 2 puan')
+  await expect(status(ali)).toContainText('Süren doldu. Mars · Kısa maç, ödül yok')
   await expect(vera.getByRole('heading', { name: table.ru.won })).toBeVisible({ timeout: 25_000 })
-  await expect(status(vera)).toContainText('У соперника вышло время. Марс · 2 очка')
+  await expect(status(vera)).toContainText('У соперника вышло время. Марс · Партия короткая, без наград')
   expect((await readMatch(vera, id)).match).toMatchObject({ ending: { winner: 'B', reason: 'timeout' }, remainingMs: null })
   await expect(ali.getByRole('timer')).toHaveCount(0)
   await vera.context().close()
@@ -230,11 +233,12 @@ test('geçmişte yalnız kendi biten maçları sayfa sayfa durur, dil değişinc
   }
   const rows = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
   await Promise.all([ali.goto('/profil'), vera.goto('/profil')])
+  await Promise.all([ali.getByRole('tab', { name: 'Maçlar' }).click(), vera.getByRole('tab', { name: 'Партии' }).click()])
   await expect(ali.getByText('12 maç · 7 galibiyet')).toBeVisible()
   await expect(vera.getByText('12 партий · 5 побед')).toBeVisible()
   await expect(rows(ali, b.name)).toHaveCount(10)
-  await expect(rows(ali, b.name).first()).toContainText('KazandınNormal, 1 puan · teslim')
-  await expect(rows(vera, a.name).first()).toContainText('ПоражениеОбычный финал, 1 очко · сдача')
+  await expect(rows(ali, b.name).first()).toContainText('KazandınNormal · teslim')
+  await expect(rows(vera, a.name).first()).toContainText('ПоражениеОбычный финал · сдача')
   await ali.getByRole('button', { name: 'Daha fazla göster' }).click()
   await expect(rows(ali, b.name)).toHaveCount(12)
   await expect(rows(ali, b.name).last()).toContainText('Kaybettin')
@@ -248,21 +252,12 @@ test('oturumu kapanan oyuncu girişten sonra aynı maça döner, lobiye çıkmak
   const vera = await openVera(browser)
   const [a, b] = await newPair(ali, vera)
   const id = await seatAt([ali, vera], [a, b], beforeHit)
-  /** Kod yeniden isteme beklemesi yalnız burada, testin sınırında atlanır. */
-  async function signInAgain(page: Page) {
-    await createLimiter(getDatabase(), process.env.BETTER_AUTH_SECRET!).release({ name: 'kod-bekleme', max: 1, seconds: 60 }, a.email)
-    await page.getByLabel(texts.tr.email).fill(a.email)
-    await page.getByRole('button', { name: texts.tr.send }).click()
-    await expect(page.getByLabel(texts.tr.code)).toBeFocused()
-    await page.getByLabel(texts.tr.code).fill(lastCode(a.email))
-    await page.getByRole('button', { name: texts.tr.signIn, exact: true }).click()
-  }
   const lost = ali.getByText('Oturumun kapandı. Giriş yapınca kaldığın yerden devam edersin.')
   await expect(lost).toHaveCount(0)
   await ali.context().clearCookies()
   await expect(lost).toBeVisible({ timeout: 15_000 })
   expect(new URL(ali.url()).pathname).toBe(`/mac/${id}`)
-  await signInAgain(ali)
+  await signIn(ali, a.email)
   expect(await seatedAt(ali)).toBe(id)
   await expectSynced(id, [ali, vera], 30_000)
 
@@ -271,7 +266,7 @@ test('oturumu kapanan oyuncu girişten sonra aynı maça döner, lobiye çıkmak
   await phone.context().setExtraHTTPHeaders({ 'x-real-ip': '10.200.0.1' })
   await phone.goto('/')
   await expect(phone.getByText('Oturumun kapandı.')).toHaveCount(0)
-  await signInAgain(phone)
+  await signIn(phone, a.email)
   expect(await seatedAt(phone)).toBe(id)
 
   await phone.getByRole('button', { name: 'Maç menüsü' }).click()
@@ -289,4 +284,35 @@ test('canlı sitede deneme sayfası ve deneme düğmesi yoktur', async ({ reques
   for (const page of ['mac', 'oyun', 'masa', 'lobi', 'profil', 'posta', 'giris', 'ses', 'marka', 'gecis']) {
     expect((await request.get(`/onizleme/${page}`)).status(), page).toBe(404)
   }
+})
+
+test('ikram altınla söylenir, iki masada da maç boyunca durur', async ({ page: ali, browser }) => {
+  const vera = await openVera(browser)
+  const people = await newPair(ali, vera)
+  await getDatabase().insert(wallets).values({ userId: people[0].id, gold: 45 })
+  const id = await seatAt([ali, vera], people, [{ type: 'opening', dice: { A: 6, B: 4 } }])
+  const order = async (item: string, price: number) => {
+    await ali.getByRole('button', { name: 'Masaya ikram söyle' }).click()
+    const menu = ali.getByRole('dialog', { name: 'Masaya ikram söyle' })
+    await menu.getByRole('button', { name: `${item}, ${price} altın` }).click()
+    await menu.getByRole('button', { name: `${item} söyle, ${price} altın` }).click()
+    await expect(menu).toHaveCount(0)
+  }
+  await order('Baklava', 30)
+  await expect(ali.getByText('Baklava masada')).toBeVisible()
+  await expect(vera.getByText('Соперник заказал: Пахлава')).toBeVisible({ timeout: 15_000 })
+  await order('Çay', 10)
+  const treats = [{ seat: 'A', slot: 0, item: 'baklava' }, { seat: 'A', slot: 1, item: 'cay' }]
+  for (const page of [ali, vera]) expect((await readMatch(page, id)).match).toMatchObject({ revision: 1, treats })
+
+  // Kalan 5 altın hiçbir ikrama yetmez. Yenilenen sayfada masa ve altın aynıdır.
+  await ali.reload()
+  await expect(ali.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
+  await ali.getByRole('button', { name: 'Masaya ikram söyle' }).click()
+  const menu = ali.getByRole('dialog', { name: 'Masaya ikram söyle' })
+  await expect(menu.getByText('Söylenen 2/3')).toBeVisible()
+  await expect(menu.getByText('5 altın', { exact: true })).toBeVisible()
+  await expect(menu.getByRole('button', { name: /söyle,/ })).toBeDisabled()
+  expect(await getDatabase().select({ gold: wallets.gold }).from(wallets).where(eq(wallets.userId, people[0].id))).toEqual([{ gold: 5 }])
+  await vera.context().close()
 })

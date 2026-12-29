@@ -6,11 +6,11 @@ import { LobbyScreen } from '@/ui/lobby/lobby-screen'
 import { LocalMatch } from '../oyun/local-match'
 
 const nothing = () => {}
-const players = { A: { name: 'Işıl Щукина', avatar: 'tilki' }, B: { name: 'Kaptan Барбаросса', avatar: 'kaptan' } } as const
+const players = { A: { name: 'Işıl Щукина', avatar: 'tilki', frame: null, effect: null }, B: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: null, effect: null } } as const
 
 /** Yalnız geliştirmede açılan lobiden maça geçiş. Gerçek eşleşme aynı iki ekranı sunucuyla bağlar. */
 export default function TransitionPreview() {
   const [found, setFound] = useState(false)
   if (found) return <LocalMatch start={initialState} script={[]} delay={0} initialSeat="A" players={players} />
-  return <LobbyScreen player={players.A} onQuickMatch={() => setFound(true)} onPlayFriend={nothing} onOpenProfile={nothing} />
+  return <LobbyScreen player={players.A} gold={0} onQuickMatch={() => setFound(true)} onPlayFriend={nothing} onOpenProfile={nothing} />
 }

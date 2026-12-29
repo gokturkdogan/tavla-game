@@ -190,7 +190,7 @@ test('toplanan son pul eli bitirir, yeni el açılıştan başlar', async ({ pag
   await button(page, 'Topla').click()
   await button(page, 'Hamleyi onayla').click()
   await expect(page.getByRole('heading', { name: 'Beyaz kazandı' })).toBeVisible()
-  await expect(status(page)).toContainText('Mars · 2 puan')
+  await expect(status(page)).toHaveText(/ geldi\. Mars$/)
   await button(page, 'Tekrar oyna').click()
   await expect(status(page)).toHaveText('Büyük zar atan başlar')
   await expect(pips(page, 'Beyaz')).toHaveText('Beyaz167 adım')

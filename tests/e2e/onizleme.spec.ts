@@ -6,8 +6,9 @@ for (const locale of ['tr-TR', 'ru-RU']) {
     test.use({ locale })
 
     const lobby = ['lobi', 'mac', 'arama', 'oda', 'kodsuz', 'davet', 'aciliyor', 'arkadas'].map(screen => `/onizleme/lobi?ekran=${screen}`)
+    const profile = ['bolum=dukkan', 'bolum=siralama', 'bolum=maclar', 'bolum=ayarlar', 'ekran=kur'].map(query => `/onizleme/profil?${query}`)
     // Lobinin en uzun hatası açıklamanın yerine geçince de düğmeler yerinde kalmalı.
-    for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/lobi?ekran=arkadas&hata=davetBitti', '/onizleme/profil']) {
+    for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/lobi?ekran=arkadas&hata=davetBitti', ...profile]) {
       test(`${path} her boyutta sığar, görseller yüklenir`, async ({ page }) => {
         const problems: string[] = []
         page.on('pageerror', error => problems.push(error.message))
@@ -19,7 +20,7 @@ for (const locale of ['tr-TR', 'ru-RU']) {
         await page.goto(path)
         await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(0, 2))
         expect(await missingImages(page)).toEqual([])
-        for (const size of screenSizes) await (path === '/onizleme/profil' ? expectReachable : expectFits)(page, size)
+        for (const size of screenSizes) await (path.startsWith('/onizleme/profil') ? expectReachable : expectFits)(page, size)
         expect(problems).toEqual([])
       })
     }
@@ -27,30 +28,46 @@ for (const locale of ['tr-TR', 'ru-RU']) {
 }
 
 const codeStep = [
-  { locale: 'tr-TR', send: 'Kodu gönder', title: 'Kodu yaz', enter: 'Giriş yap', wrong: /^Bu kod geçerli değil/ },
-  { locale: 'ru-RU', send: 'Получить код', title: 'Введите код', enter: 'Войти', wrong: /^Код не подошёл/ },
+  { locale: 'tr-TR', register: 'Kayıt ol', send: 'Kodu gönder', title: 'Kodu ve şifreni yaz', password: 'Şifren', finish: 'Kaydı tamamla', wrong: /^Bu kod geçerli değil/, enter: 'Giriş yap', refused: /^E-posta veya şifre yanlış/ },
+  { locale: 'ru-RU', register: 'Регистрация', send: 'Получить код', title: 'Код и пароль', password: 'Пароль', finish: 'Создать аккаунт', wrong: /^Код не подошёл/, enter: 'Войти', refused: /^Неверная почта или пароль/ },
 ]
-for (const { locale, send, title, enter, wrong } of codeStep) {
-  test.describe(`kod adımı ${locale}`, () => {
+for (const { locale, register, send, title, password, finish, wrong, enter, refused } of codeStep) {
+  test.describe(`giriş adımları ${locale}`, () => {
     test.use({ locale })
 
     for (const [address, expectLayout] of [
       ['ayse.yilmaz@example.com', expectFits],
       ['cok.uzun.bir.eposta.adresi.olan.oyuncu@posta.example.com', expectReachable],
-    ] as const) test(`${address} ve hata her boyutta sığar, doğru kod girişi bitirir`, async ({ page }) => {
+    ] as const) test(`${address} ile kayıt her boyutta sığar, doğru kod ve şifre girişi bitirir`, async ({ page }) => {
       await page.goto('/onizleme/giris')
+      await page.getByRole('button', { name: register }).click()
       await page.getByRole('textbox').fill(address)
+      for (const size of screenSizes) await expectFits(page, size)
       await page.getByRole('button', { name: send }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
-      const code = page.getByRole('textbox')
+      const code = page.locator('input[name=kod]')
       await expect(code).toHaveAttribute('inputmode', 'numeric')
       await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+      await page.getByLabel(password, { exact: true }).fill('sedef-masa')
       await code.fill('000000')
-      await page.getByRole('button', { name: enter }).click()
+      await page.getByRole('button', { name: finish }).click()
       await expect(code).toHaveAccessibleDescription(wrong)
       for (const size of screenSizes) await expectLayout(page, size)
       await code.fill('123456')
-      await page.getByRole('button', { name: enter }).click()
+      await page.getByRole('button', { name: finish }).click()
+      await expect(page.getByRole('status')).toHaveText('Giriş tamam')
+    })
+
+    test('şifre hatası her boyutta okunur, doğru şifre girişi bitirir', async ({ page }) => {
+      await page.goto('/onizleme/giris')
+      await page.getByRole('textbox').first().fill('ayse.yilmaz@example.com')
+      const secret = page.getByLabel(password, { exact: true })
+      await secret.fill('yanlis')
+      await page.getByRole('button', { name: enter, exact: true }).click()
+      await expect(secret).toHaveAccessibleDescription(refused)
+      for (const size of screenSizes) await expectReachable(page, size)
+      await secret.fill('sedef-masa')
+      await page.getByRole('button', { name: enter, exact: true }).click()
       await expect(page.getByRole('status')).toHaveText('Giriş tamam')
     })
   })
@@ -61,13 +78,13 @@ test.describe('dil değişimi', () => {
 
   test('yazılan e-postayı ve görünen hatayı korur', async ({ page }) => {
     await page.goto('/onizleme/giris')
-    await page.getByRole('button', { name: 'Kodu gönder' }).click()
-    const email = page.getByRole('textbox')
+    await page.getByRole('button', { name: 'Giriş yap' }).click()
+    const email = page.locator('input[name=email]')
     await expect(email).toBeFocused()
     await expect(email).toHaveAccessibleDescription('E-posta adresini yaz.')
 
     await email.fill('ışıl@')
-    await page.getByRole('button', { name: 'Kodu gönder' }).click()
+    await page.getByRole('button', { name: 'Giriş yap' }).click()
     await page.getByRole('button', { name: 'Русский' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Садитесь за доску')
     await expect(email).toHaveValue('ışıl@')

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { applyAction, initialState, legalTurns, type Action, type GameState } from '@/game'
 import type { MatchEvent, MatchView } from '@/play/match-view'
 import { latest, MAX_FRAMES, receive, settle, skip, startPlayback, type Playback } from '@/play/playback'
+import { addGains, gainsOf, noScores, type Scores } from '@/play/rewards'
 import { seeded } from '../game/yardimci'
 
 /** Sunucunun maçı: her sürümün görüntüsü ve onu doğuran olay. */
@@ -20,7 +21,8 @@ function record(seed: number, length: number): { view: (revision: number) => Mat
     events.push(event)
     states.push(result.state)
   }
-  const player = { name: 'x', avatar: 'nazar' } as unknown as MatchView['players']['A']
+  const player = { name: 'x', avatar: 'nazar', frame: null, effect: null } as const
+  const scores = events.reduce<Scores[]>((all, event, index) => [...all, addGains(all[index]!, gainsOf(states[index]!, event, states[index + 1]!, index + 1))], [noScores])
   return {
     view(revision) {
       const at = events.slice(0, revision).findLastIndex(event => event.type !== 'turn')
@@ -30,7 +32,7 @@ function record(seed: number, length: number): { view: (revision: number) => Mat
         roll: !thrown || thrown.type === 'turn' ? null
           : thrown.type === 'opening' ? { id: at + 1, dice: [thrown.dice.A, thrown.dice.B], colors: ['A', 'B'] }
             : { id: at + 1, dice: thrown.dice, colors: [thrown.player, thrown.player] },
-        players: { A: player, B: player },
+        players: { A: player, B: player }, scores: scores[revision]!, treats: [],
       }
     },
     since: (revision, to) => events.slice(revision, to),
@@ -50,6 +52,23 @@ describe('kaydedilmiş sonucu oynatma', () => {
     playback = settle(playback)
     expect(playback.shown).toMatchObject(view(4))
     expect(settle(playback)).toMatchObject({ moving: false, still: false })
+  })
+
+  it('her kare kendi kazancını ve o ana kadarki puanı taşır', () => {
+    for (let revision = 2; revision + 2 <= 40; revision += 2) {
+      const { shown, next } = receive(rested(revision), view(revision + 2), since(revision, revision + 2))
+      const frames = [shown, ...next]
+      expect(frames.map(({ scores }) => scores)).toEqual([view(revision + 1).scores, view(revision + 2).scores])
+      expect(frames.reduce((scores, { gains = [] }) => addGains(scores, gains), view(revision).scores)).toEqual(view(revision + 2).scores)
+    }
+  })
+
+  it('kendi komutunun olaysız yanıtında kazanç gösterilir, hamle yeniden oynatılmaz', () => {
+    for (let revision = 2; revision < 40; revision++) {
+      const { shown } = receive(rested(revision), view(revision + 1))
+      expect(shown.path).toBeUndefined()
+      expect(addGains(view(revision).scores, shown.gains!)).toEqual(view(revision + 1).scores)
+    }
   })
 
   it('eski ve yinelenen sürümü atar', () => {

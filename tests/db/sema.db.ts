@@ -60,6 +60,12 @@ describe('uygulama rolü', () => {
     ['makbuz değiştirme', 'update command_receipts set result_revision = 0'],
     ['koltuk değiştirme', "update match_players set seat = 'A'"],
     ['maç silme', 'delete from matches'],
+    ['cüzdan silme', 'delete from wallets'],
+    ['maç kazancı silme', 'delete from match_scores'],
+    ['ürün değiştirme', "update owned_items set item_id = 'ejder'"],
+    ['ürün silme', 'delete from owned_items'],
+    ['ikram değiştirme', 'update match_treats set slot = 0'],
+    ['ikram silme', 'delete from match_treats'],
     ['migration geçmişini okuma', 'select * from drizzle.__drizzle_migrations'],
   ])('%s reddedilir', async (_, statement) => {
     expect(await rejection(db.app.execute(sql.raw(statement)))).toBe('42501')

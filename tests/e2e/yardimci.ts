@@ -48,6 +48,8 @@ async function expectNoClipping(page: Page, size: { width: number; height: numbe
 
 export const missingImages = (page: Page) => page.evaluate(async () => {
   const images = [...document.images]
+  // Ekranın altındaki tembel görsel kaydırmadan inmez, burada hemen istenir.
+  for (const image of images) image.loading = 'eager'
   await Promise.all(images.map(image => image.decode().catch(() => {})))
   return images.filter(image => image.naturalWidth === 0).map(image => image.src)
 })

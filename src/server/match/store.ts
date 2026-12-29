@@ -3,8 +3,10 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { colors, encodeState, parseState, type Color, type WinKind } from '@/game'
 import { matchPolicy } from '@/match-policy'
 import type { MatchEvent } from '@/play/match-view'
+import { gainsOf, type Gain } from '@/play/rewards'
 import type { Database, Transaction } from '@/server/db/client'
 import { matchEvents, matches, matchPlayers, playerSlots } from '@/server/db/schema'
+import { payOut, recordGains } from './earnings'
 import { applyEvent, parseEvent, startPosition, type Position } from './events'
 
 export const points = { normal: 1, mars: 2, katmerli: 3 } as const satisfies Record<WinKind, number>
@@ -64,14 +66,16 @@ function nextDeadline(match: StoredMatch, { state, ending }: Position, now: Date
 }
 
 /**
- * Kilitli maça olayları işler. Olaylar, yeni durum, sürüm, son tarih, sonuç ve biten maçın yer kayıtları tek işlemde yazılır.
+ * Kilitli maça olayları işler. Olaylar, yeni durum, sürüm, son tarih, sonuç, kazançlar ve biten maçın yer kayıtları tek işlemde yazılır.
  * `now` kilit alındıktan sonraki `databaseNow` değeridir.
  */
 export async function recordEvents(tx: Transaction, match: StoredMatch, events: readonly MatchEvent[], now: Date): Promise<StoredMatch> {
   let position: Position = match
-  for (const event of events) {
+  const gains: Gain[] = []
+  for (const [index, event] of events.entries()) {
     const next = applyEvent(position, event)
     if (!next) throw new CorruptMatchError('Olay maçın durumuna uymuyor')
+    gains.push(...gainsOf(position.state, event, next.state, match.revision + index + 1))
     position = next
   }
   const { state, ending } = position
@@ -90,6 +94,8 @@ export async function recordEvents(tx: Transaction, match: StoredMatch, events: 
     }),
   }).where(and(eq(matches.id, match.id), eq(matches.revision, match.revision))).returning({ id: matches.id })
   if (updated.length !== 1) throw new Error('Maç sürümü kilit altındayken değişti')
+  await recordGains(tx, match.id, gains)
+  if (ending) await payOut(tx, match.id, revision)
   return { id: match.id, state, ending, revision, deadlineAt }
 }
 

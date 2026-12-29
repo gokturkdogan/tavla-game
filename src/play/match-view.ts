@@ -1,10 +1,16 @@
-import type { AvatarId } from '@/avatars'
 import type { Action, Color, Dice, GameState, WinKind } from '@/game'
+import type { Look, TreatId } from '@/shop'
+import type { Score, Scores } from './rewards'
 
 /** Tahta dışı bitiş. `player` kaybeden taraftır, `kind` rakibin kazandığı puanı belirler. */
 export type EndEvent = { readonly type: 'resign' | 'timeout'; readonly player: Color; readonly kind: WinKind }
 export type MatchEvent = Action | EndEvent
 export type Ending = { readonly winner: Color; readonly kind: WinKind; readonly reason: 'board' | EndEvent['type'] }
+
+/** Masada adıyla ve görünüşüyle tanınan oyuncu. */
+export type Player = Look & { readonly name: string }
+/** Masaya konan ikram. `slot` oyuncunun kendi tarafındaki yeridir. */
+export type Treat = { readonly seat: Color; readonly slot: number; readonly item: TreatId }
 
 /** Katılımcının gördüğü maç. Kullanıcı kimliği ve e-posta taşımaz. */
 export type MatchView = {
@@ -20,11 +26,16 @@ export type MatchView = {
   /** Sıradaki oyuncunun kalan süresi. Cihaz saatine güvenmemek için son tarih değil süre gider. */
   readonly remainingMs: number | null
   readonly seat: Color
-  readonly players: Readonly<Record<Color, { readonly name: string; readonly avatar: AvatarId }>>
+  readonly players: Readonly<Record<Color, Player>>
+  /** Koltukların bu maçta kazandıkları. */
+  readonly scores: Scores
+  /** Konma sırasıyla. Yalnız artar, maçın sürümünü değiştirmez. */
+  readonly treats: readonly Treat[]
 }
 
 /**
- * `GET /api/matches/{id}?after=N` yanıtı. Değişiklik yoksa yalnız sürüm ve süre gelir.
+ * `GET /api/matches/{id}?after=N&ikram=K` yanıtı. Değişiklik yoksa yalnız sürüm ve süre gelir.
+ * `treats` masaya yalnız yeni ikram konduysa, `match` olmadan gelir.
  * `events`, N'den sonraki olaylardır. Çok geride kalan ekrana gönderilmez, o son durumu doğrudan gösterir.
  */
 export type MatchNews = {
@@ -32,8 +43,12 @@ export type MatchNews = {
   readonly remainingMs: number | null
   readonly match?: MatchView
   readonly events?: readonly MatchEvent[]
+  readonly treats?: readonly Treat[]
   readonly rematch?: Rematch
 }
+
+/** İkram siparişinin yanıtı: masadakiler ve oyuncuda kalan altın. */
+export type Serving = { readonly treats: readonly Treat[]; readonly gold: number }
 
 /** Biten maçın rövanş durumu. `gone`: rakip istemedi veya başka masaya geçti. */
 export type Rematch = {
@@ -51,7 +66,9 @@ export type PastMatch = {
   readonly kind: WinKind
   readonly points: number
   readonly reason: Ending['reason']
-  readonly rival: { readonly name: string; readonly avatar: AvatarId }
+  readonly rival: Player
+  /** Oyuncunun bu maçta kazandığı. Ödüllerden önceki maçlarda ve çok kısa maçta null. */
+  readonly earned: Score | null
 }
 
 /** Biten maçların bir sayfası, yeniden eskiye. Toplamlar sayfadan bağımsızdır. `next` sonraki sayfayı açar. */

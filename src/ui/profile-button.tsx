@@ -1,18 +1,26 @@
-import type { AvatarId } from '@/avatars'
+import { odul } from '@/i18n/messages/odul'
 import { profil } from '@/i18n/messages/profil'
+import type { Player } from '@/play/match-view'
 import { Avatar } from './avatar'
-import { useText } from './locale-provider'
+import { Coin } from './coin'
+import { useLocale, useText } from './locale-provider'
+import { PlayerName } from './player-name'
 import styles from './profile-button.module.css'
+import { Spoken } from './spoken'
 
-export type Player = { readonly name: string; readonly avatar: AvatarId }
-
-/** Üst çubuktaki oyuncu. Dar ekranda yalnız avatar görünür, erişilebilir adı değişmez. */
-export function ProfileButton({ player, onClick }: { player: Player; onClick: () => void }) {
+/** Üst çubuktaki oyuncu ve altını. Dar ekranda ad görünmez, erişilebilir ad değişmez. */
+export function ProfileButton({ player, gold, onClick }: { player: Player; gold: number; onClick: () => void }) {
   const t = useText(profil)
+  const o = useText(odul)
+  const { locale } = useLocale()
   return (
-    <button type="button" className={styles.profile} aria-label={t('ac', { ad: player.name })} onClick={onClick}>
-      <span className={styles.name}>{player.name}</span>
-      <Avatar id={player.avatar} name="" size={44} />
+    <button type="button" className={styles.profile} onClick={onClick}>
+      <Spoken>{t('ac', { ad: player.name })}, {o('altin', { sayi: gold })}</Spoken>
+      <span className={styles.name} aria-hidden="true"><PlayerName name={player.name} effect={player.effect} /></span>
+      <span className={styles.face} aria-hidden="true">
+        <Avatar id={player.avatar} name="" size={44} frame={player.frame} />
+        <span className={styles.gold}><Coin />{new Intl.NumberFormat(locale).format(gold)}</span>
+      </span>
     </button>
   )
 }

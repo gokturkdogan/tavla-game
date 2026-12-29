@@ -60,14 +60,15 @@ test.describe('desteklenmeyen dil', () => {
 test.describe('betik yüklenmeden', () => {
   test.use({ locale: 'tr-TR', javaScriptEnabled: false })
 
-  test('gönderilen form e-postayı adrese yazmaz', async ({ page }) => {
+  test('gönderilen form e-postayı ve şifreyi adrese yazmaz', async ({ page }) => {
     await page.goto('/')
     await page.getByLabel('E-posta adresin').fill('oyuncu@example.test')
+    await page.getByLabel('Şifren', { exact: true }).fill('gizli-deger')
     const sent = page.waitForRequest(request => request.isNavigationRequest() && request.method() === 'POST')
-    await page.getByRole('button', { name: 'Kodu gönder' }).click()
+    await page.getByRole('button', { name: 'Giriş yap' }).click()
     await sent
     await page.waitForLoadState()
-    expect(page.url()).not.toContain('oyuncu')
+    expect(page.url()).not.toMatch(/oyuncu|gizli/)
   })
 })
 

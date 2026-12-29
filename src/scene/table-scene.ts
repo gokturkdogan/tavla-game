@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, AmbientLight, CylinderGeometry, DirectionalLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  AdditiveBlending, AmbientLight, CylinderGeometry, DirectionalLight, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
   NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
   Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three'
@@ -14,10 +14,16 @@ import { studioEnvironment } from './environment'
 import { CHECKER, landing, outer, placeCheckers, spotCenter, TABLE, type Badge, type Spot } from './layout'
 import { MarkLayer, noMarks, type Marks } from './marks'
 import { boardsBetween } from '@/play/path'
+import type { Treat } from '@/play/match-view'
+import type { Gain } from '@/play/rewards'
 import { createPicker } from './picking'
 import { createQuality, levels } from './quality'
+import { coinGeometry } from './reward-models'
+import { RewardLayer } from './rewards'
 import { buildTable } from './table'
-import { badgeTexture, feltTextures, glintTexture, pearlTexture, shadowTexture, woodTextures } from './textures'
+import { badgeTexture, feltTextures, glintTexture, pearlTexture, shadowTexture, steamTexture, woodTextures } from './textures'
+import { finishes, treatMaterials } from './treat-models'
+import { arrangements, treatCorners, TreatLayer, type Arrangement } from './treats'
 
 export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number; level: number }
 /** Sonuç bilinmiyorken zarlar bu renklerle havada döner. */
@@ -41,6 +47,10 @@ export type TableScene = {
   setFrame: (frame: Frame, view: View) => void
   /** Masa lobideki görselin yerinden kendi yerine süzülür. Kutu pencereye göredir. */
   enter: (from: PictureBox) => void
+  /** Tahtanın yanındaki ikramlar. `drop` ise yeni gelenler yukarıdan iner, değilse yerinde belirir. */
+  setTreats: (treats: readonly Treat[], viewer: Side, drop: boolean) => void
+  /** Kazanılan puan ve altın masanın üstünde bir kez belirir. */
+  reward: (gains: readonly Gain[], viewer: Side) => void
   /** El bitince pirinç üzerinde bir kez dolaşan ışık. */
   glint: () => void
   /** Son çizimin maliyeti. `frames` boşta artmamalıdır. */
@@ -62,6 +72,10 @@ const BAND = { narrow: 2.6, tilt: 0.35 }
 const quality = createQuality()
 /** Pirincin durağan parlaklığı. */
 const SHINE = 0.85
+/** Kazanç yazısının rakam boyu: sahnede en az ve ekranda en az bu kadar CSS pikseli. */
+const LABEL = { units: 1.35, pixels: 30, most: 2.3 }
+/** Gölgenin kapladığı alan. İkram gelince tahtanın yanına da uzanır. */
+const SHADOW = { table: { left: -11, right: 11, top: 10, bottom: -10 }, treats: { left: -12.5, right: 12.5, top: 12, bottom: -12 } }
 
 /**
  * Masayı verilen canvas'a kurar. Çizim yalnız bir şey değişince yapılır, React durumuna dokunmaz.
@@ -170,6 +184,20 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   }, onContact)
   const picker = own(createPicker())
 
+  const finish = treatMaterials()
+  Object.values(finish).forEach(own)
+  const steam = own(steamTexture())
+  const treats = new TreatLayer(scene, {
+    materials: finish, steam, own,
+    shade: { geometry: floor, material: own(new MeshBasicMaterial({ color: '#01090a', map: contact, transparent: true, opacity: 0.6, depthWrite: false })) },
+  }, onContact)
+  const prize = {
+    // Saydam sırada ama derinlik yazarak çizilir: sayı rozetlerinin üstüne gelir, kendi içinde doğru örtüşür.
+    label: own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.15, transparent: true, envMapIntensity: 1.1 })),
+    coin: own(new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.9, envMapIntensity: 1.3 })),
+  }
+  const rewards = new RewardLayer(scene, { ...prize, own }, onContact)
+
   // Pirinç rengi ışık bandı, yalnız el bitince görünür. Boştayken çizim çağrısı eklemez.
   const band = own(glintTexture())
   band.matrixAutoUpdate = false
@@ -183,7 +211,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   const key = new DirectionalLight('#fff0da', 3)
   key.position.set(-8, 15, -7)
   key.castShadow = true
-  Object.assign(key.shadow.camera, { left: -11, right: 11, top: 10, bottom: -10, near: 4, far: 34 })
+  Object.assign(key.shadow.camera, { ...SHADOW.table, near: 4, far: 34 })
   key.shadow.bias = -0.0004
   key.shadow.normalBias = 0.018
   setShadow()
@@ -235,6 +263,10 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       nextRoll = null
     }
     dice.update(now)
+    if (treats.moving) {
+      treats.update(now)
+      aim(now)
+    }
     const { marks: wanted, player, hover } = marked
     const resting = !pulls.moving && !dice.rolling && shown.length > 0
     marks.show(resting ? wanted : noMarks, hover, pulls.dragged, spot => pulls.top(player, spot), spot => landing(shown.at(-1)!, viewer, player, spot))
@@ -243,11 +275,12 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   /** Masadan bağımsız ışık ve kamera hareketleri. Sürüyorsa true. */
   function direct(now: number): boolean {
     if (entry && frame) {
-      const t = Math.min(1, (now - entry.start) / ENTER_MS)
-      glideCamera(camera, frame, look, entry.from, t * t * t * (t * (6 * t - 15) + 10))
-      sizeBadges()
-      if (t === 1) entry = null
+      const over = now - entry.start >= ENTER_MS
+      aim(now)
+      if (over) entry = null
     }
+    if (treats.steaming) treats.steam(now)
+    if (rewards.moving) rewards.update(now, camera)
     if (glintStart !== null) {
       const t = Math.min(1, (now - glintStart) / GLINT_MS)
       brass.envMapRotation.y = t === 1 ? 0 : t * t * (3 - 2 * t) * 2 * Math.PI
@@ -257,7 +290,26 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       sweep.visible = t < 1
       if (t === 1) glintStart = null
     }
-    return entry !== null || glintStart !== null
+    return entry !== null || glintStart !== null || treats.steaming || rewards.moving
+  }
+
+  /** Kadrajı masaya ve yanındaki ikramlara göre kurar. */
+  function aim(now: number) {
+    if (!frame) return
+    if (entry) {
+      const t = Math.min(1, (now - entry.start) / ENTER_MS)
+      const progress = t * t * t * (t * (6 * t - 15) + 10)
+      glideCamera(camera, frame, look, entry.from, progress, treats.corners(now, progress))
+    } else frameCamera(camera, frame, look, treats.corners(now))
+    sizeBadges()
+  }
+
+  /** Altı yerin tamamı doluyken masayı daha büyük bırakan diziliş. Yalnız ekrana bağlıdır, ikram eklendikçe yer değiştirmez. */
+  function arrangementOf(next: Frame): Arrangement {
+    const full = (['A', 'B'] as const).flatMap(seat => [0, 1, 2].map(slot => ({ treat: { seat, slot }, weight: 1 })))
+    const probe = new PerspectiveCamera()
+    const [row, column] = arrangements.map(arrangement => frameCamera(probe, next, look, treatCorners(viewer, full, arrangement)))
+    return row! <= column! ? 'sira' : 'yan'
   }
 
   /** Gölge haritası küçülünce kenarın yumuşaklığı sahnede aynı genişlikte kalır. */
@@ -278,7 +330,18 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   /** Zar, el sonu ışığı ve yığın rozeti de masa açılırken bir kez çizilir. Yoksa gölgelendiricileri oyun sırasında derlenir ve hareket takılır. */
   function warm() {
     const badge = new Sprite(badgeMaterial(6))
-    scene.add(badge)
+    // İkram ve kazanç malzemeleri de şimdi derlenir, ilk çay inerken kare atlanmaz.
+    const seed = coinGeometry()
+    const coins = new InstancedMesh(seed, prize.coin, 1)
+    const primer = new Group()
+    primer.add(
+      ...[...finishes.map(name => finish[name]), prize.label].map(material => Object.assign(new Mesh(seed, material), { castShadow: true, receiveShadow: true })),
+      coins,
+      new Sprite(own(new SpriteMaterial({ map: steam, transparent: true, depthWrite: false, toneMapped: false }))),
+    )
+    primer.scale.setScalar(0.01)
+    primer.traverse(object => { object.frustumCulled = false })
+    scene.add(badge, primer)
     const hidden: Object3D[] = []
     scene.traverse(object => { if (!object.visible) hidden.push(object) })
     for (const object of hidden) object.visible = true
@@ -288,19 +351,22 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       renderer.render(scene, camera)
     }
     for (const object of hidden) object.visible = false
-    scene.remove(badge)
+    scene.remove(badge, primer)
+    // Örnek dizisinin tamponunu geometri değil mesh bırakır.
+    coins.dispose()
+    seed.dispose()
   }
 
   const render = () => {
     request = 0
     if (!frame) return
-    const directing = direct(performance.now())
-    const active = pulls.moving || queue.length > 0 || nextRoll !== null || dice.rolling
+    const active = pulls.moving || queue.length > 0 || nextRoll !== null || dice.rolling || treats.moving
     if (active || stale) {
       stale = false
       advance(performance.now())
       renderer.shadowMap.needsUpdate = true
     }
+    const directing = direct(performance.now())
     renderer.info.reset()
     renderer.render(scene, camera)
     frames++
@@ -444,8 +510,11 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       frame = next
       look = view
       setSize(next)
-      frameCamera(camera, next, view)
-      sizeBadges()
+      const now = performance.now()
+      treats.arrange(arrangementOf(next), now)
+      aim(now)
+      // İkramların dizilişi değişmiş olabilir. Boş masanın gölgesi ekranla değişmez, yeniden çizilmez.
+      if (treats.count > 0) stale = true
       // Boyut değişince tuval silinir, boş kare görünmesin diye hemen çizilir.
       cancelAnimationFrame(request)
       if (first) warm()
@@ -458,6 +527,23 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       entry = { from: { ...from, left: from.left - box.left, top: from.top - box.top }, start: performance.now() }
       cancelAnimationFrame(request)
       render()
+    },
+
+    setTreats(next, from, drop) {
+      if (next.length === 0 && treats.count === 0) return
+      const now = performance.now()
+      treats.show(next, from, now, drop && !calm.matches)
+      Object.assign(key.shadow.camera, treats.count > 0 ? SHADOW.treats : SHADOW.table)
+      key.shadow.camera.updateProjectionMatrix()
+      aim(now)
+      change()
+    },
+
+    reward(gains, from) {
+      if (gains.length === 0 || calm.matches || !frame) return
+      const pixels = toPixels(camera, frame, 1, 0, 0).x - toPixels(camera, frame, 0, 0, 0).x
+      rewards.show(gains, from, Math.min(LABEL.most, Math.max(LABEL.units, LABEL.pixels / Math.max(1, pixels))), performance.now())
+      invalidate()
     },
 
     glint() {

@@ -3,31 +3,42 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { gecmis } from '@/i18n/messages/gecmis'
+import { odul } from '@/i18n/messages/odul'
 import { appendPage } from '@/play/history'
 import type { MatchHistory as History, PastMatch } from '@/play/match-view'
 import { call, signedOut, useFailureText, type Failure } from './api'
 import { Avatar } from './avatar'
 import { Button } from './button'
+import { Coin, PointStar } from './coin'
 import { useLocale, useText } from './locale-provider'
 import styles from './match-history.module.css'
+import { PlayerName } from './player-name'
 import { endSession } from './session-notes'
 
 const reasons = { resign: 'teslim', timeout: 'sure' } as const
 
-function Row({ match: { finishedAt, won, kind, points, reason, rival } }: { match: PastMatch }) {
+function Row({ match: { finishedAt, won, kind, reason, rival, earned } }: { match: PastMatch }) {
   const t = useText(gecmis)
+  const o = useText(odul)
   const { locale } = useLocale()
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(finishedAt))
   return (
     <li className={styles.match}>
-      <Avatar id={rival.avatar} name="" size={44} />
+      <Avatar id={rival.avatar} name="" size={44} frame={rival.frame} />
       <span className={styles.head}>
-        <strong className={styles.rival}>{rival.name}</strong>
+        <strong className={styles.rival}><PlayerName name={rival.name} effect={rival.effect} /></strong>
         <strong data-kazandi={won}>{t(won ? 'kazandin' : 'kaybettin')}</strong>
       </span>
       <span className={styles.detail}>
-        <span>{[`${t(kind)}, ${t('puan', { sayi: points })}`, reason !== 'board' && t(reasons[reason])].filter(Boolean).join(' · ')}</span>
+        <span>{[t(kind), reason !== 'board' && t(reasons[reason])].filter(Boolean).join(' · ')}</span>
         <time dateTime={finishedAt}>{date}</time>
+        {/* Ödül sisteminden önceki ve çok kısa maçın kazancı yoktur. */}
+        {earned && (
+          <span className={styles.earned}>
+            <span><PointStar />{o('puan', { sayi: earned.points })}</span>
+            {earned.gold > 0 && <span><Coin />{o('altin', { sayi: earned.gold })}</span>}
+          </span>
+        )}
       </span>
     </li>
   )

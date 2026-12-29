@@ -7,7 +7,7 @@ import { LobbyScreen } from '@/ui/lobby/lobby-screen'
 import { OpeningScreen, QueueScreen, RoomScreen } from '@/ui/lobby/wait-screens'
 
 const nothing = () => {}
-const lobby = { player: { name: 'Işıl Щукина', avatar: 'tilki' }, onQuickMatch: nothing, onPlayFriend: nothing, onOpenProfile: nothing } as const
+const lobby = { player: { name: 'Işıl Щукина', avatar: 'hayalet', frame: 'cerceve-neon', effect: 'isim-pembe' }, gold: 12_345, onQuickMatch: nothing, onPlayFriend: nothing, onOpenProfile: nothing } as const
 
 /** Yalnız geliştirmede açılan lobi ekranları, sunucusuz. Örnek: /onizleme/lobi?ekran=oda&hata=baglanti */
 export default function LobbyPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

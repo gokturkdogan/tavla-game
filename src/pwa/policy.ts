@@ -1,4 +1,4 @@
-import { avatarIds } from '@/avatars'
+import { avatarIds, avatarSrc, specialAvatarIds, stillAvatarSrc } from '@/avatars'
 
 /** Ağ yokken gösterilen bağımsız sayfa. Oyuncuya ait hiçbir şey içermez. */
 export const offlinePath = '/cevrimdisi'
@@ -11,7 +11,8 @@ export const cachedFiles: readonly string[] = [
   offlinePath,
   ...['icon-192', 'icon-512', 'maskable-192', 'maskable-512'].map(name => `/icons/${name}.png`),
   '/brand/masa.webp',
-  ...avatarIds.map(id => `/avatars/${id}.svg`),
+  ...avatarIds.map(avatarSrc),
+  ...specialAvatarIds.map(stillAvatarSrc),
 ]
 
 /** Bu paketin sürümü. `next.config.ts` derlemede yazar, servis çalışanı da aynı değeri taşır. */

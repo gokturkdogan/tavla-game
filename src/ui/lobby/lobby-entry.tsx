@@ -2,8 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent } from 'react'
-import type { Place } from '@/play/match-view'
-import type { Player } from '../profile-button'
+import type { Place, Player } from '@/play/match-view'
 import { justSignedIn } from '../session-notes'
 import { FriendScreen, InviteScreen } from './friend-screens'
 import { LobbyScreen } from './lobby-screen'
@@ -12,7 +11,7 @@ import { useLobby } from './use-lobby'
 import { OpeningScreen, QueueScreen, RoomScreen } from './wait-screens'
 
 /** Lobi ve davet sayfası. Hangi ekranın görüneceğini oyuncunun sunucudaki yeri belirler, `friend` yalnız boştaki ekranı değiştirir. */
-export function LobbyEntry({ player, place: initial, live, friend = false }: { player: Player; place: Place; live: boolean; friend?: boolean }) {
+export function LobbyEntry({ player, gold, place: initial, live, friend = false }: { player: Player; gold: number; place: Place; live: boolean; friend?: boolean }) {
   const router = useRouter()
   const { place, failure, busy, entering, ...lobby } = useLobby(initial, live)
   const invite = inviteCode.useValue()
@@ -46,6 +45,7 @@ export function LobbyEntry({ player, place: initial, live, friend = false }: { p
     <LobbyScreen
       {...shared}
       player={player}
+      gold={gold}
       onReturn={place.kind === 'match' ? () => lobby.enter(place.id) : undefined}
       onQuickMatch={lobby.search}
       onPlayFriend={() => router.push('/davet')}

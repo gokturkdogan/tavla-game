@@ -28,8 +28,11 @@ test('hesap, oda ve profil gezilince önbellekte yalnız genel dosyalar durur, �
   await expect.poll(() => tabStores(waiting)).toContain('sedef-oda')
 
   await page.getByRole('button', { name: `${name}, profilini aç` }).click()
+  const settings = page.getByRole('tab', { name: 'Ayarlar' })
+  await settings.click()
   await expect(page.getByLabel('Takma ad')).toHaveValue(name)
   await page.reload()
+  await settings.click()
   await expect(page.getByLabel('Takma ad')).toHaveValue(name)
   await expectOnlyPublicFiles(page)
 

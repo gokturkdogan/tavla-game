@@ -21,7 +21,8 @@ export function GuestEntry() {
     <LoginScreen
       lost={sessionLost.useValue() !== null}
       requestCode={eposta => send('POST', '/api/giris/kod', { eposta })}
-      signIn={(eposta, kod) => send('POST', '/api/giris', { eposta, kod })}
+      signIn={(eposta, sifre) => send('POST', '/api/giris', { eposta, sifre })}
+      register={(eposta, kod, sifre) => send('POST', '/api/kayit', { eposta, kod, sifre })}
       onSignedIn={() => {
         signedIn.current = true
         justSignedIn.write('1')

@@ -10,7 +10,7 @@ import { UpdateNotice } from './pwa/update-notice'
 import styles from './screen.module.css'
 import { leaveTable } from './table-handoff'
 
-type Props = { title: string; text: ReactNode; profile?: ReactNode; picture?: boolean; children?: ReactNode }
+type Props = { title: string; text?: ReactNode; profile?: ReactNode; picture?: boolean; children?: ReactNode }
 
 /** Maç dışındaki ekranların iskeleti: üstte amblem, dil ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
 export function Screen({ title, text, profile, picture = true, children }: Props) {
@@ -41,7 +41,7 @@ export function Screen({ title, text, profile, picture = true, children }: Props
         />}
         <div className={styles.intro}>
           <h1>{title}</h1>
-          <p>{text}</p>
+          {text && <p>{text}</p>}
         </div>
         {children && <div className={styles.actions}>{children}</div>}
       </main>

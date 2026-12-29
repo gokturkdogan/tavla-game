@@ -1,0 +1,88 @@
+/* Neon: açık renk yazı, aynı renkte ışıma. Yazının kendisi her zaman koyu zeminde okunur. */
+.name[data-efekt='isim-mavi'] {
+  --isik: #18b7ff;
+  color: #c9f3ff;
+}
+
+.name[data-efekt='isim-pembe'] {
+  --isik: #ff3fb4;
+  color: #ffd9f0;
+}
+
+.name[data-efekt='isim-yesil'] {
+  --isik: #2bff88;
+  color: #d5ffe4;
+}
+
+.name:is([data-efekt='isim-mavi'], [data-efekt='isim-pembe'], [data-efekt='isim-yesil']) {
+  text-shadow: 0 0 2px var(--isik), 0 0 6px var(--isik), 0 0 14px var(--isik);
+}
+
+/* Boyalı yazı: renk geçişi harflerin içinden akar. */
+.name:is([data-efekt='isim-altin'], [data-efekt='isim-alev'], [data-efekt='isim-gokkusagi']) {
+  background: var(--boya) 0 50% / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.name[data-efekt='isim-altin'] {
+  --boya: linear-gradient(100deg, #d9a441, #ffe9a8 20%, #e0ae4d 38%, #fffbe6 50%, #e0ae4d 62%, #ffe9a8 80%, #d9a441);
+}
+
+.name[data-efekt='isim-alev'] {
+  --boya: linear-gradient(100deg, #ffdf6b, #ff9a3c 25%, #ff7a5c 50%, #ff9a3c 75%, #ffdf6b);
+  filter: drop-shadow(0 0 4px rgb(255 106 26 / 0.75));
+}
+
+.name[data-efekt='isim-gokkusagi'] {
+  --boya: linear-gradient(90deg, #ff9aa2, #ffd48a 17%, #f6f79a 33%, #9df0b4 50%, #97dcff 67%, #d0b3ff 83%, #ff9aa2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .name:is([data-efekt='isim-mavi'], [data-efekt='isim-pembe'], [data-efekt='isim-yesil']) {
+    animation: neon 4.5s linear infinite;
+  }
+
+  .name[data-efekt='isim-altin'] {
+    animation: ak 4s linear infinite;
+  }
+
+  .name[data-efekt='isim-alev'] {
+    animation: ak 1.8s linear infinite;
+  }
+
+  .name[data-efekt='isim-gokkusagi'] {
+    animation: ak 5s linear infinite;
+  }
+}
+
+/* Eski bir neon tabela gibi arada bir kısa kırpılır. Yazı hiç sönmez. */
+@keyframes neon {
+  0%,
+  82%,
+  88%,
+  100% {
+    text-shadow: 0 0 2px var(--isik), 0 0 6px var(--isik), 0 0 14px var(--isik);
+  }
+
+  84%,
+  90% {
+    text-shadow: 0 0 1px var(--isik);
+  }
+}
+
+@keyframes ak {
+  to {
+    background-position: -200% 50%;
+  }
+}
+
+/* Yazı rengi zorlanan ekranda efekt kalkar. */
+@media (forced-colors: active) {
+  .name[data-efekt] {
+    background: none;
+    color: CanvasText;
+    text-shadow: none;
+  }
+}

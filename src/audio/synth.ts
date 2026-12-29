@@ -1,7 +1,7 @@
 // Tüm sesler burada, süzülmüş gürültü, kısa darbe ve sönümlenen rezonanstan üretilir. Kayıt veya telifli örnek yoktur.
 // Web Audio kullanmaz, sonuç düz örnek dizisidir. Aynı ad ve sıra her cihazda aynı sesi verir.
 
-export const soundNames = ['zar', 'pul', 'kir', 'cep', 'sira', 'kabul', 'eslesme', 'kazanma', 'kayip', 'ortam'] as const
+export const soundNames = ['zar', 'pul', 'kir', 'cep', 'sira', 'kabul', 'eslesme', 'kazanma', 'kayip', 'ortam', 'ikram', 'altin', 'puan'] as const
 export type SoundName = (typeof soundNames)[number]
 
 /** Frekans, şiddet ve sesin 1/e'ye indiği süre. */
@@ -161,6 +161,26 @@ export const recipes: Record<SoundName, Recipe> = {
   // Ortam: uzak ve pes oda uğultusu, başı sonuna eklenir.
   ortam: { seconds: 8, variants: 1, peak: 0.3, draw(s) {
     s.burst(0, { low: 60, high: 320, gain: 1, decay: 1e6 })
+  } },
+  // İkram: porselen tabağın masaya değmesi ve kaşığın tıngırtısı.
+  ikram: { seconds: 0.6, variants: 3, peak: 0.5, draw(s) {
+    s.burst(0, { low: 1200, high: 6000, gain: 1.2, decay: 0.003 })
+    s.ring(0, [[s.near(1860, 0.03), 0.8, 0.05], [s.near(3120, 0.03), 0.5, 0.034], [s.near(5240, 0.03), 0.25, 0.02]])
+    s.ring(0, wood(s.near(230, 0.05), 0.04), 0.5)
+    for (const [at, level] of [[0.06, 0.34], [0.11, 0.2], [0.145, 0.12]] as const) s.ring(s.near(at, 0.1), [[s.near(4150, 0.03), 0.8, 0.045], [s.near(6900, 0.03), 0.3, 0.02]], level)
+  } },
+  // Altın: birbirine değen üç para.
+  altin: { seconds: 0.7, variants: 3, peak: 0.42, draw(s) {
+    for (const [at, level] of [[0, 1], [0.055, 0.7], [0.12, 0.5]] as const) {
+      const hz = s.near(2950, 0.09)
+      s.burst(at, { low: 3000, high: 9000, gain: 0.5 * level, decay: 0.002 })
+      s.ring(at, [[hz, 0.7, 0.075], [hz * 1.52, 0.5, 0.05], [hz * 2.27, 0.3, 0.03]], level)
+    }
+  } },
+  // Puan: yükselen iki küçük çınlama.
+  puan: { seconds: 0.6, variants: 1, peak: 0.34, draw(s) {
+    s.ring(0, [[880, 0.8, 0.06], [2640, 0.2, 0.025]])
+    s.ring(0.075, [[1318.5, 1, 0.09], [3955.5, 0.2, 0.03]])
   } },
 }
 

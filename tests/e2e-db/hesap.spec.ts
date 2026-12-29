@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test'
-import { join, lastCode, mailsTo, newEmail, newName, signIn, texts } from './yardimci'
+import { eq } from 'drizzle-orm'
+import { createLimiter } from '@/server/account/limits'
+import { getDatabase } from '@/server/db/client'
+import { user, wallets } from '@/server/db/schema'
+import { itemPrices } from '@/shop'
+import { join, lastCode, mailsTo, newEmail, newName, password, signIn, signUp, texts } from './yardimci'
 
 test.describe('Türkçe', () => {
   test.use({ locale: 'tr-TR' })
 
-  test('yeni üye kodla girer, ad ve avatar seçer, dönünce aynı profile gelir', async ({ page, browser }) => {
+  test('yeni üye kod ve şifreyle kaydolur, ad ve avatar seçer, başka cihazda yalnız şifreyle girer', async ({ page, browser }) => {
     const [email, name] = [newEmail(), newName('Ali ')]
-    await signIn(page, email)
+    await signUp(page, email)
     await expect(page.getByRole('heading', { name: 'Masada kim olacaksın?' })).toBeVisible()
     await page.getByRole('radio', { name: 'Şapkalı leylek' }).check()
     await page.getByLabel('Takma ad').fill('Al')
@@ -22,9 +27,20 @@ test.describe('Türkçe', () => {
     const other = await browser.newContext({ locale: 'tr-TR' })
     const second = await other.newPage()
     await second.goto('/')
+    const secret = second.getByLabel('Şifren', { exact: true })
+    await expect(secret).toHaveAttribute('autocomplete', 'current-password')
     await second.getByLabel('E-posta adresin').fill(email.toUpperCase())
-    await second.getByRole('button', { name: 'Kodu gönder' }).click()
-    await expect(second.getByRole('alert').first()).toHaveText('Çok sık denendi. 1 dakika sonra tekrar dene.')
+    await secret.fill('yanlış şifre')
+    await second.getByRole('button', { name: 'Giriş yap', exact: true }).click()
+    await expect(secret).toHaveAccessibleDescription('E-posta veya şifre yanlış. Şifren yoksa yenisini belirle.')
+    await expect(secret).toBeFocused()
+    await secret.fill(password)
+    await expect(secret).toHaveAttribute('type', 'password')
+    await second.getByRole('button', { name: 'Şifreyi göster' }).click()
+    await expect(secret).toHaveAttribute('type', 'text')
+    await second.getByRole('button', { name: 'Giriş yap', exact: true }).click()
+    await expect(second.getByRole('button', { name: `${name}, profilini aç` })).toBeVisible()
+    expect(mailsTo(email)).toHaveLength(1)
     await other.close()
 
     await page.reload()
@@ -36,13 +52,15 @@ test.describe('Türkçe', () => {
     const email = newEmail()
     await page.goto('/')
     await page.getByLabel('E-posta adresin').fill('yanlis-' + email)
+    await page.getByRole('button', { name: 'Kayıt ol' }).click()
+    await expect(page.getByLabel('E-posta adresin')).toHaveValue('yanlis-' + email)
     await page.getByRole('button', { name: 'Kodu gönder' }).click()
     await page.getByRole('button', { name: 'Adresi düzelt' }).click()
     await expect(page.getByLabel('E-posta adresin')).toHaveValue('yanlis-' + email)
     await page.getByLabel('E-posta adresin').fill(email)
     await page.getByRole('button', { name: 'Kodu gönder' }).click()
 
-    const code = page.getByLabel('Giriş kodu')
+    const code = page.getByLabel('Onay kodu')
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
     await expect(code).toHaveAttribute('inputmode', 'numeric')
     await expect(page.getByText(email)).toBeVisible()
@@ -50,16 +68,25 @@ test.describe('Türkçe', () => {
     await expect(page.getByRole('timer')).toHaveText(/^Kod [45]:\d\d daha geçerli\.$/)
 
     const right = lastCode(email)
+    const [secret, finish] = [page.getByLabel('Şifren', { exact: true }), page.getByRole('button', { name: 'Kaydı tamamla' })]
+    await expect(secret).toHaveAttribute('autocomplete', 'new-password')
     await code.fill(right === '000000' ? '111111' : '000000')
-    await page.getByRole('button', { name: 'Giriş yap', exact: true }).click()
+    await secret.fill('kısa')
+    await finish.click()
+    await expect(secret).toHaveAccessibleDescription('Şifre en az 8 karakter olmalı.')
+    await secret.fill(password)
+    await finish.click()
     await expect(page.getByText('Bu kod geçerli değil.')).toBeVisible()
     await expect(code).toBeFocused()
 
-    // Posta uygulamasına geçince sekme kapanabilir, kod adımı kalmalıdır.
+    // Posta uygulamasına geçince sekme kapanabilir, kod adımı kalmalıdır. Şifre sekmede saklanmaz.
     await page.reload()
+    await expect(secret).toHaveValue('')
+    expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage }))).not.toContain(password)
     await code.fill(` ${right.slice(0, 3)}-${right.slice(3)} `)
     await expect(code).toHaveValue(right)
-    await page.getByRole('button', { name: 'Giriş yap', exact: true }).click()
+    await secret.fill(password)
+    await finish.click()
     await expect(page.getByRole('heading', { name: 'Masada kim olacaksın?' })).toBeVisible()
     // Adres ve kod adımı silinir. Yalnız girişin yeni bittiği işareti kalır, onu da lobi siler.
     expect(await page.evaluate(() => ({ ...sessionStorage }))).toEqual({ 'sedef-giris-bitti': '1' })
@@ -67,6 +94,32 @@ test.describe('Türkçe', () => {
     await page.getByRole('button', { name: 'Devam et' }).click()
     await expect(page.getByRole('heading', { name: 'Masa hazır' })).toBeVisible()
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+  })
+
+  test('şifresini unutan oyuncu kodla yenisini belirler ve aynı hesaba döner', async ({ page, browser }) => {
+    const [email, name] = [newEmail(), newName('Unutkan ')]
+    await join(page, email, name)
+    await page.getByRole('button', { name: `${name}, profilini aç` }).click()
+    await page.getByRole('tab', { name: 'Ayarlar' }).click()
+    await page.getByRole('button', { name: 'Çıkış yap' }).click()
+    // Yeniden kod isteme beklemesi yalnız burada, testin sınırında atlanır.
+    await createLimiter(getDatabase(), process.env.BETTER_AUTH_SECRET!).release({ name: 'kod-bekleme', max: 1, seconds: 60 }, email)
+    await page.getByLabel('E-posta adresin').fill(email)
+    await page.getByRole('button', { name: 'Şifremi unuttum' }).click()
+    await page.getByRole('button', { name: 'Kodu gönder' }).click()
+    // Kod alanı ancak yeni posta gittikten sonra açılır.
+    await expect(page.getByLabel('Onay kodu')).toBeFocused()
+    await page.getByLabel('Onay kodu').fill(lastCode(email))
+    await page.getByLabel('Yeni şifre', { exact: true }).fill('bambaşka şifre')
+    await page.getByRole('button', { name: 'Şifreyi kaydet' }).click()
+    await expect(page.getByRole('button', { name: `${name}, profilini aç` })).toBeVisible()
+
+    const other = await browser.newContext({ locale: 'tr-TR' })
+    const second = await other.newPage()
+    await second.goto('/')
+    await signIn(second, email)
+    await expect(second.getByLabel('Şifren', { exact: true })).toHaveAccessibleDescription(/^E-posta veya şifre yanlış/)
+    await other.close()
   })
 
   test('profil düzenlenir, alınmış ad reddedilir, çıkış oturumu kapatır', async ({ page, browser }) => {
@@ -78,6 +131,7 @@ test.describe('Türkçe', () => {
     const name = newName('Usta ')
     await join(page, newEmail(), name)
     await page.getByRole('button', { name: `${name}, profilini aç` }).click()
+    await page.getByRole('tab', { name: 'Ayarlar' }).click()
     await expect(page.getByLabel('Takma ad')).toHaveValue(name)
     await page.getByLabel('Takma ad').fill(taken.toUpperCase())
     await page.getByRole('button', { name: 'Kaydet' }).click()
@@ -92,11 +146,33 @@ test.describe('Türkçe', () => {
     await expect(page.getByRole('button', { name: `${name}, profilini aç` }).locator('img')).toHaveAttribute('src', '/avatars/usta.svg')
 
     await page.getByRole('button', { name: `${name}, profilini aç` }).click()
+    await page.getByRole('tab', { name: 'Ayarlar' }).click()
     await page.getByRole('button', { name: 'Çıkış yap' }).click()
     await expect(page.getByLabel('E-posta adresin')).toBeVisible()
     await page.goto('/profil')
     await expect(page.getByLabel('E-posta adresin')).toBeVisible()
     expect((await page.context().cookies()).map(cookie => cookie.name).filter(cookie => cookie.includes('session'))).toEqual([])
+  })
+
+  test('altınla alınan çerçeve takılır, yenilenen sayfada ve lobide durur', async ({ page }) => {
+    const [email, name] = [newEmail(), newName('Usta ')]
+    await join(page, email, name)
+    const [{ id }] = await getDatabase().select({ id: user.id }).from(user).where(eq(user.email, email)) as [{ id: string }]
+    await getDatabase().insert(wallets).values({ userId: id, gold: 400, points: 1_250 })
+    await page.goto('/profil')
+    const card = page.getByRole('region', { name: 'Birikimin' })
+    await expect(card).toContainText('1.250')
+    await page.getByRole('button', { name: `Neon halka, ${itemPrices['cerceve-neon']} altın` }).click()
+    const box = page.getByRole('dialog', { name: 'Neon halka' })
+    await box.getByRole('button', { name: /karşılığında al$/ }).click()
+    await expect(box.getByRole('status')).toHaveText('Senin oldu ve takıldı.')
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Neon halka, takılı' })).toBeVisible()
+    await expect(card).toContainText(String(400 - itemPrices['cerceve-neon']))
+    await page.getByRole('tab', { name: 'Sıralama' }).click()
+    await expect(page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name })).toContainText('1.250')
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: `${name}, profilini aç` }).locator('[data-cerceve="cerceve-neon"]')).toBeVisible()
   })
 })
 
@@ -108,7 +184,7 @@ test.describe('Rusça', () => {
     await join(page, email, name, texts.ru)
     const [mail] = mailsTo(email)
     expect(mail!.headers).toMatch(/^From: Tavla <sedef@example\.test>$/m)
-    expect(mail!.subject).toMatch(/^\d{6} — код для входа в Tavla$/)
+    expect(mail!.subject).toMatch(/^\d{6} — код подтверждения Tavla$/)
     expect(mail!.html).toContain('Код действует 5 минут')
     await expect(page.getByRole('button', { name: `${name}, открыть профиль` })).toBeVisible()
 
@@ -129,7 +205,7 @@ test.describe('Rusça', () => {
 })
 
 test('oturum çerezi betikten okunmaz, hazır hesap uçları ve başka kök kapalıdır', async ({ page, request, baseURL }) => {
-  await signIn(page, newEmail(), texts.tr)
+  await signUp(page, newEmail(), texts.tr)
   await expect(page.getByLabel('Takma ad')).toBeVisible()
   const session = (await page.context().cookies()).find(cookie => cookie.name.includes('session'))!
   expect(session).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' })

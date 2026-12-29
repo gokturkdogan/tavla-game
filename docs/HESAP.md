@@ -1,6 +1,12 @@
 # Üyelik ve e-posta kurulumu
 
-Giriş yalnız e-postaya gelen altı haneli kodla yapılır. İlk doğru kod hesabı açar, sonrakiler aynı hesaba girer.
+Giriş e-posta ve şifreyledir. E-postaya gelen altı haneli kod yalnız iki yerde istenir: kayıt olurken adresi onaylamak ve unutulan şifreyi yenilemek için.
+
+- Kayıt: adres, kod ve oyuncunun belirlediği şifre birlikte gönderilir (`POST /api/kayit`). Aynı uç şifre de yeniler, doğru kod adresin sahibini zaten kanıtlar. Yeni şifre öteki cihazlardaki oturumları kapatır.
+- Giriş: `POST /api/giris`. Yanlış şifre, kayıtsız adres ve şifresiz üye aynı yanıtı alır, adresin kayıtlı olup olmadığı anlaşılmaz.
+- Şifre gelmeden önce kodla üye olanların şifresi yoktur. "Şifremi unuttum" ile belirler, adları ve maçları kalır.
+
+Şifre `auth_accounts.password` içinde yalnız özet olarak durur (Better Auth, scrypt). Tarayıcı deposuna ve loga yazılmaz.
 
 ## Yerelde deneme
 
@@ -12,7 +18,7 @@ Giriş yalnız e-postaya gelen altı haneli kodla yapılır. İlk doğru kod hes
 
 Kodlar bir Gmail hesabından, `smtp.gmail.com:465` üzerinden TLS ile gider. Alan adı gerekmez.
 
-1. Yalnız bu iş için kişisel bir Gmail hesabı aç. Adresi, giriş kodu alan herkes görür. Google iş, okul ve kuruluş hesaplarında uygulama şifresi oluşturtmaz.
+1. Yalnız bu iş için kişisel bir Gmail hesabı aç. Adresi, onay kodu alan herkes görür. Google iş, okul ve kuruluş hesaplarında uygulama şifresi oluşturtmaz.
 2. Hesapta 2 adımlı doğrulamayı aç.
 3. `https://myaccount.google.com/apppasswords` sayfasında bir uygulama şifresi oluştur. Şifreyi sohbete veya depoya yazma.
 4. `.env.local` dosyasına ve yayında Vercel ortam ayarlarına şu değerleri gir.
@@ -24,9 +30,9 @@ Kodlar bir Gmail hesabından, `smtp.gmail.com:465` üzerinden TLS ile gider. Ala
 | `GMAIL_USER` | Gönderen hesabın tam adresi |
 | `GMAIL_APP_PASSWORD` | 16 harfli uygulama şifresi, boşlukları kalabilir. Hesap parolası kabul edilmez |
 
-İki Gmail alanı birlikte dolu veya birlikte boş olmalı. Üretimde boşsa giriş kapalıdır. Kod loga yazılmaz, sahte kod kabul edilmez.
+İki Gmail alanı birlikte dolu veya birlikte boş olmalı. Üretimde boşsa kayıt ve şifre yenileme kapalıdır, şifreyle giriş sürer. Kod loga yazılmaz, sahte kod kabul edilmez.
 
-Google kişisel hesapta günde 500 e-postaya izin verir. Sınır aşılırsa o gün yeni giriş yapılamaz, açık oturumlar etkilenmez. Oyuncu sayısı buna yaklaşırsa alan adı doğrulanmış bir e-posta servisine geç, yalnız `src/server/mail/mailer.ts` değişir.
+Google kişisel hesapta günde 500 e-postaya izin verir. Sınır aşılırsa o gün yeni kayıt olunamaz ve şifre yenilenemez. Şifreyle giriş ve açık oturumlar etkilenmez. Oyuncu sayısı buna yaklaşırsa alan adı doğrulanmış bir e-posta servisine geç, yalnız `src/server/mail/mailer.ts` değişir.
 
 Gönderim başarısızsa sunucu kaydında yalnız kod görünür.
 
@@ -41,9 +47,11 @@ Gönderim başarısızsa sunucu kaydında yalnız kod görünür.
 | Kural | Değer | Yer |
 | --- | --- | --- |
 | Kod | 6 hane, 5 dakika, 3 yanlış deneme | `src/login-policy.ts` |
+| Şifre | 8–128 karakter | aynı |
 | Yeni kod | Adres başına 60 saniyede 1, saatte 6 | `src/server/account/api.ts` |
 | Kod isteği | IP başına saatte 20 | aynı |
-| Giriş denemesi | IP başına 10 dakikada 30 | aynı |
+| Giriş ve kayıt denemesi | IP başına 10 dakikada 30 | aynı |
+| Şifre denemesi | Adres başına 15 dakikada 10, doğru şifre sayacı sıfırlar | aynı |
 | Profil kaydı | Üye başına 10 dakikada 20 | aynı |
 | Maç komutu | Üye başına dakikada 120 | `src/server/match/api.ts` |
 | Rövanş isteği | Üye başına dakikada 90 | aynı |
