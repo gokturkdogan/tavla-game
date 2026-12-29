@@ -6,6 +6,7 @@ import { ortak } from '@/i18n/messages/ortak'
 import { Emblem } from './emblem'
 import { LanguageSwitch } from './language-switch'
 import { useText } from './locale-provider'
+import { UpdateNotice } from './pwa/update-notice'
 import styles from './screen.module.css'
 import { leaveTable } from './table-handoff'
 
@@ -27,6 +28,7 @@ export function Screen({ title, text, profile, picture = true, children }: Props
         <LanguageSwitch />
         {profile}
       </header>
+      <UpdateNotice />
       <main className={picture ? styles.main : `${styles.main} ${styles.plain}`}>
         {picture && <Image
           ref={table}

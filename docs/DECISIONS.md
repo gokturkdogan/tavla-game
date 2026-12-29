@@ -84,6 +84,27 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Kanal izni 15 dakikalıktır ve yalnız tek kanalı dinletir. Maç kanalında koltuk aranır, oyuncu kanalının adı kimliğin özetidir.
 - Ölçümler, maliyet ve kurulum `docs/CANLI.md`.
 
+## Maç ekranı
+
+- Üst satır rakibin, alt satır oyuncunundur. Süre, sırası gelenin satırında durur. Kırık ve toplanan pul sayısı yalnız sıfırdan büyükse adın altında, simgesi ve erişilebilir adıyla görünür.
+- Zarlar her zaman alt satırdadır. Rakibin attığı zarı durum satırı yazıyla da söyler, renk tek ayırıcı değildir.
+- Süre göstergesi karar vermez. Her yanıttaki kalan süreyle eşlenir, aynı sürümde en erken bitiş geçerlidir. Arka plandan dönünce yeniden kurulur. Süre aşımına yalnız sunucu karar verir.
+- Pas sunucuda kendiliğinden geçer. Ekran nedenini yazar ve sıradaki kareden önce en az 1,2 saniye tutar.
+- Rakibin hamlesi, sunucunun olayındaki adımlarla ve aynı motorla sırayla oynar. Adımlar tahtaya uymazsa yol uydurulmaz, son tahtaya geçilir.
+- Bağlantı üç durumludur. Zayıf: yanıt üç saniyeyi geçti veya tek istek kayboldu, oyun sürer. Kopuk: üst üste yanıt yok, yeni karar kapanır, taslak durur. Oturum kapandıysa giriş aynı adreste açılır.
+- Girişi yeni biten oyuncunun süren maçı varsa lobide durmadan masasına geçer. Lobiye kendi isteğiyle dönen oyuncu orada kalır.
+- Lobiye çıkmak maçı bitirmez. Teslim menüde ayrı eylemdir ve puanı söyleyen bir onay ister. Onay sırasında rakip oynadıysa teslim yeni sürümle kendiliğinden yinelenir.
+- Maç geçmişi `GET /api/matches?after=ID` ile onar onar gelir. Sınır son görülen maçtır, başkasının maçı sınır olamaz. Yanıtta e-posta ve kullanıcı kimliği yoktur.
+
+## PWA ve telefon
+
+- Servis çalışanı yalnız `src/pwa/policy.ts` listesindeki genel dosyaları ve yazı tiplerini saklar. HTML, RSC, API ve oyuncu verisi hiçbir zaman saklanmaz. Hazır bir PWA paketi kullanılmaz.
+- Yeni sürüm kendiliğinden devreye girmez ve süren maçta duyurulmaz. Oyuncu maç bitince veya lobide yeniler.
+- Kurulum yalnız destekleyen tarayıcıda, lobide sessiz bir bağlantıdır. Oyuna giriş şartı değildir.
+- Çıkış, sekmedeki bütün oyuncu kayıtlarını siler ve sayfayı baştan yükler. Yeni sekme deposu `createTabStore` ile açılır, böylece bu silmeye kendiliğinden girer.
+- Varsayılan masa 3D'dir. 3D açılamayan cihaz aynı taslak, düğme ve sunucu akışıyla sade tahtada oynar.
+- Ayrıntı, sürüm akışı ve gerçek telefon listesi `docs/PWA.md`.
+
 ## Üyelik
 
 - Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Dört dar rota (`/api/giris/kod`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.

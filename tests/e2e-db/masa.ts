@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type Page } from '@playwright/test'
 import { inArray } from 'drizzle-orm'
-import { colors, legalTurns, pipCount, type Color } from '@/game'
-import type { MatchView, Rematch } from '@/play/match-view'
+import { colors, legalTurns, pipCount, type Color, type GameState } from '@/game'
+import type { MatchEvent, MatchView, Rematch } from '@/play/match-view'
 import { getDatabase, transact } from '@/server/db/client'
 import { user } from '@/server/db/schema'
 import { startMatch } from '@/server/match/run'
-import { join, newEmail, newName } from './yardimci'
+import { createMatch, databaseNow, lockMatch, recordEvents } from '@/server/match/store'
+import { join, newEmail, newName, texts } from './yardimci'
 
 /** Maç ekranının iki dildeki adları. */
 export const table = {
@@ -78,6 +79,34 @@ export async function expectSynced(id: string, screens: readonly Page[], timeout
     expect(shown.sort((a, b) => a - b)).toEqual(pips)
   }))
   return match
+}
+
+/** Zarı testin seçtiği olaylar, sunucunun kendi yazma yolundan geçer. Kurala uymayan olay yazılmaz. */
+export const record = (id: string, events: (state: GameState) => readonly MatchEvent[]) => transact(getDatabase(), async tx => {
+  const match = (await lockMatch(tx, id))!
+  return recordEvents(tx, match, events(match.state), await databaseNow(tx))
+})
+
+export type Account = { readonly id: string; readonly email: string; readonly name: string }
+
+/** Biri Türkçe, diğeri Rusça iki yeni hesap. */
+export async function newPair(ali: Page, vera: Page): Promise<[Account, Account]> {
+  const people = [{ email: newEmail(), name: newName('Ali ') }, { email: newEmail(), name: newName('Вера ') }] as const
+  await Promise.all([join(ali, people[0].email, people[0].name), join(vera, people[1].email, people[1].name, texts.ru)])
+  const rows = await getDatabase().select({ id: user.id, email: user.email }).from(user).where(inArray(user.email, people.map(({ email }) => email)))
+  return people.map(person => ({ ...person, id: rows.find(row => row.email === person.email)!.id })) as [Account, Account]
+}
+
+/** Verilen olaylarla başlayan maçı açıp iki ekranı masaya oturtur. */
+export async function seatAt(pages: readonly [Page, Page], people: readonly [Account, Account], events: readonly MatchEvent[]): Promise<string> {
+  const id = await transact(getDatabase(), async tx => {
+    const id = await createMatch(tx, { A: people[0].id, B: people[1].id })
+    await recordEvents(tx, (await lockMatch(tx, id))!, events, await databaseNow(tx))
+    return id
+  })
+  await Promise.all(pages.map(page => page.goto(`/mac/${id}`)))
+  await expectSynced(id, pages, 30_000)
+  return id
 }
 
 /** Yeni iki hesapla maç açar, iki ekranı masaya oturtur. A ilk sayfadır. */

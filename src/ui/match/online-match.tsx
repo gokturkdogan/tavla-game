@@ -12,7 +12,7 @@ import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
 import { call, signedOut, unanswered, useFailureText, type Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
-import { justSignedIn, sessionLost } from '../session-notes'
+import { endSession, justSignedIn } from '../session-notes'
 import { useFeed } from '../use-feed'
 import { MatchMenu } from './match-menu'
 import { MatchTable } from './match-table'
@@ -54,7 +54,7 @@ export function OnlineMatch({ initial, initialRematch, live }: { initial: MatchV
 
   /** Giriş aynı adreste biter, oyuncu maçına kaldığı yerden döner. */
   function leaveForLogin() {
-    sessionLost.write('1')
+    endSession()
     router.refresh()
   }
 

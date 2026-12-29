@@ -6,7 +6,11 @@ const development = process.env.NODE_ENV === 'development'
 const ownAddresses = () => Object.values(networkInterfaces()).flatMap(list => list ?? [])
   .filter(({ family, internal }) => family === 'IPv4' && !internal).map(({ address }) => address)
 
+/** Derlemenin sürümü. Vercel'de commit, yerelde derleme anı. Ortama yazılır, derlemenin alt süreçleri aynı değeri devralır. */
+process.env.SEDEF_SURUM ??= process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? Date.now().toString(36)
+
 const nextConfig: NextConfig = {
+  env: { SEDEF_SURUM: process.env.SEDEF_SURUM },
   poweredByHeader: false,
   // page.dev.tsx önizlemeleri yalnız next dev'de yönlendirilir, üretim derlemesine girmez.
   pageExtensions: development ? ['dev.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],

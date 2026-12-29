@@ -11,6 +11,8 @@
 | Tutarlılık denetimi | Gerekmez | Yaklaşık 15 saniyede bir, odaklanınca ve yeniden bağlanınca |
 | Kanal koparsa | | Temel moda döner |
 
+Yanıt üç saniyeyi geçerse veya bir istek kaybolursa ekran bağlantının zayıf olduğunu yazar, oyun sürer. Üst üste ikinci kayıpta veya tarayıcı çevrimdışı deyince kopuk sayar ve yeni karar almaz.
+
 Gizli sekme iki modda da sormaz. Lobide bekleyiş yoksa düzenli sorgu yoktur.
 
 ## Ölçüm

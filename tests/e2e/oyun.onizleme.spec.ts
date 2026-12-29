@@ -8,7 +8,7 @@ declare global {
 
 const status = (page: Page) => page.getByRole('status')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const pips = (page: Page, color: 'Beyaz' | 'Siyah') => page.getByText(new RegExp(`^${color}\\d+ adım$`))
+const pips = (page: Page, color: 'Beyaz' | 'Siyah') => page.getByText(new RegExp(`^${color}\\d+ adım`))
 
 async function open(page: Page, query: string) {
   await page.goto(`/onizleme/oyun?${query}`)
@@ -167,7 +167,8 @@ test('aynı yere iki yol varsa sorar, seçilen yol kırar', async ({ page }) => 
   await tap(page, 9)
   await expect(button(page, 'Önce 1')).toBeVisible()
   await page.getByRole('button', { name: 'Önce 3' }).click()
-  await expect(pips(page, 'Siyah')).toHaveText('Siyah99 adım')
+  // Kırık pulun sayısı aynı satırdadır.
+  await expect(pips(page, 'Siyah')).toHaveText('Siyah99 adım1')
   await expect(status(page)).toContainText('Hamle hazır, onayla')
 })
 
@@ -242,6 +243,6 @@ test.describe('azaltılmış hareketle', () => {
       await expect(button(page, 'Zar at').or(button(page, 'Tekrar oyna'))).toBeEnabled()
     }
     await expect(page.getByRole('heading', { name: /kazandı/ })).toBeVisible()
-    await expect(page.getByText(/^(Beyaz|Siyah)0 adım$/)).toHaveCount(1)
+    await expect(page.getByText(/^(Beyaz|Siyah)0 adım15$/)).toHaveCount(1)
   })
 })

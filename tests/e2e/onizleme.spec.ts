@@ -16,6 +16,8 @@ for (const locale of ['tr-TR', 'ru-RU']) {
         page.on('console', message => { if (message.type() === 'error') problems.push(message.text()) })
         // Telefonda paylaşım penceresi vardır, oda ekranı o hâlde bir düğme daha taşır.
         await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async () => {}, configurable: true }))
+        // Bu sunucuda veritabanı yoktur, maç geçmişi kendi dosyasında denenir.
+        await page.route('**/api/matches', route => route.fulfill({ json: { played: 0, won: 0, next: null, matches: [] } }))
         await page.goto(path)
         await expect(page.locator('html')).toHaveAttribute('lang', locale.slice(0, 2))
         expect(await missingImages(page)).toEqual([])
@@ -103,12 +105,12 @@ test.describe('kurallar ve paylaşım', () => {
       await page.setViewportSize(size)
       await open.click()
       const rules = page.getByRole('dialog', { name: 'Как играть?' })
-      await expect(rules.getByRole('listitem')).toHaveCount(6)
+      await expect(rules.getByRole('listitem')).toHaveCount(9)
       await expect(rules).toBeInViewport({ ratio: 1 })
       expect(await rules.evaluate(box => box.scrollWidth - box.clientWidth)).toBe(0)
       // Metin baştan açılır, başlık ve kapatma düğmesi kaydırmadan görünür.
       const close = rules.getByRole('button', { name: 'Закрыть' })
-      for (const part of [rules.getByRole('heading'), rules.getByRole('listitem').first(), close]) await expect(part).toBeInViewport({ ratio: 1 })
+      for (const part of [rules.getByRole('heading').first(), rules.getByRole('listitem').first(), close]) await expect(part).toBeInViewport({ ratio: 1 })
       await rules.getByRole('listitem').last().scrollIntoViewIfNeeded()
       await expect(rules.getByRole('listitem').last()).toBeInViewport({ ratio: 1 })
       await close.click()

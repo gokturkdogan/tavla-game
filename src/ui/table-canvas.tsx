@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type HTMLAttributes } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react'
 import type { Board, Color } from '@/game'
-import { hata } from '@/i18n/messages/hata'
 import { mac } from '@/i18n/messages/mac'
 import type { PictureBox, View } from '@/scene/camera'
 import type { Contact } from '@/scene/contact'
@@ -10,6 +9,7 @@ import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { Marks } from '@/scene/marks'
 import type { TableScene, Waiting } from '@/scene/table-scene'
+import { FlatBoard } from './flat-board'
 import { useText } from './locale-provider'
 import styles from './table-canvas.module.css'
 import { takeTable } from './table-handoff'
@@ -29,48 +29,56 @@ type Props = {
   rested?: boolean
   /** Zarlar durunca, masa açılamadıysa hemen çağrılır. */
   onRest?: () => void
-  /** Son pul inince, masa açılamadıysa hemen çağrılır. */
+  /** Son pul inince çağrılır. */
   onArrive?: (board: Board) => void
   onContact?: (contact: Contact) => void
   pointer?: PointerHandlers
+  /** 3D açılamazsa çizilen sade tahtada dokunulan yer. */
+  onTap?: (spot: Spot) => void
   /** Yalnız ölçüm ve test içindir. Sahne kapanınca null gelir. */
   onScene?: (scene: TableScene | null) => void
 }
 
 /** Ekran kartı bağlamı bu kadar kez üst üste kaybolursa yeniden kurmak bırakılır. */
-const MAX_RESTARTS = 3
+const MAX_LOSSES = 3
+/** Bu kadar ayakta kalan masanın önceki kayıpları unutulur. */
+const STEADY_MS = 30_000
+/** 3D parçası inmediyse bu aralıklarla yeniden istenir. Oyun bu sırada sade tahtada sürer. */
+const RETRY_MS = [2_000, 5_000, 15_000, 30_000]
 
-/**
- * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
- * Three.js ilk gösterimde ayrı parça olarak iner.
- */
-export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, onArrive, onContact, pointer, onScene }: Props) {
-  const t = useText(mac)
-  const errorText = useText(hata)
-  const host = useRef<HTMLDivElement>(null)
+/** 3D masayı kurar ve ayakta tutar. `failed` iken sade tahta gösterilir, masa sonradan kurulursa ona dönülür. */
+function useScene(host: RefObject<HTMLDivElement | null>, onContact: (contact: Contact) => void) {
   const [scene, setScene] = useState<TableScene | null>(null)
   const [failed, setFailed] = useState(false)
-  const [restarts, setRestarts] = useState(0)
-  /** Lobiden devralınan görsel. Sahne hazır olana kadar masanın yerini tutar, sonra canlı masaya dönüşür. */
-  const [picture, setPicture] = useState<PictureBox | null>(null)
-  const heard = useEffectEvent((contact: Contact) => onContact?.(contact))
-
-  useLayoutEffect(() => {
-    const box = takeTable()
-    // İlk boyamadan önce yerleşir, lobi ile maç arasında boş kare görünmez.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (box) setPicture(box)
-  }, [])
+  const [attempt, setAttempt] = useState(0)
+  const losses = useRef(0)
+  const misses = useRef(0)
+  const heard = useEffectEvent(onContact)
 
   useEffect(() => {
     // Bırakılan WebGL bağlamı aynı canvas'ta yeniden açılamaz, bu yüzden her kurulum kendi canvas'ını getirir.
     const canvas = document.createElement('canvas')
     let created: TableScene | null = null
     let closed = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const again = () => setAttempt(attempt + 1)
+    const whenVisible = () => { if (!document.hidden) again() }
+    const drop = () => {
+      canvas.remove()
+      created?.dispose()
+      created = null
+      setScene(null)
+    }
     const lost = () => {
       if (closed) return
-      if (restarts < MAX_RESTARTS) setRestarts(restarts + 1)
-      else setFailed(true)
+      clearTimeout(timer)
+      if (++losses.current > MAX_LOSSES) {
+        drop()
+        setFailed(true)
+      } else if (document.hidden) {
+        // Telefon bağlamı arka planda geri alır. Orada kurulan masa yine gider, oyuncu dönünce kurulur.
+        document.addEventListener('visibilitychange', whenVisible)
+      } else again()
     }
     import('@/scene/table-scene').then(({ createTableScene }) => {
       if (closed) return
@@ -79,14 +87,43 @@ export function TableCanvas({ path, instant = false, viewer, view = 'capraz', ma
       canvas.addEventListener('webglcontextlost', lost)
       host.current?.append(canvas)
       setScene(created)
-    }).catch(() => { if (!closed) setFailed(true) })
+      setFailed(false)
+      timer = setTimeout(() => { losses.current = 0 }, STEADY_MS)
+    }).catch(() => {
+      if (closed) return
+      setFailed(true)
+      const wait = RETRY_MS[misses.current++]
+      if (wait) timer = setTimeout(again, wait)
+    })
     return () => {
       closed = true
-      canvas.remove()
-      created?.dispose()
-      setScene(null)
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', whenVisible)
+      drop()
     }
-  }, [restarts])
+  }, [host, attempt])
+
+  return { scene, failed }
+}
+
+/**
+ * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
+ * Three.js ilk gösterimde ayrı parça olarak iner. Cihaz 3D açamıyorsa aynı oyun sade tahtada oynanır.
+ */
+export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, onRest, onArrive, onContact, pointer, onTap, onScene }: Props) {
+  const t = useText(mac)
+  const host = useRef<HTMLDivElement>(null)
+  const { scene, failed } = useScene(host, contact => onContact?.(contact))
+  /** Lobiden devralınan görsel. Sahne hazır olana kadar masanın yerini tutar, sonra canlı masaya dönüşür. */
+  const [picture, setPicture] = useState<PictureBox | null>(null)
+  if (failed && picture) setPicture(null)
+
+  useLayoutEffect(() => {
+    const box = takeTable()
+    // İlk boyamadan önce yerleşir, lobi ile maç arasında boş kare görünmez.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (box) setPicture(box)
+  }, [])
 
   const arrived = useEffectEvent((board: Board) => onArrive?.(board))
   const place = useEffectEvent((table: TableScene) => table.setPath(path, viewer, () => arrived(path.at(-1)!), instant))
@@ -97,8 +134,7 @@ export function TableCanvas({ path, instant = false, viewer, view = 'capraz', ma
 
   useEffect(() => {
     if (scene) place(scene)
-    else if (failed) arrived(path.at(-1)!)
-  }, [scene, failed, path, viewer])
+  }, [scene, path, viewer])
 
   const settled = useEffectEvent(() => onRest?.())
   const throwNow = useEffectEvent((table: TableScene) => table.setRoll(roll, !rested, settled))
@@ -132,22 +168,30 @@ export function TableCanvas({ path, instant = false, viewer, view = 'capraz', ma
     if (scene) glide(scene)
   }, [scene])
 
+  // Kutu iki tahtada da aynıdır, sahne geri gelince kendi canvas'ını buraya koyar.
+  if (failed) {
+    return (
+      <div ref={host} className={styles.table} data-hazir>
+        <FlatBoard path={path} instant={instant} viewer={viewer} marks={marks} onTap={onTap} onArrive={board => onArrive?.(board)} onContact={contact => onContact?.(contact)} />
+      </div>
+    )
+  }
   return (
     <div
       ref={host}
       className={styles.table}
       role="img"
       aria-label={t('masa')}
-      data-hazir={scene !== null || failed}
+      data-hazir={scene !== null}
       data-dokunulur={pointer ? '' : undefined}
       onContextMenu={pointer && (event => event.preventDefault())}
       {...pointer}
     >
-      {picture && !failed && (
+      {picture && (
         // eslint-disable-next-line @next/next/no-img-element
         <img className={styles.picture} src="/brand/masa.webp" alt="" style={picture} data-gitti={scene !== null} onTransitionEnd={() => setPicture(null)} />
       )}
-      {(failed || (!scene && !picture)) && <p className={styles.note} role="status">{failed ? errorText('masaAcilmadi') : t('masaKuruluyor')}</p>}
+      {!scene && !picture && <p className={styles.note} role="status">{t('masaKuruluyor')}</p>}
     </div>
   )
 }

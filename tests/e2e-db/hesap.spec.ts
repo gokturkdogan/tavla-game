@@ -61,6 +61,11 @@ test.describe('Türkçe', () => {
     await expect(code).toHaveValue(right)
     await page.getByRole('button', { name: 'Giriş yap', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Masada kim olacaksın?' })).toBeVisible()
+    // Adres ve kod adımı silinir. Yalnız girişin yeni bittiği işareti kalır, onu da lobi siler.
+    expect(await page.evaluate(() => ({ ...sessionStorage }))).toEqual({ 'sedef-giris-bitti': '1' })
+    await page.getByLabel('Takma ad').fill(newName('Can '))
+    await page.getByRole('button', { name: 'Devam et' }).click()
+    await expect(page.getByRole('heading', { name: 'Masa hazır' })).toBeVisible()
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
   })
 

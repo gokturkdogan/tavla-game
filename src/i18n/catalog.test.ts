@@ -34,7 +34,7 @@ function mismatches(name: string, { tr, ru }: Record<Locale, Record<string, Mess
 
 describe('kataloglar', () => {
   it('iki dilde aynı anahtar, alan ve çoğul biçimlerini taşır', () => {
-    expect(files).toEqual(['davet', 'eposta', 'giris', 'hata', 'lobi', 'mac', 'ortak', 'profil'])
+    expect(files).toEqual(['davet', 'eposta', 'gecmis', 'giris', 'hata', 'kurallar', 'lobi', 'mac', 'ortak', 'profil', 'pwa'])
     expect(all.flatMap(([name, catalog]) => mismatches(name, catalog))).toEqual([])
   })
 

@@ -4,7 +4,7 @@ import { livePolicy } from '@/live/policy'
 import { lobbyPolicy } from '@/lobby-policy'
 import type { Place } from '@/play/match-view'
 import { call, signedOut, unanswered, type Failure } from '../api'
-import { sessionLost } from '../session-notes'
+import { endSession } from '../session-notes'
 import { useFeed } from '../use-feed'
 import { keepRoomCode } from './stores'
 
@@ -28,7 +28,7 @@ export function useLobby(initial: Place, live: boolean) {
   const waiting = place.kind === 'queue' || place.kind === 'room'
 
   function leaveForLogin() {
-    sessionLost.write('1')
+    endSession()
     router.refresh()
   }
 

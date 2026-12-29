@@ -85,10 +85,10 @@ test.describe('3D masa', () => {
   test.describe('WebGL olmayan tarayıcı', () => {
     test.use({ locale: 'ru-RU' })
 
-    test('boş canvas yerine açıklama gösterir', async ({ page }) => {
+    test('boş canvas yerine sade tahta ve açıklama gösterir', async ({ page }) => {
       await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
       await page.goto('/onizleme/masa')
-      await expect(page.getByRole('status')).toHaveText(/Не удалось открыть доску/)
+      await expect(page.getByRole('status')).toHaveText('3D-доска не открылась, играть можно на простой.')
       await expect(page.locator('canvas')).toHaveCount(0)
     })
   })

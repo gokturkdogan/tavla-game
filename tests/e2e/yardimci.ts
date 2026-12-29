@@ -7,13 +7,14 @@ export const phoneSizes = [
   { width: 844, height: 390 },
 ]
 
-/** Yatay taşma, kesilen yazı ve kadraj dışında veya 44 px altında kalan hedef olmamalı. Kapalı pencerelerin içi ve Next geliştirici düğmesi sayılmaz. */
+/** Yatay taşma, kesilen yazı ve kadraj dışında veya 44 px altında kalan hedef olmamalı. Kapalı pencerelerin içi, Next geliştirici düğmesi ve yalnız odaklanınca görünen 1 px düğmeler sayılmaz. */
 export async function expectFits(page: Page, size: { width: number; height: number }) {
   const label = `${size.width}×${size.height}`
   await expectNoClipping(page, size)
   for (const target of await page.locator('header, main').locator('button:visible, input:visible').all()) {
+    const { width, height } = (await target.boundingBox())!
+    if (width <= 1) continue
     await expect(target, label).toBeInViewport({ ratio: 1 })
-    const { height } = (await target.boundingBox())!
     expect(height, label).toBeGreaterThanOrEqual(44)
     expect(height, `${label} uzayan hedef`).toBeLessThanOrEqual(64)
   }
@@ -36,7 +37,7 @@ async function expectNoClipping(page: Page, size: { width: number; height: numbe
   const clipped = await page.evaluate(() => {
     const wide = document.documentElement.scrollWidth > window.innerWidth ? ['sayfa'] : []
     const texts = [...document.querySelectorAll<HTMLElement>('h1, p, label, button')]
-      .filter(element => element.scrollWidth > element.clientWidth + 1)
+      .filter(element => element.offsetWidth > 1 && element.scrollWidth > element.clientWidth + 1)
     return [...wide, ...texts.map(element => element.innerText)]
   })
   expect(clipped, `${size.width}×${size.height} taşan metin`).toEqual([])

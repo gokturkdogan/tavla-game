@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { initialBoard, type Board, type Color } from '@/game'
 import { frameCamera, toPixels, type Frame, type View } from '@/scene/camera'
 import { CHECKER, placeCheckers, slotAxis, slotOf, spotCenter, TABLE, type Spot } from '@/scene/layout'
-import { boardsBetween } from '@/scene/path'
+import { boardsBetween } from '@/play/path'
 import { createPicker } from '@/scene/picking'
 import { position } from '../game/yardimci'
 

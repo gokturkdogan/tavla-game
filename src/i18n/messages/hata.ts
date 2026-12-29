@@ -36,7 +36,7 @@ export const hata = defineCatalog(
     macVar: 'Devam eden bir maçın var. Önce onu bitir.',
     baglanti: 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.',
     beklenmeyen: 'Bir sorun çıktı. Tekrar dene.',
-    masaAcilmadi: 'Masa bu tarayıcıda açılamadı. Tarayıcını güncelle veya başka bir tarayıcı dene.',
+    masaAcilmadi: '3D masa açılamadı, sade tahtayla oynayabilirsin.',
   },
   {
     epostaBos: 'Введите адрес электронной почты.',
@@ -75,7 +75,7 @@ export const hata = defineCatalog(
     macVar: 'У вас есть незаконченная партия. Сначала доиграйте её.',
     baglanti: 'Нет связи. Проверьте интернет и попробуйте ещё раз.',
     beklenmeyen: 'Что-то пошло не так. Попробуйте ещё раз.',
-    masaAcilmadi: 'Не удалось открыть доску в этом браузере. Обновите его или попробуйте другой.',
+    masaAcilmadi: '3D-доска не открылась, играть можно на простой.',
   },
 )
 

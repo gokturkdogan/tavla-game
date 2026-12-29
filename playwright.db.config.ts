@@ -14,7 +14,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [['dot'], ['html', { open: 'never', outputFolder: '.artifacts/playwright-db-report' }]],
-  use: { baseURL, trace: 'retain-on-failure' },
+  use: { baseURL, trace: 'retain-on-failure', video: 'retain-on-failure' },
   projects: [
     { name: 'mobil-chromium', use: { ...devices['Pixel 7'] } },
     // Kuyruk bütün oyuncularındır, iki projede aynı anda koşan testler birbirinin oyuncusuyla eşleşirdi. Orada ikinci cihaz zaten WebKit'tir.

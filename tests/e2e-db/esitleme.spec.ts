@@ -1,7 +1,8 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import { livePolicy } from '@/live/policy'
 import { setHidden } from '../e2e/yardimci'
+import { openProxy } from '../vekil'
 import { advance, expectSynced, playTurn, readMatch, resign, seatedAt, seatTwo, table } from './masa'
 import { breakPublishing, fakeAbly, published } from './sahte-ably'
 import { join, newEmail, newName } from './yardimci'
@@ -9,7 +10,7 @@ import { join, newEmail, newName } from './yardimci'
 test.describe.configure({ timeout: 120_000 })
 test.use({ locale: 'tr-TR' })
 
-const newPage = async (browser: Browser, page: Page) => (await browser.newContext({ locale: 'tr-TR', baseURL: new URL(page.url() === 'about:blank' ? 'http://localhost' : page.url()).origin })).newPage()
+const newPage = async (browser: Browser, page: Page, options: BrowserContextOptions = {}) => (await browser.newContext({ ...options, locale: 'tr-TR', baseURL: new URL(page.url() === 'about:blank' ? 'http://localhost' : page.url()).origin })).newPage()
 
 /** Ekranın kendi durum sorguları. Testin `readMatch` okuması `after` taşımadığı için sayılmaz. */
 function countPolls(page: Page) {
@@ -107,22 +108,20 @@ test.describe('temel mod · anahtar yok, yalnız sürüm sorgusu', () => {
     await Promise.all([vera.context().close(), other.context().close()])
   })
 
-  test('yanıtı kaybolan zar sayfa yenilenince ikinci kez atılmaz', async ({ page: ali, browser }) => {
+  test('yanıtı kaybolan zar sayfa yenilenince ikinci kez atılmaz', async ({ page: ali, browser, baseURL }) => {
     await ali.goto('/')
     const vera = await newPage(browser, ali)
     const id = await seatTwo(ali, vera)
     await untilRollOf(id, 'A', { A: ali, B: vera })
     const { revision } = await expectSynced(id, [ali, vera])
     // Komut sunucuya ulaşır, yanıtı oyuncuya gelmez.
-    let lost = 0
-    await ali.route('**/commands', async route => {
-      await route.fetch()
-      lost++
-      await route.abort()
-    })
+    const vekil = await openProxy(baseURL!)
+    await ali.goto(`${vekil.address}/mac/${id}`)
+    await expectSynced(id, [ali, vera])
+    vekil.mute(/\/commands$/)
     await ali.getByRole('button', { name: table.tr.roll, disabled: false }).click()
-    await expect.poll(() => lost).toBeGreaterThan(0)
-    await ali.unrouteAll({ behavior: 'wait' })
+    await expect.poll(vekil.lost).toBeGreaterThan(0)
+    vekil.mute(null)
     await ali.reload()
     const { state, revision: now } = await expectSynced(id, [ali, vera])
     expect(now).toBe(revision + 1)
@@ -130,6 +129,7 @@ test.describe('temel mod · anahtar yok, yalnız sürüm sorgusu', () => {
     await expect.poll(async () => (await readMatch(ali, id)).match.revision).toBe(revision + (state.phase === 'move' ? 2 : 1))
     await expectSynced(id, [ali, vera])
     await vera.context().close()
+    await vekil.close()
   })
 
   test('bekleyen ekran iki saniyede bir küçük yanıt alır', async ({ page: ali, browser }) => {
@@ -152,11 +152,13 @@ test.describe('temel mod · anahtar yok, yalnız sürüm sorgusu', () => {
 })
 
 test.describe('sağlayıcılı mod · sahte Ably, gerçek istemci paketi', () => {
-  test.use({ baseURL: `http://localhost:${Number(process.env.E2E_PORT ?? 3101) + 1}` })
+  // WebKit'te görevdeki servis çalışanı isteği sahte Ably'den önce ağa çıkarır, gerçek servise istek gitmesin.
+  const plain = { serviceWorkers: 'block' } as const
+  test.use({ ...plain, baseURL: `http://localhost:${Number(process.env.E2E_PORT ?? 3101) + 1}` })
 
   test('bildirim gelince çeker, yinelenen ve geciken bildirim sorgu açmaz, kaybolanı seyrek denetim bulur', async ({ page: ali, browser }) => {
     await ali.goto('/')
-    const vera = await newPage(browser, ali)
+    const vera = await newPage(browser, ali, plain)
     const [, hub] = [await fakeAbly(ali), await fakeAbly(vera)]
     const id = await seatTwo(ali, vera)
     const channel = `mac:${id}`
@@ -215,7 +217,7 @@ test.describe('sağlayıcılı mod · sahte Ably, gerçek istemci paketi', () =>
 
   test('kanal kopunca temel moda döner, gelince seyrekleşir', async ({ page: ali, browser }) => {
     await ali.goto('/')
-    const vera = await newPage(browser, ali)
+    const vera = await newPage(browser, ali, plain)
     const hub = await fakeAbly(vera)
     const id = await seatTwo(ali, vera)
     const players = { A: ali, B: vera }
@@ -243,7 +245,7 @@ test.describe('sağlayıcılı mod · sahte Ably, gerçek istemci paketi', () =>
 
   test('davet sahibi masaya bildirimle geçer, üçüncü kişi maçı dinleyemez', async ({ page: owner, browser }) => {
     await owner.goto('/')
-    const [friend, third] = [await newPage(browser, owner), await newPage(browser, owner)]
+    const [friend, third] = [await newPage(browser, owner, plain), await newPage(browser, owner, plain)]
     const hub = await fakeAbly(owner)
     await Promise.all([join(owner, newEmail(), newName('Ece ')), join(friend, newEmail(), newName('Naz ')), join(third, newEmail(), newName('Kaan '))])
     const { code } = await owner.evaluate(async () => (await fetch('/api/lobby/room', { method: 'POST' })).json()) as { code: string }

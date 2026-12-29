@@ -10,7 +10,7 @@ import { Avatar } from './avatar'
 import { Button } from './button'
 import { useLocale, useText } from './locale-provider'
 import styles from './match-history.module.css'
-import { sessionLost } from './session-notes'
+import { endSession } from './session-notes'
 
 const reasons = { resign: 'teslim', timeout: 'sure' } as const
 
@@ -47,7 +47,7 @@ export function MatchHistory() {
   function take({ data, failure: failed }: Awaited<ReturnType<typeof page>>) {
     setPending(false)
     if (signedOut(failed)) {
-      sessionLost.write('1')
+      endSession()
       return router.refresh()
     }
     if (failed || !data.matches) return setFailure(failed ?? { key: 'beklenmeyen' })

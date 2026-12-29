@@ -6,6 +6,7 @@ import type { Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
 import { ProfileButton, type Player } from '../profile-button'
+import { Install } from '../pwa/install'
 import { Rules } from '../rules'
 import { Screen } from '../screen'
 import { SoundMenu } from '../sound-menu'
@@ -39,7 +40,10 @@ export function LobbyScreen({ player, failure = null, busy = false, onReturn, on
           <Button tone="ikincil" disabled={busy} onClick={onPlayFriend}>{t('arkadasinlaOyna')}</Button>
         </>
       )}
-      <Rules className={styles.quiet} />
+      <div className={styles.links}>
+        <Rules className={styles.quiet} />
+        <Install className={styles.quiet} />
+      </div>
     </Screen>
   )
 }

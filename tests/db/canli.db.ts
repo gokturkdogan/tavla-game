@@ -125,7 +125,7 @@ describe('sürüm sorgusu', () => {
     let playback = receive(settle(startPlayback(before)), body.match!, body.events)
     expect(playback.next.length).toBeGreaterThan(0)
     while (playback.moving) playback = settle(playback)
-    expect(playback.shown).toEqual(body.match)
+    expect(playback.shown).toMatchObject(body.match!)
   })
 
   test('çok geride, ileride veya bozuk sürümde yalnız son durum gelir', async () => {

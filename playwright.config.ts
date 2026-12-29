@@ -19,7 +19,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: [['dot'], ['html', { open: 'never', outputFolder: '.artifacts/playwright-report' }]],
-  use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure', video: 'retain-on-failure' },
   projects: [
     { name: 'mobil-chromium', testIgnore: previewSpec, use: { ...devices['Pixel 7'] } },
     { name: 'mobil-webkit', testIgnore: previewSpec, use: { ...devices['iPhone 15'] } },

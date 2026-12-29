@@ -15,6 +15,7 @@ import type { TableScene } from '@/scene/table-scene'
 import { Avatar } from '../avatar'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
+import { UpdateNotice } from '../pwa/update-notice'
 import { TableCanvas } from '../table-canvas'
 import { useSoundReady } from '../use-sound'
 import { Clock } from './clock'
@@ -23,7 +24,7 @@ import { DiceTray } from './dice-tray'
 import { MatchIntro, type Players } from './match-intro'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
-import { spotOf } from './spots'
+import { placeOf, spotOf } from './spots'
 import { useTableInput } from './use-table-input'
 
 type Props = {
@@ -270,6 +271,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         onArrive={setArrived}
         onContact={hear}
         pointer={pointer}
+        onTap={spot => { if (player) dispatch({ type: 'tap', at: placeOf(player, spot) }) }}
         onScene={connect}
       />
       <header className={styles.top}>
@@ -319,6 +321,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
           </>
         )}
       </section>
+      {over && <UpdateNotice floating />}
     </main>
   )
 }
