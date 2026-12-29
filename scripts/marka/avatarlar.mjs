@@ -173,9 +173,10 @@ const cizimler = {
 
 export const avatarKimlikleri = Object.keys(cizimler)
 
+/** Zemin verilmezse çizim saydam kalır. */
 export function portre([zemin, ciz]) {
   sayac = 0
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path fill="${zemin}" d="M0 0H96V96H0Z"/>${ciz()}</svg>\n`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">${zemin ? `<path fill="${zemin}" d="M0 0H96V96H0Z"/>` : ''}${ciz()}</svg>\n`
 }
 
 export const avatarSvg = kimlik => portre(cizimler[kimlik])

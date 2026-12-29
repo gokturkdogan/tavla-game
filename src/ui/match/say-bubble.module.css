@@ -1,0 +1,136 @@
+/* Adın değil avatarın ucuna bağlanır: kuyruk 44 piksellik profil düğmesinin ortasını gösterir. */
+.place {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  width: max-content;
+  max-width: min(17rem, calc(100vw - 2 * var(--space-4)));
+  pointer-events: none;
+}
+
+.place[data-taraf='sen'] {
+  bottom: calc(100% + 0.5rem);
+}
+
+.place[data-taraf='rakip'] {
+  top: calc(100% + 0.625rem);
+}
+
+.bubble {
+  position: relative;
+  display: block;
+  padding: 0.375rem 0.875rem;
+  border-radius: 1.25rem;
+  background: var(--color-text);
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.45);
+  color: var(--color-on-accent);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 0.8125rem;
+  width: 1.125rem;
+  height: 0.625rem;
+  background: inherit;
+}
+
+.place[data-taraf='sen'] .bubble {
+  transform-origin: 1.375rem calc(100% + 0.5rem);
+}
+
+.place[data-taraf='sen'] .bubble::after {
+  top: calc(100% - 1px);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.place[data-taraf='rakip'] .bubble {
+  transform-origin: 1.375rem -0.5rem;
+}
+
+.place[data-taraf='rakip'] .bubble::after {
+  bottom: calc(100% - 1px);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.bubble:has(img) {
+  padding: 0.3125rem 0.5rem;
+}
+
+.bubble img {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+/* Alçak yatay ekranda iki profil alt alta durur, araya balon sığmaz: balon avatarın soluna, masanın kenarına açılır. */
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .place[data-taraf] {
+    top: 50%;
+    right: calc(100% + 0.625rem);
+    bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+  }
+
+  .place[data-taraf] .bubble {
+    transform-origin: calc(100% + 0.5rem) 50%;
+  }
+
+  .place[data-taraf] .bubble::after {
+    top: calc(50% - 0.5625rem);
+    bottom: auto;
+    left: calc(100% - 1px);
+    width: 0.625rem;
+    height: 1.125rem;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  .bubble img {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
+/* Süresi SHOWN_MS ile aynıdır: baloncuk gibi şişer, durur, küçülüp uçar. */
+@media (prefers-reduced-motion: no-preference) {
+  .bubble {
+    animation: balon 4.5s linear both;
+  }
+}
+
+@keyframes balon {
+  0% {
+    opacity: 0;
+    transform: scale(0.1);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  4% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+
+  6.5% {
+    transform: scale(0.95);
+  }
+
+  9% {
+    transform: scale(1);
+  }
+
+  94% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: ease-in;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}

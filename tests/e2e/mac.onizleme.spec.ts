@@ -1,6 +1,8 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { applyAction, initialBoard, legalTurns, type Action, type Die, type GameState } from '@/game'
-import type { MatchEvent, MatchNews, MatchView, Rematch, Standings } from '@/play/match-view'
+import { soz } from '@/i18n/messages/soz'
+import type { MatchEvent, MatchNews, MatchView, Rematch, Say, Standings } from '@/play/match-view'
+import { sayIds, type SayId } from '@/says'
 import { expectFits, phoneSizes, screenSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
@@ -9,7 +11,7 @@ const players = { A: { name: 'Işıl', avatar: 'tilki', ...plain }, B: { name: '
 const mine: MatchView = {
   id: 'onizleme', revision: 4, seat: 'A', players, ending: null, remainingMs: 60_000,
   state: { phase: 'roll', board: initialBoard, player: 'A' }, last: { type: 'turn', player: 'B', steps: [] }, roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
-  base: { A: 1_250, B: 340 }, scores: { A: { points: 0, gold: 0 }, B: { points: 0, gold: 0 } }, treats: [],
+  base: { A: 1_250, B: 340 }, scores: { A: { points: 0, gold: 0 }, B: { points: 0, gold: 0 } }, treats: [], says: [],
 }
 const rolled: MatchView = {
   ...mine, revision: 5, state: { phase: 'move', board: initialBoard, player: 'A', dice: [3, 1] },
@@ -525,6 +527,178 @@ test.describe('ikram ve kazanç', () => {
     await expect(page.locator('main section').getByRole('img', { name: '13.480 puan' })).toBeVisible()
   })
 })
+
+/** İki koltuğun sözlerini tutan sunucu. Ekranın bildiği sayı değişmediyse yanıt sözsüzdür. */
+async function talkative(page: Page, answer?: (route: Route) => Promise<void>) {
+  const says: Partial<Record<'A' | 'B', Say>> = {}
+  const sent: Sent[] = []
+  const say = (seat: 'A' | 'B', id: SayId, ageMs = 0) => { says[seat] = { seat, say: id, no: (says[seat]?.no ?? 0) + 1, ageMs } }
+  await serve(page, {
+    get: () => ({ revision: 4, remainingMs: 60_000, says: Object.values(says) }),
+    command: async (route, body) => {
+      expect(new URL(route.request().url()).pathname).toBe('/api/matches/onizleme/says')
+      sent.push(body)
+      if (answer) return answer(route)
+      say('A', body.say as SayId)
+      return route.fulfill({ json: { says: Object.values(says) } })
+    },
+  })
+  return { sent, say, all: () => Object.values(says) }
+}
+const bubble = (page: Page, side: 'sen' | 'rakip') => page.locator(`[data-taraf="${side}"] [data-soz]`)
+const portrait = (page: Page, side: 'sen' | 'rakip') => page.locator(`:has(> [data-taraf="${side}"]) > button`)
+const ready = (page: Page) => expect(page.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
+const middle = async (target: Locator) => { const { x, y, width, height } = (await target.boundingBox())!; return { x: x + width / 2, y: y + height / 2, top: y, bottom: y + height, left: x, right: x + width } }
+
+test.describe('hazır söz', () => {
+  test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
+  const opener = (page: Page) => page.getByRole('button', { name: 'Söz gönder' })
+  const box = (page: Page) => page.getByRole('group', { name: 'Hazır sözler ve ifadeler' })
+
+  test('zar düğmesinin sol üstünden açılır, seçilen söz kendi avatarının üstünde çıkar, yenisi beş saniye bekler', async ({ page }) => {
+    const { sent } = await talkative(page)
+    await page.goto('/onizleme/mac?durum=sira')
+    await ready(page)
+    const [talk, roll] = [await middle(opener(page)), await middle(page.getByRole('button', { name: 'Zar at' }))]
+    expect(talk.bottom).toBeLessThan(roll.top)
+    expect(talk.x).toBeLessThan(roll.x)
+
+    await opener(page).click()
+    await expect(box(page).getByRole('button')).toHaveCount(sayIds.length)
+    await box(page).getByRole('button', { name: 'Güzel hamle!' }).click()
+    await expect(box(page)).toHaveCount(0)
+    await expect(bubble(page, 'sen')).toHaveText('Sen: Güzel hamle!')
+    expect(sent).toEqual([{ say: 'guzel-hamle' }])
+    const avatar = await middle(portrait(page, 'sen'))
+    const own = await middle(bubble(page, 'sen'))
+    expect(own.bottom).toBeLessThanOrEqual(avatar.top + 2)
+    expect(own.left).toBeLessThan(avatar.x)
+    expect(own.right).toBeGreaterThan(avatar.x)
+
+    // Beklerken düğme odakta kalır ama kutuyu açmaz.
+    const waiting = page.getByRole('button', { name: 'Yeni söz için biraz bekle' })
+    await expect(waiting).toHaveAttribute('aria-disabled', 'true')
+    await expect(waiting).toBeFocused()
+    await waiting.click({ force: true })
+    await expect(box(page)).toHaveCount(0)
+    await expect(opener(page)).toHaveAttribute('aria-disabled', 'false', { timeout: 7_000 })
+    await expect(bubble(page, 'sen')).toHaveCount(0)
+    await opener(page).click()
+    await box(page).getByRole('button', { name: 'Alkış' }).click()
+    await expect(bubble(page, 'sen').getByRole('img', { name: 'Alkış' })).toBeVisible()
+    expect(sent).toHaveLength(2)
+  })
+
+  test('rakibin sözü fotoğrafının ve adının altında bir kez çıkar, eskisi yeniden konuşmaz', async ({ page }) => {
+    const { say } = await talkative(page)
+    await page.goto('/onizleme/mac?durum=rakip')
+    await ready(page)
+    say('B', 'ates')
+    await expect(bubble(page, 'rakip').getByRole('img', { name: 'Ateş' })).toBeVisible({ timeout: 15_000 })
+    const avatar = await middle(portrait(page, 'rakip'))
+    const theirs = await middle(bubble(page, 'rakip'))
+    expect(theirs.top).toBeGreaterThanOrEqual(avatar.bottom - 2)
+    expect(theirs.left).toBeLessThan(avatar.x)
+    await expect(bubble(page, 'rakip')).toHaveCount(0, { timeout: 8_000 })
+
+    // Ağ uzun süre kesikken söylenen söz sonradan balon açmaz, ardından gelen açar.
+    say('B', 'selam', 60_000)
+    await page.waitForResponse(response => response.url().includes('soz='), { timeout: 15_000 })
+    await page.waitForResponse(response => response.url().includes('soz=2'), { timeout: 15_000 })
+    await expect(bubble(page, 'rakip')).toHaveCount(0)
+    say('B', 'eyvah')
+    await expect(bubble(page, 'rakip')).toHaveText('Rakibin: Eyvah!', { timeout: 15_000 })
+  })
+
+  test('dışına dokununca ve Escape ile kapanır, yenilenen sayfada bekleme sürer', async ({ page }) => {
+    await talkative(page)
+    await page.goto('/onizleme/mac?durum=sira')
+    await ready(page)
+    await opener(page).click()
+    await page.keyboard.press('Escape')
+    await expect(box(page)).toHaveCount(0)
+    await expect(opener(page)).toBeFocused()
+    await opener(page).click()
+    await page.locator('canvas').click({ position: { x: 200, y: 60 } })
+    await expect(box(page)).toHaveCount(0)
+
+    await page.goto('/onizleme/mac?durum=sira&soz=1000')
+    await expect(page.getByRole('button', { name: 'Yeni söz için biraz bekle' })).toBeVisible()
+    await expect(bubble(page, 'sen')).toHaveCount(0)
+    await expect(opener(page)).toBeVisible({ timeout: 8_000 })
+  })
+
+  test('sunucu erken bulursa kalan süre düğmede, bağlantı hatası yazıyla görünür', async ({ page }) => {
+    const answers = [
+      (route: Route) => route.fulfill({ status: 429, headers: { 'retry-after': '3' }, json: { hata: 'sozErken', saniye: 3 } }),
+      (route: Route) => route.abort(),
+    ]
+    const { sent } = await talkative(page, route => answers[sent.length - 1]!(route))
+    await page.goto('/onizleme/mac?durum=sira')
+    await ready(page)
+    await opener(page).click()
+    await box(page).getByRole('button', { name: 'Selam!' }).click()
+    await expect(page.getByRole('button', { name: 'Yeni söz için biraz bekle' })).toHaveText('3')
+    await expect(bubble(page, 'sen')).toHaveCount(0)
+    await opener(page).click({ timeout: 7_000 })
+    await box(page).getByRole('button', { name: 'Selam!' }).click()
+    await expect(page.getByText(/bağlan/i).first()).toBeVisible()
+    await expect(opener(page)).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  test('azaltılmış harekette ifade durağan çizimiyle gelir, balon oynamaz', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await talkative(page)
+    await page.goto('/onizleme/mac?durum=sira')
+    await ready(page)
+    await opener(page).click()
+    await box(page).getByRole('button', { name: 'Kahkaha' }).click()
+    const picture = bubble(page, 'sen').getByRole('img', { name: 'Kahkaha' })
+    await expect(picture).toBeVisible()
+    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.currentSrc)).toMatch(/\/says\/kahkaha-sabit\.svg$/)
+    expect(await bubble(page, 'sen').evaluate(element => getComputedStyle(element).animationName)).toBe('none')
+  })
+})
+
+for (const locale of ['tr-TR', 'ru-RU'] as const) {
+  test.describe(`söz kutusu ${locale}`, () => {
+    test.use({ locale })
+    const text = soz[locale === 'tr-TR' ? 'tr' : 'ru']
+
+    for (const size of screenSizes) {
+      const label = `${size.width}×${size.height}`
+      test(`${label} ekrana sığar, balonlar profilleri örtmez`, async ({ page }) => {
+        await page.setViewportSize(size)
+        // Şişme oynamaz, ölçü son halinindir.
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        // Rakibin sözü aynı yanıtla gelir, iki balon birlikte ölçülür.
+        const table = await talkative(page, route => {
+          table.say('A', 'ne-zar')
+          table.say('B', 'dusuneyim')
+          return route.fulfill({ json: { says: table.all() } })
+        })
+        await page.goto('/onizleme/mac?durum=hamle')
+        await ready(page)
+        await page.getByRole('button', { name: text.dugme }).click()
+        const box = page.getByRole('group', { name: text.kutu })
+        const edges = await middle(box)
+        expect([edges.left >= 0, edges.top >= 0, edges.right <= size.width, edges.bottom <= size.height]).toEqual([true, true, true, true])
+        expect(await box.evaluate(element => element.scrollHeight - element.clientHeight), 'kutu içinde kaydırma').toBe(0)
+        const small = await box.getByRole('button').evaluateAll(buttons => (buttons as HTMLElement[]).filter(button => button.offsetWidth < 44 || button.offsetHeight < 44 || button.scrollWidth > button.clientWidth).map(button => button.textContent))
+        expect(small).toEqual([])
+        await box.getByRole('button', { name: text['ne-zar'] }).click()
+        await Promise.all((['sen', 'rakip'] as const).map(side => expect(bubble(page, side)).toBeVisible()))
+        const [own, theirs, ...avatars] = await Promise.all([bubble(page, 'sen'), bubble(page, 'rakip'), portrait(page, 'sen'), portrait(page, 'rakip')].map(middle))
+        for (const said of [own!, theirs!]) {
+          expect(said.left >= 0 && said.top >= 0 && said.right <= size.width).toBe(true)
+          for (const { x, y } of avatars) expect(x > said.left && x < said.right && y > said.top && y < said.bottom).toBe(false)
+        }
+        expect(own!.top >= theirs!.bottom || own!.bottom <= theirs!.top, 'balonlar üst üste').toBe(true)
+        await expectFits(page, size)
+      })
+    }
+  })
+}
 
 const standings: Standings = {
   A: { rank: 12, played: 41, won: 23, recent: [true, false, true, true, false] },

@@ -11,6 +11,7 @@
 | 16 avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/avatarlar.mjs` | Projeye ait |
 | 12 hareketli avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/ozel-avatarlar.mjs` | Projeye ait |
 | 8 şekilli avatar çerçevesi · `public/frames/` | Bu proje için çizildi · `scripts/marka/cerceveler.mjs` | Projeye ait |
+| 10 hareketli ifade · `public/says/` | Bu proje için çizildi · `scripts/marka/ifadeler.mjs` | Projeye ait |
 | 25 ikram ve kazanç modelleri | Kodla modellenir, dosyası yoktur · `src/scene/{treat-models,treat-kitchen,hookah,reward-models}.ts` | Projeye ait |
 | 8 pul ve 8 zar takımı | Çalışırken çizilir, dosyası yoktur · `src/scene/{checker-sets,dice-sets}.ts` | Projeye ait |
 | Takım görselleri · `public/sets/` | Aynı takımlardan çekilir · `pnpm marka:takim` | Projeye ait |

@@ -10,7 +10,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 ## Başlangıç varsayımları
 
-- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, ödeme, sohbet ve bot kapsam dışında. Altın parayla alınmaz, bahse konmaz, oyuncular arasında aktarılmaz.
+- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, ödeme, serbest metinli sohbet ve bot kapsam dışında. Maçta yalnız hazır sözler ve ifadeler gönderilir. Altın parayla alınmaz, bahse konmaz, oyuncular arasında aktarılmaz.
 - Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
 - Giriş e-posta ve şifreyle, Better Auth. E-posta kodu yalnız kayıtta adresi onaylar ve unutulan şifreyi yeniler, gönderim Gmail SMTP ile. Takma ad, 16 ücretsiz ve altınla alınan 8 hareketli yerel avatar.
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
@@ -77,7 +77,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 - Durum yalnız oturumla korunan HTTP uçlarından okunur. Bildirim tahta taşımaz, "yenisi var" der. Bu yüzden kayıp, geç veya yinelenen bildirim yanlış tahta gösteremez.
 - Her ekranın tek akışı vardır (`createFeed`, `useFeed`): `subscribe`, `unsubscribe`, `resync`. Aynı anda tek istek yürür, gizli sekmede durur, hata olunca bekleme 1 saniyeden 30 saniyeye katlanır. Süreler `src/live/policy.ts` içindedir.
-- `GET /api/matches/{id}?after=N&ikram=K` değişiklik yoksa yalnız sürüm ve kalan süreyi döner. `K` ekranın bildiği ikram sayısıdır, ikram maçın sürümünü artırmaz. En çok dört olay geride kalan ekran aradaki olayları alıp oynatır, daha gerideki son duruma sessizce geçer.
+- `GET /api/matches/{id}?after=N&ikram=K&soz=S` değişiklik yoksa yalnız sürüm ve kalan süreyi döner. `K` ekranın bildiği ikram, `S` söz sayısıdır. İkram ve söz maçın sürümünü artırmaz. En çok dört olay geride kalan ekran aradaki olayları alıp oynatır, daha gerideki son duruma sessizce geçer.
 - Ekran kaydedilmiş sürümleri `Playback` ile sırayla gösterir, komutlar her zaman bilinen son sürümle gider. Arka plandan dönüşte zar, pul ve ses oynatılmaz.
 - Yanıtı gelmeyen komut sekme deposunda durur ve aynı kimlikle yeniden sorulur, sayfa yenilense de. Akıbeti belli olmadan ve bağlantı yokken yeni karar alınmaz.
 - Sunucu Ably'yi paket kullanmadan çağırır: JWT imzası ve tek HTTP yayını. Yayın commit'ten sonra `after` ile gider, 2 saniyeyle sınırlıdır, hatası yalnız türüyle loglanır.
@@ -115,6 +115,15 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Tahta takımı çerçeveyi, zemini ve haneleri değiştirir, ölçü ve oyun aynı kalır. Masada tek tahta çizilir: yalnız bir tarafın özel tahtası varsa iki oyuncu da onu görür, ikisinin de varsa herkes kendininkini, hiçbirinin yoksa varsayılanı görür (`boardSeenBy`, `src/shop.ts`). Haneler ve 8 pul takımı her tahtada parlaklıkla ayrılır, bunu test korur.
 - Dükkân listesinde yalnız resim durur, canlı çizim yalnız açık zar, pul veya tahta kutusundadır. Tahta kutusu oyuncunun kendi pullarıyla bir kez döner ve durur. Tarayıcının sınırlı 3D bağlamı böylece masaya kalır.
 - Çerçeve ve isim efekti CSS'tir, şekilli çerçevenin çizimi `public/frames/` içindedir, kimlikleri yerel katalogdadır. Hareket `prefers-reduced-motion` ile durur, ad her efektte düz yazı olarak okunur.
+
+## Hazır sözler
+
+- Katalog `src/says.ts` içindedir: 12 söz, 10 hareketli ifade. Sunucu yalnız kimlik alır ve saklar, serbest metin reddedilir. Söz okuyanın dilinde görünür.
+- Her koltuğun `match_says` içinde tek satırı vardır, geçmiş tutulmaz. Söz maçın olayı değildir, maçı kilitlemez, sırayı ve süreyi etkilemez. Biten maçta da gönderilir.
+- İki söz arasında 5 saniye geçer. Süre yazmanın koşuludur, aynı anda gelen iki istekten yalnız biri geçer. Düğmedeki sayaç yalnız gösterir.
+- Kendi sözü avatarının üstünde, rakibinki fotoğrafının ve adının altında 4,5 saniye durur ve `balon` sesiyle çıkar. Alçak yatay ekranda iki profil alt alta olduğu için balon avatarın soluna açılır. Balon dokunuşu geçirir.
+- Ekran açılırken bilinen veya 12 saniyeden eski söz balon açmaz. Kendi sözü de sunucudan dönünce görünür.
+- İfadelerin çizimi `scripts/marka/ifadeler.mjs` içindedir, `pnpm marka` üretir. Azaltılmış harekette `-sabit` eşi gösterilir, balon oynamaz.
 
 ## PWA ve telefon
 

@@ -9,7 +9,7 @@ import { readRematch, voteRematch } from '@/server/lobby/rematch'
 import { parseCommand, UUID } from './command'
 import { readHistory, readStandings } from './history'
 import { runCommand } from './run'
-import { readEvents, readMatchView, readSeating, readTreats, readVersion } from './view'
+import { readEvents, readMatchView, readSays, readSeating, readTreats, readVersion } from './view'
 
 /** Bir turda en çok iki komut gerekir, pay iki sekme ve yeniden denemeler içindir. */
 const commandLimit = { name: 'mac-komut', max: 120, seconds: 60 } as const satisfies Limit
@@ -20,7 +20,7 @@ const notFound = () => new RequestError(404, 'macYok')
 const rematchLimit = { name: 'rovans', max: 90, seconds: 60 } as const satisfies Limit
 
 /**
- * `GET /api/matches/{id}?after=N&ikram=K`. N ekranın bildiği son sürüm, K gördüğü ikram sayısıdır. Değişiklik yoksa tek sorguyla küçük yanıt döner.
+ * `GET /api/matches/{id}?after=N&ikram=K&soz=S`. N ekranın bildiği son sürüm, K gördüğü ikram, S duyduğu söz sayısıdır. Değişiklik yoksa tek sorguyla küçük yanıt döner.
  * Süre dolmuş olsa bile yazmaz, istemci `checkTimeout` gönderir. Biten maçta rövanş durumu da gelir.
  */
 export async function getMatch(services: Services, request: Request, matchId: string): Promise<Response> {
@@ -32,9 +32,11 @@ export async function getMatch(services: Services, request: Request, matchId: st
   const known = Number(params.get('after') ?? Number.NaN)
   const rematch = version.finished ? { rematch: await readRematch(database, matchId, version.seat) } : {}
   if (known === version.revision) {
-    // İkram sürümü değiştirmez, sayısı ayrıca karşılaştırılır. Parametresiz istek ikramı sormamıştır.
-    const treats = params.has('ikram') && Number(params.get('ikram')) !== version.treats ? { treats: await readTreats(database, matchId) } : {}
-    return reply({ revision: known, remainingMs: version.remainingMs, ...treats, ...rematch } satisfies MatchNews)
+    // İkram ve söz sürümü değiştirmez, sayıları ayrıca karşılaştırılır. Parametresiz istek onları sormamıştır.
+    const differs = (name: string, count: number) => params.has(name) && Number(params.get(name)) !== count
+    const treats = differs('ikram', version.treats) ? { treats: await readTreats(database, matchId) } : {}
+    const says = differs('soz', version.says) ? { says: await readSays(database, matchId) } : {}
+    return reply({ revision: known, remainingMs: version.remainingMs, ...treats, ...says, ...rematch } satisfies MatchNews)
   }
 
   const match = await readMatchView(database, matchId, (await readSeating(database, matchId, userId))!)
@@ -59,7 +61,7 @@ export async function getPlayers(services: Services, request: Request, matchId: 
   return reply({ standings } satisfies { standings: Standings })
 }
 
-/** `POST /api/matches/{id}/rematch`. İstek ekranda beklerken yenilenir, `accept: false` geri çeker. */
+/** `POST /api/matches/{id}/rematch`. İstek ekranda beklerken yenilenir, `accept: false` geri çeker. Bekleyen ekran başka sorgu yapmaz, son sözler de bununla gelir. */
 export async function postRematch(services: Services, request: Request, matchId: string): Promise<Response> {
   requireSameOrigin(request, services.baseUrl)
   const { userId } = await requirePlayer(services, request.headers)
@@ -68,7 +70,9 @@ export async function postRematch(services: Services, request: Request, matchId:
   if (typeof accept !== 'boolean' || Object.keys(extra).length > 0) throw new RequestError(400, 'beklenmeyen')
   const seating = UUID.test(matchId) && await readSeating(services.database, matchId, userId)
   if (!seating) throw notFound()
-  return reply({ rematch: await voteRematch(services.database, matchId.toLowerCase(), seating.seat, accept, services.notify) })
+  const id = matchId.toLowerCase()
+  const rematch = await voteRematch(services.database, id, seating.seat, accept, services.notify)
+  return reply({ rematch, says: await readSays(services.database, id) } satisfies Pick<MatchNews, 'rematch' | 'says'>)
 }
 
 /** `POST /api/matches/{id}/commands`. Ret yanıtı da güncel maçı taşır, istemci ayrıca sormadan eşitlenir. */

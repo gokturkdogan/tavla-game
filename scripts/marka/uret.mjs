@@ -10,6 +10,7 @@ import { afis } from './afis.mjs'
 import { amblemler } from './amblem.mjs'
 import { avatarKimlikleri, avatarSvg } from './avatarlar.mjs'
 import { cerceveKimlikleri, cerceveSvg } from './cerceveler.mjs'
+import { ifadeKimlikleri, ifadeSvg } from './ifadeler.mjs'
 import { ozelKimlikler, ozelSvg } from './ozel-avatarlar.mjs'
 import { imza, teknolojiler, yolculuk } from './readme.mjs'
 
@@ -46,6 +47,7 @@ export function svgDosyalari() {
     ...Object.fromEntries(avatarKimlikleri.map(id => [`public/avatars/${id}.svg`, avatarSvg(id)])),
     ...Object.fromEntries(cerceveKimlikleri.map(id => [`public/frames/${id}.svg`, cerceveSvg(id)])),
     ...Object.fromEntries(ozelKimlikler.flatMap(id => [[`public/avatars/${id}.svg`, ozelSvg(id)], [`public/avatars/${id}-sabit.svg`, ozelSvg(id, false)]])),
+    ...Object.fromEntries(ifadeKimlikleri.flatMap(id => [[`public/says/${id}.svg`, ifadeSvg(id)], [`public/says/${id}-sabit.svg`, ifadeSvg(id, false)]])),
   }
 }
 
@@ -93,7 +95,7 @@ async function uret() {
     await mkdir(new URL('.', hedef), { recursive: true })
     await writeFile(hedef, veri)
   }))
-  console.log(`OK · ${dosyalar.length} marka dosyası · ${avatarKimlikleri.length + ozelKimlikler.length} avatar · ${cerceveKimlikleri.length} çerçeve`)
+  console.log(`OK · ${dosyalar.length} marka dosyası · ${avatarKimlikleri.length + ozelKimlikler.length} avatar · ${cerceveKimlikleri.length} çerçeve · ${ifadeKimlikleri.length} ifade`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await uret()

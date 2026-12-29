@@ -7,6 +7,7 @@ import { mac } from '@/i18n/messages/mac'
 import { odul } from '@/i18n/messages/odul'
 import type { TurnClock } from '@/live/turn-clock'
 import { emptyDraft, reduceDraft, viewDraft, type Draft, type DraftEvent, type From, type To, type Turn } from '@/play/draft'
+import type { Heard } from '@/play/hearing'
 import { ordersOf, type MatchView, type Treat } from '@/play/match-view'
 import { MIN_EVENTS, totalPoints, type Gain, type Points, type Scores } from '@/play/rewards'
 import type { Roll } from '@/scene/dice'
@@ -30,6 +31,7 @@ import { MatchIntro, type Players } from './match-intro'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
 import { PlayerSheet, type StandingsAnswer } from './player-sheet'
+import { SayBubble } from './say-bubble'
 import { placeOf, spotOf } from './spots'
 import { TableNews, type News } from './table-news'
 import { useTableInput } from './use-table-input'
@@ -53,6 +55,10 @@ type Props = {
   gains?: readonly Gain[]
   /** Masadaki ikramlar. Yeni gelen yukarıdan iner. */
   treats?: readonly Treat[]
+  /** Oyuncuların son hazır sözleri. Yeni gelen, söyleyenin avatarında balon olur. */
+  heard?: Heard
+  /** Durum satırının başındaki söz düğmesi. */
+  talk?: ReactNode
   /** Durumu doğuran son atış. */
   roll: Roll | null
   notice: 'esit' | 'pas' | null
@@ -114,9 +120,9 @@ function Count({ name, count, children }: { name: string; count: number; childre
   )
 }
 
-type TagProps = { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined; points: number | undefined; onProfile: (() => void) | undefined }
+type TagProps = { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined; points: number | undefined; onProfile: (() => void) | undefined; children: ReactNode }
 
-function PlayerTag({ color, board, active, won, players, points, onProfile }: TagProps) {
+function PlayerTag({ color, board, active, won, players, points, onProfile, children }: TagProps) {
   const t = useText(mac)
   const reward = useText(odul)
   const { locale } = useLocale()
@@ -145,6 +151,7 @@ function PlayerTag({ color, board, active, won, players, points, onProfile }: Ta
           <Count name={t('toplananSayisi', { sayi: off })} count={off}><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11" /></Count>
         </small>
       </div>
+      {children}
     </div>
   )
 }
@@ -153,7 +160,7 @@ const endText = { resign: ['teslimOldun', 'rakipTeslim'], timeout: ['surenDoldu'
 const winText = { normal: 'kazancNormal', mars: 'kazancMars', katmerli: 'kazancKatmerli' } as const
 
 /** Oynanan maç ekranı: masa, zarlar, taslak hamle ve onay. Zar, pas ve sonuç yalnız dışarıdan gelir. */
-export function MatchTable({ id, players, announce = false, state, route, revision, base, scores, loadStandings, gains, treats, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
+export function MatchTable({ id, players, announce = false, state, route, revision, base, scores, loadStandings, gains, treats, heard, talk, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
   const t = useText(mac)
   const reward = useText(odul)
   const scene = useRef<TableScene | null>(null)
@@ -332,7 +339,9 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         onScene={connect}
       />
       <header className={styles.top}>
-        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} points={points?.[opponent(viewer)]} onProfile={openProfiles} />
+        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} points={points?.[opponent(viewer)]} onProfile={openProfiles}>
+          {heard && <SayBubble matchId={id} say={heard[opponent(viewer)]} own={false} />}
+        </PlayerTag>
         <div className={styles.menu}>{menu}</div>
       </header>
       <TableNews news={news} viewer={viewer} onDone={shown => setNews(now => (now === shown ? null : now))} />
@@ -340,7 +349,9 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         {!introduced && players ? <MatchIntro players={players} viewer={viewer} /> : (
           <>
             <div className={`${styles.row} ${styles.own}`}>
-              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} points={points?.[viewer]} onProfile={openProfiles} />
+              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} points={points?.[viewer]} onProfile={openProfiles}>
+                {heard && <SayBubble matchId={id} say={heard[viewer]} own />}
+              </PlayerTag>
               <DiceTray
                 roll={roll}
                 rolling={rolling}
@@ -351,6 +362,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
             </div>
             {over && <h1 className={styles.result}>{verdict}</h1>}
             <div className={styles.row}>
+              {talk}
               <p className={styles.status} role="status">
                 {!rolling && roll && <Spoken>{t('zarSonucu', { ilk: roll.dice[0], ikinci: roll.dice[1] })}. </Spoken>}
                 {status()}

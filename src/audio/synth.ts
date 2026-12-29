@@ -1,7 +1,7 @@
 // Tüm sesler burada, süzülmüş gürültü, kısa darbe ve sönümlenen rezonanstan üretilir. Kayıt veya telifli örnek yoktur.
 // Web Audio kullanmaz, sonuç düz örnek dizisidir. Aynı ad ve sıra her cihazda aynı sesi verir.
 
-export const soundNames = ['zar', 'pul', 'kir', 'cep', 'sira', 'kabul', 'eslesme', 'kazanma', 'kayip', 'ortam', 'ikram', 'altin', 'puan'] as const
+export const soundNames = ['zar', 'pul', 'kir', 'cep', 'sira', 'kabul', 'eslesme', 'kazanma', 'kayip', 'ortam', 'ikram', 'altin', 'puan', 'balon'] as const
 export type SoundName = (typeof soundNames)[number]
 
 /** Frekans, şiddet ve sesin 1/e'ye indiği süre. */
@@ -52,6 +52,15 @@ class Sketch {
       second += a * (first - second)
       base += b * (second - base)
       return gain * (second - base) * Math.min(1, time / attack) * Math.exp(-Math.max(0, time - attack) / decay)
+    })
+  }
+
+  /** Perdesi `seconds` içinde kayan, sonra yeni perdede sönen yumuşak ton. */
+  glide(at: number, from: number, to: number, gain: number, seconds: number, decay: number) {
+    let turn = 0
+    this.each(at, seconds + decay * 7, time => {
+      turn += 2 * Math.PI * from * (to / from) ** Math.min(1, time / seconds) / this.rate
+      return gain * Math.sin(turn) * Math.min(1, time / 0.005) * Math.exp(-Math.max(0, time - seconds * 0.6) / decay)
     })
   }
 
@@ -181,6 +190,12 @@ export const recipes: Record<SoundName, Recipe> = {
   puan: { seconds: 0.6, variants: 1, peak: 0.34, draw(s) {
     s.ring(0, [[880, 0.8, 0.06], [2640, 0.2, 0.025]])
     s.ring(0.075, [[1318.5, 1, 0.09], [3955.5, 0.2, 0.03]])
+  } },
+  // Balon: su yüzüne çıkan baloncuğun yükselen tok "blop"u.
+  balon: { seconds: 0.16, variants: 3, peak: 0.5, draw(s) {
+    const hz = s.near(540, 0.08)
+    s.glide(0, hz, hz * 2.8, 1, 0.058, 0.014)
+    s.glide(0.046, hz * 2.2, hz * 4, 0.2, 0.028, 0.009)
   } },
 }
 

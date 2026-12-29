@@ -1,11 +1,11 @@
 import 'server-only'
 import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm'
 import { colors } from '@/game'
-import type { MatchEvent, MatchView, SeatedPlayer, Treat } from '@/play/match-view'
+import type { MatchEvent, MatchView, Say, SeatedPlayer, Treat } from '@/play/match-view'
 import { MIN_EVENTS, noScores, type Points, type Scores } from '@/play/rewards'
 import { playerColumns, setColumns } from '@/server/account/look'
 import type { Database, Transaction } from '@/server/db/client'
-import { matchEvents, matches, matchPlayers, matchScores, matchTreats, profiles, wallets } from '@/server/db/schema'
+import { matchEvents, matches, matchPlayers, matchSays, matchScores, matchTreats, profiles, wallets } from '@/server/db/schema'
 import { parseEvent } from './events'
 import { clock, CorruptMatchError, points, toStored } from './store'
 
@@ -43,21 +43,33 @@ const treatsOf = (matchId: typeof matches.id | string) => sql<Treat[] | null>`(s
   where age = 1)`
 const treatCount = sql<number>`(select count(*)::int from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
 
+/** Yaşı bir saatten sonra sayılmaz, eski maçta tamsayıya sığmayan sayı çıkmasın. */
+const saysOf = (matchId: typeof matches.id | string) => sql<Say[] | null>`(select json_agg(json_build_object('seat', ${matchSays.seat}, 'say', ${matchSays.sayId}, 'no', ${matchSays.no},
+    'ageMs', least(3600000, greatest(0, extract(epoch from clock_timestamp() - ${matchSays.saidAt}) * 1000))::int) order by ${matchSays.seat})
+  from ${matchSays} where ${matchSays.matchId} = ${matchId})`
+const sayCount = sql<number>`(select coalesce(sum(${matchSays.no}), 0)::int from ${matchSays} where ${matchSays.matchId} = ${matches.id})`
+
+/** İki koltuğun son sözleri. */
+export async function readSays(database: Database | Transaction, matchId: string): Promise<readonly Say[]> {
+  const [row] = await database.select({ says: saysOf(matchId) }).from(matches).where(eq(matches.id, matchId))
+  return row?.says ?? []
+}
+
 /** Masada duran ikramlar, sipariş sırasıyla. */
 export async function readTreats(database: Database | Transaction, matchId: string): Promise<readonly Treat[]> {
   const [row] = await database.select({ treats: treatsOf(matchId) }).from(matches).where(eq(matches.id, matchId))
   return row?.treats ?? []
 }
 
-export type Version = Pick<MatchView, 'seat' | 'revision' | 'remainingMs'> & { readonly finished: boolean; readonly treats: number }
+export type Version = Pick<MatchView, 'seat' | 'revision' | 'remainingMs'> & { readonly finished: boolean; readonly treats: number; readonly says: number }
 
-/** Düzenli sorgunun tek okuması: üyelik, sürüm, sipariş sayısı ve süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
+/** Düzenli sorgunun tek okuması: üyelik, sürüm, sipariş ve söz sayısı ile süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
 export async function readVersion(database: Database, matchId: string, userId: string): Promise<Version | null> {
-  const [row] = await database.select({ seat: matchPlayers.seat, revision: matches.revision, status: matches.status, deadlineAt: matches.deadlineAt, treats: treatCount, now: clock })
+  const [row] = await database.select({ seat: matchPlayers.seat, revision: matches.revision, status: matches.status, deadlineAt: matches.deadlineAt, treats: treatCount, says: sayCount, now: clock })
     .from(matchPlayers).innerJoin(matches, eq(matches.id, matchPlayers.matchId))
     .where(and(eq(matchPlayers.matchId, matchId), eq(matchPlayers.userId, userId)))
   if (!row) return null
-  return { seat: row.seat, revision: row.revision, finished: row.status === 'finished', treats: row.treats, remainingMs: remaining(row.deadlineAt, row.now) }
+  return { seat: row.seat, revision: row.revision, finished: row.status === 'finished', treats: row.treats, says: row.says, remainingMs: remaining(row.deadlineAt, row.now) }
 }
 
 const remaining = (deadlineAt: Date | null, now: Date) => deadlineAt && Math.max(0, deadlineAt.getTime() - now.getTime())
@@ -88,7 +100,7 @@ export async function readMatchView(database: Database | Transaction, matchId: s
   const thrown = database.select({ id: matchEvents.revision, payload: matchEvents.payload }).from(matchEvents)
     .where(and(eq(matchEvents.matchId, matches.id), sql`${matchEvents.payload}->>'type' in ('opening', 'roll')`))
     .orderBy(desc(matchEvents.revision)).limit(1).as('atis')
-  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, base: baseOf, scores: scoresOf, treats: treatsOf(matches.id), now: clock }).from(matches)
+  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, base: baseOf, scores: scoresOf, treats: treatsOf(matches.id), says: saysOf(matches.id), now: clock }).from(matches)
     .leftJoin(matchEvents, and(eq(matchEvents.matchId, matches.id), eq(matchEvents.revision, matches.revision)))
     .leftJoinLateral(thrown, sql`true`)
     .where(eq(matches.id, matchId))
@@ -101,5 +113,6 @@ export async function readMatchView(database: Database | Transaction, matchId: s
     base: row.base,
     scores: { ...noScores, ...row.scores },
     treats: row.treats ?? [],
+    says: row.says ?? [],
   }
 }

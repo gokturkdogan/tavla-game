@@ -319,3 +319,27 @@ test('ikram altınla söylenir ve rakibe gönderilir, iki masada da maç boyunca
   expect(await getDatabase().select({ gold: wallets.gold }).from(wallets).where(eq(wallets.userId, people[0].id))).toEqual([{ gold: 5 }])
   await vera.context().close()
 })
+
+test('hazır söz iki ekranda kendi dilinde çıkar, beş saniye dolmadan yenisi gitmez', async ({ page: ali, browser }) => {
+  const vera = await openVera(browser)
+  const id = await seatAt([ali, vera], await newPair(ali, vera), [{ type: 'opening', dice: { A: 6, B: 4 } }])
+  const bubble = (page: Page, side: 'sen' | 'rakip') => page.locator(`[data-taraf="${side}"] [data-soz]`)
+  await ali.getByRole('button', { name: 'Söz gönder' }).click()
+  await ali.getByRole('button', { name: 'Bol şans!' }).click()
+  await expect(bubble(ali, 'sen')).toHaveText('Sen: Bol şans!')
+  await expect(ali.getByRole('button', { name: 'Yeni söz için biraz bekle' })).toHaveAttribute('aria-disabled', 'true')
+  await expect(bubble(vera, 'rakip')).toHaveText('Соперник: Удачи!', { timeout: 15_000 })
+
+  await vera.getByRole('button', { name: 'Отправить реплику' }).click()
+  await vera.getByRole('button', { name: 'Смех' }).click()
+  await expect(bubble(ali, 'rakip').getByRole('img', { name: 'Kahkaha' })).toBeVisible({ timeout: 15_000 })
+
+  // Düğme atlansa da süreyi sunucu tutar.
+  const early = await vera.evaluate(async match => {
+    const response = await fetch(`/api/matches/${match}/says`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ say: 'ates' }) })
+    return [response.status, ((await response.json()) as { hata: string }).hata]
+  }, id)
+  expect(early).toEqual([429, 'sozErken'])
+  for (const page of [ali, vera]) expect((await readMatch(page, id)).match).toMatchObject({ revision: 1, says: [{ say: 'bol-sans', no: 1 }, { say: 'kahkaha', no: 1 }] })
+  await vera.context().close()
+})

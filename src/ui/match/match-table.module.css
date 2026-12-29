@@ -12,6 +12,11 @@
     calc(var(--panel) + var(--safe-bottom)) calc(0.25rem + var(--safe-left));
 }
 
+/* Rakibin sözü açıkken masanın haberi onun altına iner. */
+.match:has([data-taraf='rakip'] > *) {
+  --news-drop: 5rem;
+}
+
 .top,
 .panel {
   position: absolute;
@@ -59,6 +64,7 @@
 }
 
 .player {
+  position: relative;
   display: flex;
   min-width: 0;
   align-items: center;
@@ -209,6 +215,7 @@
 }
 
 .status {
+  flex: 1;
   min-height: 1.5rem;
   color: var(--color-text-muted);
   text-wrap: balance;

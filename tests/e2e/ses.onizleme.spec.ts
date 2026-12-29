@@ -156,6 +156,28 @@ test('lobiden maça geçişte oyuncular karşılaşır, masa yerinden süzülür
   expect(await heard(page)).toEqual(['eslesme'])
 })
 
+test('iki tarafın sözü de baloncuk sesiyle bir kez çıkar', async ({ page }) => {
+  const says: object[] = []
+  await page.route('**/api/matches/onizleme**', route => {
+    if (route.request().method() === 'POST') says.push({ seat: 'A', say: 'selam', no: 1, ageMs: 0 })
+    return route.fulfill({ json: { revision: 4, remainingMs: 60_000, says } })
+  })
+  await open(page, '/onizleme/mac?durum=sira')
+  await expect(page.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
+  const pops = async () => (await heard(page)).filter(name => name === 'balon').length
+  await button(page, 'Söz gönder').click()
+  await button(page, 'Selam!').click()
+  await expect(page.locator('[data-taraf="sen"] [data-soz]')).toBeVisible()
+  await expect.poll(pops).toBe(1)
+  says.push({ seat: 'B', say: 'kahkaha', no: 1, ageMs: 0 })
+  await expect(page.locator('[data-taraf="rakip"] [data-soz]')).toBeVisible({ timeout: 15_000 })
+  await expect.poll(pops).toBe(2)
+  // Aynı sözleri taşıyan sonraki yanıtlar sesi yinelemez.
+  await page.waitForResponse(response => response.url().includes('soz=2'), { timeout: 15_000 })
+  await page.waitForTimeout(500)
+  expect(await pops()).toBe(2)
+})
+
 test.describe('azaltılmış hareketle', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 

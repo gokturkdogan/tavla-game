@@ -2,7 +2,7 @@
 .news {
   position: absolute;
   z-index: 1;
-  top: calc(var(--top) + var(--safe-top));
+  top: calc(var(--top) + var(--safe-top) + var(--news-drop, 0rem));
   right: calc(var(--space-4) + var(--safe-right));
   left: calc(var(--space-4) + var(--safe-left));
   width: fit-content;
@@ -40,6 +40,13 @@
     top: calc(0.5rem + var(--safe-top));
     right: calc(var(--panel) + var(--safe-right));
     left: calc(0.5rem + var(--safe-left));
+  }
+}
+
+/* Alçak yatay ekranda rakibin sözü masanın üst köşesine açılır. */
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .news {
+    top: calc(0.5rem + var(--safe-top) + min(var(--news-drop, 0rem), 3rem));
   }
 }
 

@@ -7,8 +7,10 @@ import { mac } from '@/i18n/messages/mac'
 import type { Health } from '@/live/feed'
 import { livePolicy } from '@/live/policy'
 import { createTurnClock } from '@/live/turn-clock'
-import { ordersOf, type MatchNews, type MatchView, type Rematch, type Serving, type Standings, type Treat } from '@/play/match-view'
+import { alreadyHeard, hearSays, saidCount } from '@/play/hearing'
+import { ordersOf, type MatchNews, type MatchView, type Rematch, type Say, type Serving, type Standings, type Treat } from '@/play/match-view'
 import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
+import { SAY_GAP_MS, type SayId } from '@/says'
 import type { TreatId } from '@/shop'
 import { call, newId, signedOut, unanswered, useFailureText, type Failure } from '../api'
 import { Button } from '../button'
@@ -19,6 +21,7 @@ import { useFeed } from '../use-feed'
 import { MatchMenu } from './match-menu'
 import { MatchTable } from './match-table'
 import type { StandingsAnswer } from './player-sheet'
+import { TalkMenu } from './talk-menu'
 import { TreatMenu } from './treat-menu'
 import { useCommand } from './use-command'
 
@@ -47,9 +50,15 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
   /** Yanıtı gelmiş son sürüm. Ekran çizilmeden gelen gecikmiş yanıt da bununla ayırt edilir. */
   const newest = useRef(initial.revision)
   const [treats, setTreats] = useState(initial.treats)
+  const [heard, setHeard] = useState(() => alreadyHeard(initial.says))
   const [gold, setGold] = useState(initialGold)
   /** Yanıtı gelmeyen sipariş aynı kimlikle yinelenir, altın iki kez alınmaz. */
   const unsure = useRef<{ item: TreatId; gift: boolean; commandId: string } | null>(null)
+  /** Sayfa yenilense de bekleme sürer. */
+  const [wait] = useState(() => {
+    const own = initial.says.find(({ seat }) => seat === initial.seat)
+    return own ? Math.max(0, Math.ceil((SAY_GAP_MS - own.ageMs) / 1000)) : 0
+  })
   const [announce] = useState(initial.last?.type === 'opening' && !initial.ending)
   const path = `/api/matches/${initial.id}` as const
 
@@ -61,6 +70,8 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
 
   /** İkram kaldırılmaz. Daha azını taşıyan yanıt gecikmiştir. */
   const takeTreats = (next: readonly Treat[]) => setTreats(now => (ordersOf(next) > ordersOf(now) ? next : now))
+
+  const takeSays = (next: readonly Say[]) => setHeard(now => hearSays(now, next))
 
   /** Giriş aynı adreste biter, oyuncu maçına kaldığı yerden döner. */
   function leaveForLogin() {
@@ -75,6 +86,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       clock.sync(next.revision, next.remainingMs)
       setPlayback(now => receive(now, next))
       takeTreats(next.treats)
+      takeSays(next.says)
     }
     // Süre denetimini ekran kendisi ister, reddi oyuncuyu ilgilendirmez.
     if (failure && type !== 'checkTimeout') setRefused({ failure, revision: next?.revision ?? expectedRevision })
@@ -89,7 +101,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
     topic: { type: 'match', id: initial.id },
     live,
     everyMs: over ? (rivalGone ? null : livePolicy.waitMs) : 'player' in known.state && known.state.player === known.seat ? livePolicy.ownTurnMs : livePolicy.fastMs,
-    isNews: notice => (notice.type === 'match' ? notice.id === initial.id && notice.revision > known.revision : (notice.type === 'rematch' || notice.type === 'treat') && notice.id === initial.id),
+    isNews: notice => (notice.type === 'match' ? notice.id === initial.id && notice.revision > known.revision : (notice.type === 'rematch' || notice.type === 'treat' || notice.type === 'say') && notice.id === initial.id),
     onHealth: next => {
       setHealth(next)
       if (next === 'ok') retry()
@@ -98,7 +110,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       // İstek yalnız bu ekran açıkken tazelenir. Masadan kalkan oyuncu yeni maça alınmaz.
       const { data, failure } = asking
         ? await call<MatchNews>('POST', `${path}/rematch`, { accept: true }, TIMEOUT_MS)
-        : await call<MatchNews>('GET', `${path}?after=${known.revision}&ikram=${ordersOf(treats)}`, undefined, TIMEOUT_MS)
+        : await call<MatchNews>('GET', `${path}?after=${known.revision}&ikram=${ordersOf(treats)}&soz=${saidCount(heard)}`, undefined, TIMEOUT_MS)
       return unanswered(failure) ? null : { ...data, failure }
     },
     apply: (news, resumed) => {
@@ -106,6 +118,8 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       const { match: next, events, revision, remainingMs = null } = news
       const table = next?.treats ?? news.treats
       if (table) takeTreats(table)
+      const says = next?.says ?? news.says
+      if (says) takeSays(says)
       const current = revision !== undefined && revision >= newest.current
       if (current) {
         newest.current = revision
@@ -147,7 +161,8 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
   const finish = () => setPlayback(now => (now.shown === shown ? settle(now) : now))
 
   async function vote(accept: boolean) {
-    const { data } = await call<{ rematch: Rematch }>('POST', `${path}/rematch`, { accept }, TIMEOUT_MS)
+    const { data } = await call<Pick<MatchNews, 'rematch' | 'says'>>('POST', `${path}/rematch`, { accept }, TIMEOUT_MS)
+    if (data.says) takeSays(data.says)
     if (!data.rematch) return
     setRematch(data.rematch)
     if (accept && data.rematch.matchId) router.replace(`/mac/${data.rematch.matchId}`)
@@ -164,6 +179,18 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
     if (data.treats) takeTreats(data.treats)
     if (data.gold !== undefined) setGold(data.gold)
     return failure
+  }
+
+  /** Kendi sözü de sunucudan dönünce görünür. Yeni söz için beklenecek saniyeyi döndürür. */
+  async function speak(say: SayId): Promise<number> {
+    setRefused(null)
+    const { data, failure } = await call<Pick<MatchNews, 'says'>>('POST', `${path}/says`, { say }, TIMEOUT_MS)
+    if (data.says) takeSays(data.says)
+    if (!failure) return SAY_GAP_MS / 1000
+    if (signedOut(failure)) leaveForLogin()
+    // Kalan süreyi düğme gösterir, ayrıca yazılmaz.
+    else if (failure.key !== 'sozErken') setRefused({ failure, revision: newest.current })
+    return failure.seconds ?? 0
   }
 
   async function loadStandings(): Promise<StandingsAnswer> {
@@ -188,6 +215,8 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       loadStandings={loadStandings}
       gains={match.gains}
       treats={treats}
+      heard={heard}
+      talk={!rivalGone && <TalkMenu wait={wait} locked={health === 'lost'} onSay={speak} />}
       notice={passed ? 'pas' : null}
       viewer={match.seat}
       seats={[match.seat]}

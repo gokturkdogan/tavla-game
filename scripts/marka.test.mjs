@@ -6,9 +6,11 @@ import sharp from 'sharp'
 import { avatarIds, avatarSrc, freeAvatarIds, specialAvatarIds, stillAvatarSrc } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
+import { emojiIds, emojiSrc, stillEmojiSrc } from '../src/says.ts'
 import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds, treatGroups, treatIds } from '../src/shop.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
 import { cerceveKimlikleri } from './marka/cerceveler.mjs'
+import { ifadeKimlikleri } from './marka/ifadeler.mjs'
 import { masaGorseli } from './marka/masa.mjs'
 import { ozelKimlikler } from './marka/ozel-avatarlar.mjs'
 import { takimGorseli } from './marka/takimlar.mjs'
@@ -59,6 +61,18 @@ test('yalnız altınla alınan avatar oynar, azaltılmış hareketteki eşi duru
     assert.equal(/<animate/.test(cizim), specialAvatarIds.includes(id), id)
     assert.doesNotMatch(oku('public' + stillAvatarSrc(id)).toString('utf8'), /<animate/, id)
     assert.ok(cizim.length < 24_000, id + ' ' + cizim.length + ' bayt')
+  }
+})
+
+test('her ifade oynar, azaltılmış hareketteki eşi durur ve klasörde fazlası yoktur', () => {
+  assert.deepEqual(sirala(ifadeKimlikleri), sirala(emojiIds))
+  const dosyalar = emojiIds.flatMap(id => [emojiSrc(id), stillEmojiSrc(id)])
+  assert.deepEqual(sirala(readdirSync(new URL('../public/says/', import.meta.url))), sirala(dosyalar.map(yol => yol.replace('/says/', ''))))
+  for (const id of emojiIds) {
+    const cizim = oku('public' + emojiSrc(id)).toString('utf8')
+    assert.match(cizim, /<animate/, id)
+    assert.doesNotMatch(oku('public' + stillEmojiSrc(id)).toString('utf8'), /<animate/, id)
+    assert.ok(cizim.length < 8_000, id + ' ' + cizim.length + ' bayt')
   }
 })
 

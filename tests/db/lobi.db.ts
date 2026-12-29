@@ -337,6 +337,6 @@ describe('istek denetimi', () => {
     const vote = (cookie: string, body: object) => call((own, request) => postRematch(own, request, found.id), cookie, body)
     expect((await vote(third.cookie, { accept: true })).status).toBe(404)
     for (const body of [{}, { accept: 'true' }, { accept: true, matchId: 'x' }]) expect((await vote(first.cookie, body)).status).toBe(400)
-    expect(await vote(first.cookie, { accept: true })).toEqual({ status: 200, body: { rematch: { accepted: true, rival: 'undecided', matchId: null } } })
+    expect(await vote(first.cookie, { accept: true })).toEqual({ status: 200, body: { rematch: { accepted: true, rival: 'undecided', matchId: null }, says: [] } })
   })
 })

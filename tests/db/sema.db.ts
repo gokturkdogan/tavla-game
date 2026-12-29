@@ -66,6 +66,7 @@ describe('uygulama rolü', () => {
     ['ürün silme', 'delete from owned_items'],
     ['ikram değiştirme', 'update match_treats set slot = 0'],
     ['ikram silme', 'delete from match_treats'],
+    ['söz silme', 'delete from match_says'],
     ['migration geçmişini okuma', 'select * from drizzle.__drizzle_migrations'],
   ])('%s reddedilir', async (_, statement) => {
     expect(await rejection(db.app.execute(sql.raw(statement)))).toBe('42501')

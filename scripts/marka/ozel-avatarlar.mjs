@@ -2,30 +2,10 @@
 // Her birinin azaltılmış hareket için aynı çizimden üretilen durağan eşi vardır.
 import { brand } from '../../src/brand.ts'
 import { ayna, buyut, cift, ciftHacim, cizgi, duz, elips, gozler, hacim, MUREKKEP, portre } from './avatarlar.mjs'
+import { buyu, don, hareketiAc, kapak, kay, kirp, sol, yildiz, yildizlar } from './hareket.mjs'
 
 const { pirinc, kiremit, sedef } = brand.colors
-let hareketli = true
 
-const YUMUSAK = '.45 0 .55 1'
-const sureler = (degerler, sure, gecikme) => {
-  const adim = degerler.length - 1
-  return ` values="${degerler.join(';')}" dur="${sure}s" begin="${-gecikme}s" repeatCount="indefinite" calcMode="spline" keySplines="${Array(adim).fill(YUMUSAK).join(';')}"`
-}
-/** Grubu sürekli oynatır. İlk ve son değer aynıdır, döngünün ek yeri görünmez. Negatif başlangıç grupları birbirinden ayırır. */
-const oynat = (tur, degerler, sure, ic, gecikme = 0) =>
-  (hareketli ? `<g>${`<animateTransform attributeName="transform" type="${tur}"${sureler(degerler, sure, gecikme)}/>`}${ic}</g>` : ic)
-const kay = (degerler, sure, ic, gecikme) => oynat('translate', degerler, sure, ic, gecikme)
-const don = (acilar, x, y, sure, ic, gecikme) => oynat('rotate', acilar.map(aci => `${aci} ${x} ${y}`), sure, ic, gecikme)
-/** Merkezinden büyür. `oranlar` "en boy" biçimindedir. */
-const buyu = (oranlar, x, y, sure, ic, gecikme) =>
-  (hareketli ? `<g transform="translate(${x} ${y})">${oynat('scale', oranlar, sure, `<g transform="translate(${-x} ${-y})">${ic}</g>`, gecikme)}</g>` : ic)
-const sol = (degerler, sure, ic, gecikme = 0, durgun = degerler[0]) =>
-  `<g opacity="${durgun}">${hareketli ? `<animate attributeName="opacity"${sureler(degerler, sure, gecikme)}/>` : ''}${ic}</g>`
-/** Göz kapağı: çoğu zaman görünmez, kısa süre iner. */
-const kirp = (ic, gecikme = 0) => (hareketli ? sol([0, 0, 0, 0, 0, 0, 0, 0, 1, 0], 4.6, ic, gecikme) : '')
-const kapak = (dx, y, r, renk) => kirp(duz(elips(48 - dx, y, r) + elips(48 + dx, y, r), renk) + cizgi(`M${48 - dx - r * 0.7} ${y}H${48 - dx + r * 0.7}M${48 + dx - r * 0.7} ${y}H${48 + dx + r * 0.7}`, 2))
-const yildiz = (x, y, r, renk = '#FFF3D0') => duz(`M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`, renk)
-const yildizlar = (yerler, renk) => yerler.map(([x, y, r], i) => sol([0.25, 1, 0.25], 2.2 + (i % 3) * 0.7, yildiz(x, y, r, renk), i * 0.6, 0.85)).join('')
 /** Aslanın yelesi: uçları yuvarlak dilimli halka. */
 const yele = (dis, ic, dilim) => Array.from({ length: dilim }, (_, i) => {
   const nokta = (r, adim) => `${(48 + r * Math.sin((i + adim) * 2 * Math.PI / dilim)).toFixed(1)} ${(48 - r * Math.cos((i + adim) * 2 * Math.PI / dilim)).toFixed(1)}`
@@ -184,6 +164,6 @@ const cizimler = {
 export const ozelKimlikler = Object.keys(cizimler)
 
 export function ozelSvg(kimlik, hareket = true) {
-  hareketli = hareket
+  hareketiAc(hareket)
   return portre(cizimler[kimlik])
 }

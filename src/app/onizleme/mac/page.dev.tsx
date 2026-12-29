@@ -12,14 +12,14 @@ const match: MatchView = {
   state: { phase: 'roll', board: initialBoard, player: 'A' },
   last: { type: 'turn', player: 'B', steps: [] },
   roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
-  base: { A: 1_250, B: 13_480 }, scores: { A: { points: 24, gold: 0 }, B: { points: 11, gold: 0 } }, treats: [],
+  base: { A: 1_250, B: 13_480 }, scores: { A: { points: 24, gold: 0 }, B: { points: 11, gold: 0 } }, treats: [], says: [],
 }
 const board = (points: Record<number, number>, bar: [number, number], off: [number, number]): Board => ({
   points: Array.from({ length: 24 }, (_, i) => points[i + 1] ?? 0), bar: { A: bar[0], B: bar[1] }, off: { A: off[0], B: off[1] },
 })
 const broken = board({ 24: 1, 13: 5, 8: 3, 6: 5, 1: -2, 12: -5, 17: -3, 19: -5 }, [1, 0], [0, 0])
 const racing = board({ 6: 2, 5: 3, 3: 2, 1: 1, 19: -4, 21: -2, 24: -3 }, [0, 0], [7, 6])
-/** `?ikram=N` ilk N ikramı masaya koyar. */
+/** `?ikram=N` ilk N ikramı masaya koyar. `?soz=N` N milisaniye önce söz gönderilmiş gibi açılır. */
 const treats: readonly Treat[] = [
   { seat: 'A', slot: 0, item: 'cay' }, { seat: 'B', slot: 0, item: 'kahve' }, { seat: 'A', slot: 1, item: 'baklava' },
   { seat: 'B', slot: 1, item: 'karpuz' }, { seat: 'B', slot: 2, item: 'semaver' }, { seat: 'A', slot: 2, item: 'limonata' },
@@ -43,10 +43,10 @@ const states: Record<string, Partial<MatchView>> = {
 
 /** Yalnız geliştirmede açılan çevrimiçi maç ekranı. Sunucu yoktur, testler yanıtları kendisi verir. Örnek: /onizleme/mac?durum=sure&rakip=accepted&pul=pul-gul&zar=zar-neon&tahta=tahta-gul&rakipTahta=tahta-neon */
 export default function MatchPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { durum = 'sira', rakip, koltuk, ikram = '0', altin = '40', pul = null, zar = null, tahta = null, rakipTahta = null } = use(searchParams)
+  const { durum = 'sira', rakip, koltuk, ikram = '0', soz, altin = '40', pul = null, zar = null, tahta = null, rakipTahta = null } = use(searchParams)
   const seat: Color = koltuk === 'B' ? 'B' : 'A'
   const rematch = rakip ? { accepted: false, rival: rakip as Rematch['rival'], matchId: null } : null
   const worn = { checkers: pul as CheckerSetId | null, dice: zar as DiceSetId | null }
   const boards = { [seat]: tahta, [seat === 'A' ? 'B' : 'A']: rakipTahta } as Record<Color, BoardSetId | null>
-  return <OnlineMatch live={false} initial={{ ...match, players: { A: { ...players.A, ...worn, board: boards.A }, B: { ...players.B, ...worn, board: boards.B } }, ...states[durum], seat, treats: treats.slice(0, Number(ikram)) }} initialRematch={rematch} initialGold={Number(altin)} />
+  return <OnlineMatch live={false} initial={{ ...match, players: { A: { ...players.A, ...worn, board: boards.A }, B: { ...players.B, ...worn, board: boards.B } }, ...states[durum], seat, treats: treats.slice(0, Number(ikram)), says: soz ? [{ seat, say: 'selam', no: 1, ageMs: Number(soz) }] : [] }} initialRematch={rematch} initialGold={Number(altin)} />
 }

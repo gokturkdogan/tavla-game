@@ -5,6 +5,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { avatarIds } from '../../../avatars.ts'
 import { locales } from '../../../i18n/locale.ts'
+import { sayIds } from '../../../says.ts'
 import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds, HOOKAH_SLOT, hookahIds, itemIds, treatIds, type ItemId } from '../../../shop.ts'
 import { user } from './auth.ts'
 
@@ -194,6 +195,23 @@ export const matchTreats = pgTable('match_treats', {
   check('match_treats_hookah_check', sql`(${table.slot} = ${sql.raw(String(HOOKAH_SLOT))}) = (${oneOf(table.itemId, hookahIds)})`),
   check('match_treats_item_id_check', oneOf(table.itemId, treatIds)),
   check('match_treats_price_check', sql`${table.price} > 0`),
+])
+
+/**
+ * Koltuğun maçtaki son hazır sözü. Geçmiş tutulmaz, yeni söz aynı satıra yazılır. Maçın olayı değildir, sürümünü artırmaz.
+ * `no` koltuğun söz sayısıdır, `said_at` bekleme süresini ölçer.
+ */
+export const matchSays = pgTable('match_says', {
+  matchId: uuid('match_id').notNull(),
+  seat: text('seat', { enum: seats }).notNull(),
+  sayId: text('say_id', { enum: sayIds }).notNull(),
+  no: integer('no').notNull().default(1),
+  saidAt: at('said_at').notNull(),
+}, table => [
+  primaryKey({ name: 'match_says_pkey', columns: [table.matchId, table.seat] }),
+  foreignKey({ name: 'match_says_player_fkey', columns: [table.matchId, table.seat], foreignColumns: [matchPlayers.matchId, matchPlayers.seat] }),
+  check('match_says_say_id_check', oneOf(table.sayId, sayIds)),
+  check('match_says_no_check', sql`${table.no} > 0`),
 ])
 
 export const rooms = pgTable('rooms', {

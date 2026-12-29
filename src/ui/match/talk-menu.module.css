@@ -1,0 +1,233 @@
+/* Düğme satırdan uzundur, taşan pay paneli uzatmaz. */
+.talk {
+  position: relative;
+  flex: none;
+  margin-block: -0.5rem;
+}
+
+.anchor {
+  position: relative;
+}
+
+.opener {
+  border-color: var(--color-accent);
+}
+
+.opener[aria-expanded='true'] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.opener[aria-disabled='true'] {
+  border-color: var(--color-line);
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.opener .dots {
+  stroke-width: 2.4;
+}
+
+.opener > * {
+  grid-area: 1 / 1;
+}
+
+.opener b {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kalan her saniye halkanın beşte biridir. */
+.opener circle {
+  stroke: var(--color-accent);
+  stroke-width: 2.4;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.opener:has(circle) svg {
+  width: 2.125rem;
+  height: 2.125rem;
+}
+
+/* Kutu konuşma balonudur, kuyruğu düğmeyi gösterir. */
+.box {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 0.75rem);
+  left: 0;
+  width: min(21rem, calc(100vw - 2 * var(--space-4) - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - var(--panel) + 2.25rem - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.625rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
+  transform-origin: 1.375rem 100%;
+}
+
+.tail {
+  position: absolute;
+  z-index: 4;
+  bottom: calc(100% + 0.3125rem);
+  left: 0.875rem;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border: solid var(--color-accent);
+  border-width: 0 1px 1px 0;
+  background: linear-gradient(135deg, transparent 50%, var(--color-surface) 50%);
+  transform: rotate(45deg);
+}
+
+.emojis,
+.phrases {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emojis {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.25rem;
+}
+
+.phrases {
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 0.5rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-line) 45%, transparent);
+}
+
+.box button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  cursor: pointer;
+}
+
+.phrases button {
+  border-color: color-mix(in srgb, var(--color-line) 55%, transparent);
+  background: var(--color-bg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.box button:active {
+  border-color: var(--color-accent);
+}
+
+@media (hover: hover) {
+  .box button:hover {
+    border-color: var(--color-accent);
+  }
+}
+
+.box img {
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* Kısa ekranda sözler kaydırmadan sığsın diye aralar daralır, düğmeler 44 pikselin altına inmez. */
+@media (max-height: 40rem) {
+  .emojis,
+  .phrases {
+    gap: 0.25rem;
+  }
+
+  .phrases {
+    margin-top: 0.25rem;
+    padding-top: 0.375rem;
+  }
+
+  .box img {
+    width: 2.125rem;
+    height: 2.125rem;
+  }
+}
+
+/* Kısa dikey ekranda sözler sütuna değil boylarına göre dizilir, altı satır yerine beş satır tutar. */
+@media (max-aspect-ratio: 1/1) and (max-height: 40rem) {
+  .phrases {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .phrases li {
+    flex: 1 1 auto;
+  }
+
+  .phrases button {
+    padding-inline: 0.375rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* Yatayda kutu masanın üstüne, düğmenin soluna açılır. */
+@media (min-aspect-ratio: 1/1) {
+  .box {
+    top: 50%;
+    right: calc(100% + 0.75rem);
+    bottom: auto;
+    left: auto;
+    width: min(23rem, calc(100vw - var(--panel) - 1.5rem - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100dvh - 1rem);
+    transform: translateY(-50%);
+  }
+
+  .tail {
+    top: calc(50% - 0.46875rem);
+    right: calc(100% + 0.3125rem);
+    bottom: auto;
+    left: auto;
+    transform: rotate(-45deg);
+  }
+}
+
+/* Alçak ekranda düğme ortada değildir, kutu panele göre tam boy durur. */
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .talk {
+    position: static;
+  }
+
+  .box {
+    top: auto;
+    right: 100%;
+    bottom: calc(0.5rem + var(--safe-bottom));
+    max-height: calc(100dvh - 1rem - var(--safe-top) - var(--safe-bottom));
+    transform: none;
+  }
+
+  .phrases {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .box,
+  .tail {
+    animation: ac 0.16s ease-out;
+  }
+
+  .opener circle {
+    transition: stroke-dashoffset 0.9s linear;
+  }
+}
+
+@keyframes ac {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}

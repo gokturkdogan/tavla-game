@@ -1,4 +1,5 @@
 import type { Action, Color, Dice, GameState, WinKind } from '@/game'
+import type { SayId } from '@/says'
 import type { Look, Sets, TreatId } from '@/shop'
 import type { Points, Score, Scores } from './rewards'
 
@@ -18,6 +19,9 @@ export type SeatedPlayer = Player & Sets
 export type Treat = { readonly seat: Color; readonly slot: number; readonly item: TreatId; readonly gift: boolean; readonly no: number }
 /** Şimdiye kadarki sipariş sayısı. Liste sipariş sırasındadır, kaldırılan ikramlar da sayılır. */
 export const ordersOf = (treats: readonly Treat[]): number => treats.at(-1)?.no ?? 0
+
+/** Koltuğun son sözü. `no` o koltuğun kaçıncı sözü olduğudur, `ageMs` sunucu saatine göre üstünden geçen süredir. */
+export type Say = { readonly seat: Color; readonly say: SayId; readonly no: number; readonly ageMs: number }
 
 /** Katılımcının gördüğü maç. Kullanıcı kimliği ve e-posta taşımaz. */
 export type MatchView = {
@@ -40,11 +44,13 @@ export type MatchView = {
   readonly scores: Scores
   /** Her yerin son ikramı, sipariş sırasıyla. Maçın sürümünü değiştirmez. */
   readonly treats: readonly Treat[]
+  /** Her koltuğun son sözü. Maçın sürümünü değiştirmez. */
+  readonly says: readonly Say[]
 }
 
 /**
- * `GET /api/matches/{id}?after=N&ikram=K` yanıtı. Değişiklik yoksa yalnız sürüm ve süre gelir.
- * `treats` masaya yalnız yeni ikram konduysa, `match` olmadan gelir.
+ * `GET /api/matches/{id}?after=N&ikram=K&soz=S` yanıtı. Değişiklik yoksa yalnız sürüm ve süre gelir.
+ * `treats` yalnız masaya yeni ikram konduysa, `says` yalnız yeni söz varsa, `match` olmadan gelir.
  * `events`, N'den sonraki olaylardır. Çok geride kalan ekrana gönderilmez, o son durumu doğrudan gösterir.
  */
 export type MatchNews = {
@@ -53,6 +59,7 @@ export type MatchNews = {
   readonly match?: MatchView
   readonly events?: readonly MatchEvent[]
   readonly treats?: readonly Treat[]
+  readonly says?: readonly Say[]
   readonly rematch?: Rematch
 }
 

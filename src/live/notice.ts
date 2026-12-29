@@ -4,7 +4,7 @@
  */
 export type Notice =
   | { readonly type: 'match'; readonly id: string; readonly revision: number }
-  | { readonly type: 'rematch' | 'treat'; readonly id: string }
+  | { readonly type: 'rematch' | 'treat' | 'say'; readonly id: string }
   | { readonly type: 'place' }
 
 /** Ekranın dinlediği tek konu: oyuncunun yeri veya katıldığı maç. */
@@ -24,6 +24,6 @@ export function parseNotice(value: unknown): Notice | null {
   const { type, id, revision } = data as Record<string, unknown>
   if (type === 'place') return { type }
   if (typeof id !== 'string') return null
-  if (type === 'rematch' || type === 'treat') return { type, id }
+  if (type === 'rematch' || type === 'treat' || type === 'say') return { type, id }
   return type === 'match' && typeof revision === 'number' && Number.isSafeInteger(revision) ? { type, id, revision } : null
 }
