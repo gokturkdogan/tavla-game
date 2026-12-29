@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyAction, initialState, legalTurns, type Board, type Color, type Dice, type GameState } from '@/game'
 import type { MatchEvent } from '@/play/match-view'
-import { addGains, gainsOf, MIN_EVENTS, noScores, rates, winRates, type Gain } from '@/play/rewards'
+import { addGains, gainsOf, MIN_EVENTS, noScores, rates, totalPoints, winRates, type Gain } from '@/play/rewards'
 import { mirrorBoard, mirrorStep, otherColor, position, read, seeded } from '../game/yardimci'
 
 const LATE = MIN_EVENTS + 1
@@ -106,4 +106,11 @@ it('tam bir elde altını yalnız kazanan alır, toplamlar kazançların toplam�
   expect(all.filter(({ kind: type }) => type === 'ilkPul').length).toBeLessThanOrEqual(2)
   const collected = all.filter(({ player, kind: type }) => player === winner && (type === 'ilkPul' || type === 'pul')).reduce((sum, { count }) => sum + count, 0)
   expect(collected).toBe(15)
+})
+
+it('genel puana süren maçın kazancı eklenir, kısa biten maçınki eklenmez', () => {
+  const [base, scores] = [{ A: 100, B: 0 }, { A: { points: 5, gold: 0 }, B: { points: 8, gold: 0 } }]
+  expect(totalPoints(base, scores, 3, false)).toEqual({ A: 105, B: 8 })
+  expect(totalPoints(base, scores, MIN_EVENTS, true)).toEqual(base)
+  expect(totalPoints(base, scores, LATE, true)).toEqual({ A: 105, B: 8 })
 })

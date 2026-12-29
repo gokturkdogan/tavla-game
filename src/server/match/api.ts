@@ -1,13 +1,13 @@
 import 'server-only'
 import { MAX_FRAMES } from '@/play/playback'
-import type { MatchNews } from '@/play/match-view'
+import type { MatchNews, Standings } from '@/play/match-view'
 import { requirePlayer, requireUser } from '@/server/account/api'
 import type { Limit } from '@/server/account/limits'
 import type { Services } from '@/server/account/services'
 import { readJson, reply, RequestError, requireSameOrigin } from '@/server/http'
 import { readRematch, voteRematch } from '@/server/lobby/rematch'
 import { parseCommand, UUID } from './command'
-import { readHistory } from './history'
+import { readHistory, readStandings } from './history'
 import { runCommand } from './run'
 import { readEvents, readMatchView, readSeating, readTreats, readVersion } from './view'
 
@@ -49,6 +49,14 @@ export async function getHistory(services: Services, request: Request): Promise<
   const after = new URL(request.url).searchParams.get('after')
   if (after !== null && !UUID.test(after)) throw new RequestError(400, 'beklenmeyen')
   return reply(await readHistory(services.database, userId, after))
+}
+
+/** `GET /api/matches/{id}/players`. İki oyuncunun karnesi, yalnız maçın katılımcısına. */
+export async function getPlayers(services: Services, request: Request, matchId: string): Promise<Response> {
+  const userId = await requireUser(services, request.headers)
+  const standings = UUID.test(matchId) ? await readStandings(services.database, matchId, userId) : null
+  if (!standings) throw notFound()
+  return reply({ standings } satisfies { standings: Standings })
 }
 
 /** `POST /api/matches/{id}/rematch`. İstek ekranda beklerken yenilenir, `accept: false` geri çeker. */

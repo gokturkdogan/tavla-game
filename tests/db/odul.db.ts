@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { legalTurns, type Color, type GameState } from '@/game'
-import type { MatchEvent, MatchNews, MatchView, Treat } from '@/play/match-view'
-import { addGains, gainsOf, MIN_EVENTS, noScores, winRates, type Scores } from '@/play/rewards'
+import type { MatchEvent, MatchNews, MatchView, Standings, Treat } from '@/play/match-view'
+import { addGains, gainsOf, MIN_EVENTS, noScores, totalPoints, winRates, type Scores } from '@/play/rewards'
 import { createAuth } from '@/server/account/auth'
 import { createLimiter } from '@/server/account/limits'
 import { writeProfile } from '@/server/account/profile'
@@ -13,7 +13,7 @@ import { matches, matchScores, matchTreats, ownedItems, profiles, wallets } from
 import { createDigest } from '@/server/digest'
 import { serve } from '@/server/http'
 import type { Change } from '@/server/live/notify'
-import { getHistory, getMatch } from '@/server/match/api'
+import { getHistory, getMatch, getPlayers } from '@/server/match/api'
 import { createMatch, lockMatch, recordEvents } from '@/server/match/store'
 import { postItem, postTreat, putLook } from '@/server/shop/api'
 import { readRanking, readWallet } from '@/server/shop/store'
@@ -28,7 +28,7 @@ let services: Services
 let heard: Change[]
 let count = 0
 
-type Body = Partial<MatchNews & { hata: string; gold: number; look: Look; treats: Treat[] }>
+type Body = Partial<MatchNews & { hata: string; standings: Standings; gold: number; look: Look; treats: Treat[] }>
 type Handler = (services: Services, request: Request, id: string) => Promise<Response>
 
 /** Gerçek oturum çerezi taşıyan oyuncu. İstekler rota işleyicilerinden geçer. */
@@ -118,6 +118,24 @@ describe('maç kazancı', () => {
   test('yeterince süren maçta teslim rakibe altın kazandırır, teslim olana altın gelmez', async () => {
     await playThenResign(MIN_EVENTS)
     expect([await goldOf(vera), await goldOf(ali)]).toEqual([winRates.normal.gold, 0])
+  })
+
+  test('masadaki genel puan maç bitince cüzdandaki puana eşittir, kısa maçın kazancı sayılmaz', async () => {
+    await ali.give(0, 100)
+    for (let done = 0; done < MIN_EVENTS; done++) await record(natural)
+    const running = await view(ali)
+    expect([running.base, (await view(vera)).base]).toEqual([{ A: 100, B: 0 }, { A: 100, B: 0 }])
+    await record(() => ({ type: 'resign', player: 'A', kind: 'normal' }))
+    const { base, scores, revision } = await view(vera)
+    expect(base).toEqual(running.base)
+    const wallet = async ({ userId }: Person) => (await readWallet(db.app, userId)).points
+    expect(totalPoints(base, scores, revision, true)).toEqual({ A: await wallet(ali), B: await wallet(vera) })
+    expect(scores.B.points).toBeGreaterThanOrEqual(winRates.normal.points)
+
+    id = await transact(db.app, tx => createMatch(tx, { A: vera.userId, B: ali.userId }))
+    await playThenResign(MIN_EVENTS - 1)
+    const short = await view(ali)
+    expect(totalPoints(short.base, short.scores, short.revision, true)).toEqual({ A: await wallet(vera), B: await wallet(ali) })
   })
 
   test('yarıda kalan bitiş ne maça ne cüzdana iz bırakır', async () => {
@@ -235,6 +253,36 @@ describe('masaya ikram', () => {
     await put(0, 'B')
     expect(await db.app.$count(matchTreats, and(eq(matchTreats.matchId, id), eq(matchTreats.slot, 0)))).toBe(2)
   })
+})
+
+test('karne iki katılımcıya aynı gelir, son beş maçı yeniden eskiye taşır ve kimlik sızdırmaz', async () => {
+  const read = (person: Person, match = id) => person.call(getPlayers, undefined, { id: match })
+  await db.app.update(wallets).set({ points: 0 })
+  await vera.give(250, 80)
+  expect((await read(ali)).body).toEqual({ standings: { A: { rank: null, played: 0, won: 0, recent: [] }, B: { rank: 1, played: 0, won: 0, recent: [] } } })
+
+  // Altı kısa maç biter, kazananı sırayla yazılır. En eskisi son beşin dışında kalır.
+  const losers: Color[] = ['A', 'B', 'B', 'A', 'B', 'B']
+  await record(natural)
+  for (const [index, player] of losers.entries()) {
+    await record(() => ({ type: 'resign', player, kind: 'normal' }))
+    await db.app.update(matches).set({ finishedAt: new Date(Date.UTC(2026, 0, 1 + index)) }).where(eq(matches.id, id))
+    id = await transact(db.app, tx => createMatch(tx, { A: ali.userId, B: vera.userId }))
+    await record(natural)
+  }
+  const won = losers.map(loser => loser === 'B')
+  const { body } = await read(ali)
+  // Süren maç sayılmaz.
+  expect(body.standings).toEqual({
+    A: { rank: null, played: 6, won: 4, recent: won.toReversed().slice(0, 5) },
+    B: { rank: 1, played: 6, won: 2, recent: won.map(value => !value).toReversed().slice(0, 5) },
+  })
+  expect((await read(vera)).body).toEqual(body)
+
+  const stranger = await signUp()
+  for (const [person, match] of [[stranger, id], [ali, randomUUID()], [ali, 'bozuk']] as const) {
+    expect(await read(person, match)).toEqual({ status: 404, body: { hata: 'macYok' } })
+  }
 })
 
 test('sıralama puana göredir, puanı olmayanı göstermez ve kimlik taşımaz', async () => {

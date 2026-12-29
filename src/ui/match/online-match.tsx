@@ -7,7 +7,7 @@ import { mac } from '@/i18n/messages/mac'
 import type { Health } from '@/live/feed'
 import { livePolicy } from '@/live/policy'
 import { createTurnClock } from '@/live/turn-clock'
-import type { MatchNews, MatchView, Rematch, Serving, Treat } from '@/play/match-view'
+import type { MatchNews, MatchView, Rematch, Serving, Standings, Treat } from '@/play/match-view'
 import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
 import type { TreatId } from '@/shop'
 import { call, newId, signedOut, unanswered, useFailureText, type Failure } from '../api'
@@ -18,6 +18,7 @@ import { Spoken } from '../spoken'
 import { useFeed } from '../use-feed'
 import { MatchMenu } from './match-menu'
 import { MatchTable } from './match-table'
+import type { StandingsAnswer } from './player-sheet'
 import { TreatMenu } from './treat-menu'
 import { useCommand } from './use-command'
 
@@ -165,6 +166,12 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
     return failure
   }
 
+  async function loadStandings(): Promise<StandingsAnswer> {
+    const { data, failure } = await call<{ standings: Standings }>('GET', `${path}/players`, undefined, TIMEOUT_MS)
+    if (signedOut(failure)) leaveForLogin()
+    return data.standings ? { standings: data.standings, failure: null } : { standings: null, failure: failure ?? { key: 'beklenmeyen' } }
+  }
+
   const turn: Color | null = !over && 'player' in known.state ? known.state.player : null
   const weak = slow || (health === 'weak' && turn !== known.seat)
   const problem = health === 'lost' ? t('baglantiKoptu') : weak ? t('baglantiZayif') : refused?.revision === known.revision ? failureText(refused.failure) : null
@@ -176,7 +183,9 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       revision={match.revision}
       roll={match.roll}
       route={match.path}
+      base={match.base}
       scores={match.scores}
+      loadStandings={loadStandings}
       gains={match.gains}
       treats={treats}
       notice={passed ? 'pas' : null}

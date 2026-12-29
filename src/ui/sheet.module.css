@@ -51,6 +51,13 @@
   }
 }
 
+/* Yatay telefonda yükseklik azdır, yan yana içerik enine açılır. */
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .sheet[data-genis='true'] {
+    width: min(100% - 2 * var(--space-4), 36rem);
+  }
+}
+
 @media (max-height: 30rem) {
   .form {
     gap: var(--space-2);

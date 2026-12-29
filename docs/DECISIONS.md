@@ -102,6 +102,8 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Kazancı olaydan `gainsOf` bulur. Sunucu puanı bununla yazar, ekran animasyonunu aynı işlevle seçer. İstemciden puan veya altın alınmaz.
 - Kapı turun sonunda sayılır, tur içinde açılıp kapanan hane puan vermez. Kırma, rakibin tek puluna basmaktır.
 - Kazanç maç bitince cüzdana geçer. Sekiz olaya kadar biten maç (açılış ve ikişer tur) hiçbir şey kazandırmaz, hemen teslim olarak altın toplanamaz. Bu sistemden önceki maçlar sayılmaz, herkes 0 altınla başlar.
+- Masada adın yanında genel puan yazar, bu maçın puanı değil. Sunucu maçtan önceki puanı `base` olarak verir, ekran maçta kazanılanı `totalPoints` ile ekler. Sekiz olaya kadar biten maçta yalnız `base` kalır. Maç sonu satırı bu maçın kazancını ayrıca söyler.
+- Masada avatara dokununca iki oyuncunun profili yan yana açılır, maç arkada sürer. Sıra, maç, galibiyet ve son beş sonuç `GET /api/matches/{id}/players` ile yalnız o maçın oyuncularına gelir. Süren maç sayılmaz, en yeni sonuç soldadır.
 - Fiyatlar `src/shop.ts` içindedir, istek yalnız ürünü söyler. Altın tek koşullu yazmayla düşer, bakiye eksiye inmez. Alınan ürün kalıcıdır, yinelenen istek ikinci kez altın düşmez. Takılacak ürünün alınmış olduğunu veritabanı da denetler.
 - İkram yalnız o maçın masasında durur. Kişi başı üç yer vardır, `commandId` aynı siparişi bir kez işler. İkram maçın olayı değildir, zarı, sırayı ve süreyi etkilemez.
 - İkramlar ekrana göre tahtanın önüne ve arkasına veya soluna dizilir. Kadraj ikramları da içine alır. Azaltılmış harekette düşmeden belirir, kazanç yalnız yazıyla bildirilir.
@@ -135,7 +137,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Better Auth'ın HTTP uçları yayında yoktur, `/api/auth/*` 404 döner. Beş dar rota (`/api/giris/kod`, `/api/kayit`, `/api/giris`, `/api/oturum`, `/api/profil`) onu sunucudan çağırır. Origin, istek sınırı ve yanıt süzme bu yüzden tek yerdedir.
 - Oturum belirteci yalnız HttpOnly çerezdedir, yanıt gövdesinde dönmez. 30 gün geçerlidir, kullanıldıkça günde bir uzar. Kod HMAC ile saklanır.
 - Üyelik isteyen sayfa içeriğini `Gate` içine koyar. Sunucuda üyelik isteyen her işlem `requirePlayer` ile başlar, profil bitmeden 403 döner.
-- Rakibe açık alanlar yalnız ad, avatar, takılı çerçeve, isim efekti ve dildir. Sıralama ayrıca puanı gösterir. E-posta profil türünde yer almaz.
+- Rakibe açık alanlar yalnız ad, avatar, takılı çerçeve, isim efekti ve dildir. Sıralama ayrıca puanı gösterir. Aynı maçtaki iki oyuncu birbirinin puanını, sırasını, maç ve galibiyet sayısını ve son beş sonucunu da görür. Rakibin altını ve ürünleri görünmez. E-posta profil türünde yer almaz.
 - Onay e-postası hesabın dilinde gider (`profiles.locale`). Kayıtsız adreste kayıt ekranının dili, o da yoksa tarayıcı dili geçer. Yanıt iki durumda aynıdır. Ses tercihi cihazda kalır.
 - E-posta bağlantı ve uzak görsel taşımaz. Hareketli logo iletiye gömülüdür (`cid:`), okunamazsa kod logosuz gider. Kod tek parça metindir, görsele yazılmaz. Logo 12 tur döner ve tam görüntüde durur.
 - Kodlar kişisel bir Gmail hesabından uygulama şifresiyle gider (`nodemailer`). Alan adı istemez, günde 500 e-posta sınırı vardır. Gönderici tek dosyadadır, sağlayıcı değişirse yalnız `mailer.ts` değişir.

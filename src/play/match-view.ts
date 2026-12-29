@@ -1,6 +1,6 @@
 import type { Action, Color, Dice, GameState, WinKind } from '@/game'
 import type { Look, TreatId } from '@/shop'
-import type { Score, Scores } from './rewards'
+import type { Points, Score, Scores } from './rewards'
 
 /** Tahta dışı bitiş. `player` kaybeden taraftır, `kind` rakibin kazandığı puanı belirler. */
 export type EndEvent = { readonly type: 'resign' | 'timeout'; readonly player: Color; readonly kind: WinKind }
@@ -27,6 +27,8 @@ export type MatchView = {
   readonly remainingMs: number | null
   readonly seat: Color
   readonly players: Readonly<Record<Color, Player>>
+  /** Koltukların bu maçın kazancı dışındaki genel puanı. Masada `totalPoints` ile görünür. */
+  readonly base: Points
   /** Koltukların bu maçta kazandıkları. */
   readonly scores: Scores
   /** Konma sırasıyla. Yalnız artar, maçın sürümünü değiştirmez. */
@@ -78,6 +80,16 @@ export type MatchHistory = {
   readonly matches: readonly PastMatch[]
   readonly next: string | null
 }
+
+/** Profil kutusunda gösterilen son maç sayısı. */
+export const RECENT_MATCHES = 5
+/**
+ * Masadaki oyuncunun rakibine de açık karnesi. Altın ve ürünler burada yer almaz.
+ * `rank` puanı olmayanda null. `recent` son maçlardır, yeniden eskiye, kazanılan true.
+ */
+export type Standing = { readonly rank: number | null; readonly played: number; readonly won: number; readonly recent: readonly boolean[] }
+/** `GET /api/matches/{id}/players` yanıtı. */
+export type Standings = Readonly<Record<Color, Standing>>
 
 /** Oyuncunun tek yeri. Süreler sunucunun saatine göredir. */
 export type Place =

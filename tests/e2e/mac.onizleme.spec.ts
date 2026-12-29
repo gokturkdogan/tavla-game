@@ -1,14 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { applyAction, initialBoard, legalTurns, type Action, type Die, type GameState } from '@/game'
-import type { MatchEvent, MatchNews, MatchView, Rematch } from '@/play/match-view'
-import { expectFits, screenSizes, setHidden } from './yardimci'
+import type { MatchEvent, MatchNews, MatchView, Rematch, Standings } from '@/play/match-view'
+import { expectFits, phoneSizes, screenSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
 const players = { A: { name: 'Işıl', avatar: 'tilki', frame: null, effect: null }, B: { name: 'Kaptan', avatar: 'kaptan', frame: null, effect: null } } as const
 const mine: MatchView = {
   id: 'onizleme', revision: 4, seat: 'A', players, ending: null, remainingMs: 60_000,
   state: { phase: 'roll', board: initialBoard, player: 'A' }, last: { type: 'turn', player: 'B', steps: [] }, roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
-  scores: { A: { points: 0, gold: 0 }, B: { points: 0, gold: 0 } }, treats: [],
+  base: { A: 1_250, B: 340 }, scores: { A: { points: 0, gold: 0 }, B: { points: 0, gold: 0 } }, treats: [],
 }
 const rolled: MatchView = {
   ...mine, revision: 5, state: { phase: 'move', board: initialBoard, player: 'A', dice: [3, 1] },
@@ -16,9 +16,10 @@ const rolled: MatchView = {
 }
 type Sent = Record<string, unknown>
 
-async function serve(page: Page, routes: { get: () => object; command?: (route: Route, body: Sent) => Promise<void>; vote?: (body: Sent) => Rematch }) {
+async function serve(page: Page, routes: { get: () => object; command?: (route: Route, body: Sent) => Promise<void>; vote?: (body: Sent) => Rematch; players?: (route: Route) => Promise<void> }) {
   await page.route('**/api/matches/onizleme**', async route => {
     const request = route.request()
+    if (routes.players && request.url().endsWith('/players')) return routes.players(route)
     if (request.method() === 'GET') return route.fulfill({ json: routes.get() })
     const body = request.postDataJSON() as Sent
     if (request.url().endsWith('/rematch')) return route.fulfill({ json: { rematch: routes.vote!(body) } })
@@ -459,17 +460,19 @@ test.describe('ikram ve kazanç', () => {
   test('çift zarın puanı zarlar durunca eklenir, kazanan ve kaybeden maç ödülünü okur', async ({ page }) => {
     const double: MatchView = {
       ...mine, revision: 5, state: { phase: 'move', board: initialBoard, player: 'B', dice: [4, 4] }, last: { type: 'roll', player: 'B', dice: [4, 4] },
-      roll: { id: 5, dice: [4, 4], colors: ['B', 'B'] }, scores: { A: { points: 24, gold: 0 }, B: { points: 16, gold: 0 } },
+      roll: { id: 5, dice: [4, 4], colors: ['B', 'B'] }, base: { A: 1_250, B: 13_480 }, scores: { A: { points: 24, gold: 0 }, B: { points: 16, gold: 0 } },
     }
     let thrown = false
     await serve(page, { get: () => (thrown ? { revision: 5, remainingMs: 60_000, match: double, events: [{ type: 'roll', player: 'B', dice: [4, 4] }] } : quiet()) })
     await page.goto('/onizleme/mac?durum=rakip')
     await at(page, 4)
     const rival = page.locator('main header')
-    await expect(rival).toContainText('11')
+    // Adın yanındaki puan geneldir: maçtan önceki birikim ve bu maçta kazanılan.
+    await expect(rival.getByRole('img', { name: '13.491 puan' })).toBeVisible()
+    await expect(page.locator('main section').getByRole('img', { name: '1.274 puan' })).toBeVisible()
     thrown = true
     await expect(news(page)).toHaveText('Rakibin: Çift zar +5', { timeout: 15_000 })
-    await expect(rival).toContainText('16')
+    await expect(rival.getByRole('img', { name: '13.496 puan' })).toBeVisible()
 
     thrown = false
     for (const [query, text] of [
@@ -482,5 +485,74 @@ test.describe('ikram ve kazanç', () => {
       await expect(page.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
       await expect(page.locator('main p[role=status]')).toHaveText(new RegExp(`(^|\\. )${text}$`), { timeout: 20_000 })
     }
+    // Kısa maçın kazancı genel puana eklenmez.
+    await expect(page.locator('main section').getByRole('img', { name: '13.480 puan' })).toBeVisible()
+  })
+})
+
+const standings: Standings = {
+  A: { rank: 12, played: 41, won: 23, recent: [true, false, true, true, false] },
+  B: { rank: null, played: 2, won: 0, recent: [false, false] },
+}
+
+for (const locale of ['tr-TR', 'ru-RU']) {
+  test.describe(`oyuncu profilleri ${locale}`, () => {
+    test.use({ locale })
+
+    test('kutu telefonda sığar', async ({ page }) => {
+      await serve(page, { get: () => ({ revision: 4, remainingMs: 60_000 }), players: async route => route.fulfill({ json: { standings } }) })
+      await page.goto('/onizleme/mac?durum=sira')
+      await page.locator('main header button[aria-haspopup]').first().click()
+      const box = page.getByRole('dialog', { name: /^(Oyuncular|Игроки)$/ })
+      await expect(box.getByText('41', { exact: true })).toBeVisible()
+      for (const size of phoneSizes) {
+        await page.setViewportSize(size)
+        const over = await box.evaluate(dialog => Math.max(...[dialog, ...dialog.querySelectorAll('li, dl, dl > div')].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)))
+        expect(over, JSON.stringify(size)).toBeLessThanOrEqual(0)
+        await expect(box.getByRole('button').last()).toBeInViewport({ ratio: 1 })
+        for (const recent of await box.locator('ol').all()) await expect(recent, JSON.stringify(size)).toBeInViewport({ ratio: 1 })
+      }
+    })
+  })
+}
+
+test.describe('oyuncu profilleri', () => {
+  test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
+
+  const box = (page: Page) => page.getByRole('dialog', { name: 'Oyuncular' })
+  const opener = (page: Page, name: string) => page.getByRole('button', { name: `Oyuncu profillerini aç, ${name}` })
+  const sides = (page: Page) => box(page).getByRole('list').first().locator('> li')
+
+  test('iki avatar da aynı kutuyu açar, puan ve son beş maç iki oyuncu için yazar', async ({ page }) => {
+    await serve(page, { get: () => ({ revision: 4, remainingMs: 60_000 }), players: async route => route.fulfill({ json: { standings } }) })
+    await page.goto('/onizleme/mac?durum=sira')
+    for (const name of ['Işıl Щукина', 'Kaptan Барбаросса']) {
+      await opener(page, name).click()
+      const [own, rival] = [sides(page).nth(0), sides(page).nth(1)]
+      await expect(own).toContainText('Işıl Щукина')
+      await expect(own).toContainText('1.274 puan')
+      await expect(own.locator('dl')).toHaveText('Sıralama12Maçlar41Galibiyet23')
+      await expect(own.locator('ol b')).toHaveText(['W', 'L', 'W', 'W', 'L'])
+      await expect(own.locator('ol').getByText('Mağlubiyet')).toHaveCount(2)
+      await expect(rival).toContainText('13.491 puan')
+      await expect(rival.locator('dl')).toHaveText('Sıralama–Maçlar2Galibiyet0')
+      await expect(rival.locator('ol b')).toHaveText(['L', 'L'])
+      await box(page).getByRole('button', { name: 'Kapat' }).click()
+      await expect(box(page)).toHaveCount(0)
+      await expect(opener(page, name)).toBeFocused()
+    }
+  })
+
+  test('karne okunamazsa ad ve puan kalır, yeniden denenir', async ({ page }) => {
+    let down = true
+    await serve(page, { get: () => ({ revision: 4, remainingMs: 60_000 }), players: async route => (down ? route.abort() : route.fulfill({ json: { standings } })) })
+    await page.goto('/onizleme/mac?durum=sira')
+    await opener(page, 'Kaptan Барбаросса').click()
+    await expect(box(page).getByRole('button', { name: 'Tekrar dene' })).toBeVisible()
+    await expect(sides(page).nth(1)).toContainText('13.491 puan')
+    down = false
+    await box(page).getByRole('button', { name: 'Tekrar dene' }).click()
+    await expect(sides(page).nth(0)).toContainText('41')
+    await expect(box(page).getByRole('button', { name: 'Tekrar dene' })).toHaveCount(0)
   })
 })

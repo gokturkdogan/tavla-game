@@ -8,7 +8,7 @@ import { odul } from '@/i18n/messages/odul'
 import type { TurnClock } from '@/live/turn-clock'
 import { emptyDraft, reduceDraft, viewDraft, type Draft, type DraftEvent, type From, type To, type Turn } from '@/play/draft'
 import type { MatchView, Treat } from '@/play/match-view'
-import { MIN_EVENTS, type Gain, type Score, type Scores } from '@/play/rewards'
+import { MIN_EVENTS, totalPoints, type Gain, type Points, type Scores } from '@/play/rewards'
 import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { MarkKind } from '@/scene/marks'
@@ -17,7 +17,7 @@ import type { TableScene } from '@/scene/table-scene'
 import { Avatar } from '../avatar'
 import { Button } from '../button'
 import { PointStar } from '../coin'
-import { useText } from '../locale-provider'
+import { useLocale, useText } from '../locale-provider'
 import { PlayerName } from '../player-name'
 import { Spoken } from '../spoken'
 import { UpdateNotice } from '../pwa/update-notice'
@@ -29,6 +29,7 @@ import { DiceTray } from './dice-tray'
 import { MatchIntro, type Players } from './match-intro'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
+import { PlayerSheet, type StandingsAnswer } from './player-sheet'
 import { placeOf, spotOf } from './spots'
 import { TableNews, type News } from './table-news'
 import { useTableInput } from './use-table-input'
@@ -42,8 +43,12 @@ type Props = {
   route?: readonly Board[]
   /** Sunucunun verdiği sürüm. Hareketi bitince ekrana yazılır, iki cihazın eşitliği buradan denetlenir. */
   revision?: number
-  /** Oyuncuların bu maçta kazandıkları. Verilmezse puan yazılmaz. */
+  /** Oyuncuların bu maçtan önceki genel puanı. Adların yanında bu, maçın kazancıyla birlikte yazar. Verilmezse puan yazılmaz. */
+  base?: Points
+  /** Oyuncuların bu maçta kazandıkları. */
   scores?: Scores
+  /** Oyuncuların karnesini okur. Verilirse avatarlar profil kutusunu açar. */
+  loadStandings?: () => Promise<StandingsAnswer>
   /** Bu sürümün kazandırdıkları. Hareket bitince masada bir kez gösterilir. */
   gains?: readonly Gain[]
   /** Masadaki ikramlar. Yeni gelen yukarıdan iner. */
@@ -109,14 +114,20 @@ function Count({ name, count, children }: { name: string; count: number; childre
   )
 }
 
-function PlayerTag({ color, board, active, won, players, score }: { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined; score: Score | undefined }) {
+type TagProps = { color: Color; board: Board; active: boolean; won: boolean; players: Players | undefined; points: number | undefined; onProfile: (() => void) | undefined }
+
+function PlayerTag({ color, board, active, won, players, points, onProfile }: TagProps) {
   const t = useText(mac)
   const reward = useText(odul)
+  const { locale } = useLocale()
   const player = players?.[color]
+  const avatar = player && <Avatar id={player.avatar} name="" size={40} frame={player.frame} />
   const [broken, off] = [board.bar[color], board.off[color]]
   return (
     <div className={styles.player} data-sirada={active}>
-      {player && <Avatar id={player.avatar} name="" size={40} frame={player.frame} />}
+      {player && onProfile
+        ? <button type="button" className={styles.profile} aria-label={t('profilAc', { ad: player.name })} aria-haspopup="dialog" onClick={onProfile}>{avatar}</button>
+        : avatar}
       <span className={styles.disc} data-renk={color} data-kose={player !== undefined} role={player && 'img'} aria-label={player && t(`renk${color}`)} aria-hidden={!player} />
       <div className={styles.name}>
         <strong>
@@ -124,9 +135,9 @@ function PlayerTag({ color, board, active, won, players, score }: { color: Color
           <span>{player ? <PlayerName name={player.name} effect={player.effect} /> : t(`renk${color}`)}</span>
         </strong>
         <small>
-          {score && (
-            <span className={styles.score} role="img" aria-label={reward('puan', { sayi: score.points })}>
-              <PointStar /><b key={score.points} aria-hidden="true">{score.points}</b>
+          {points !== undefined && (
+            <span className={styles.score} role="img" aria-label={reward('puan', { sayi: points })}>
+              <PointStar /><b key={points} aria-hidden="true">{new Intl.NumberFormat(locale).format(points)}</b>
             </span>
           )}
           <span>{t('kalanYol', { sayi: pipCount(board, color) })}</span>
@@ -142,7 +153,7 @@ const endText = { resign: ['teslimOldun', 'rakipTeslim'], timeout: ['surenDoldu'
 const winText = { normal: 'kazancNormal', mars: 'kazancMars', katmerli: 'kazancKatmerli' } as const
 
 /** Oynanan maç ekranı: masa, zarlar, taslak hamle ve onay. Zar, pas ve sonuç yalnız dışarıdan gelir. */
-export function MatchTable({ id, players, announce = false, state, route, revision, scores, gains, treats, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
+export function MatchTable({ id, players, announce = false, state, route, revision, base, scores, loadStandings, gains, treats, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
   const t = useText(mac)
   const reward = useText(odul)
   const scene = useRef<TableScene | null>(null)
@@ -155,6 +166,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
   const [tally, setTally] = useState({ revision, scores })
   const [servedCount, setServedCount] = useState(treats?.length ?? 0)
   const [news, setNews] = useState<News | null>(null)
+  const [profiled, setProfiled] = useState(false)
   useSoundReady()
   useEffect(() => {
     if (greeted) return
@@ -273,6 +285,8 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
     const { points, gold } = tally.scores[viewer]
     return [...(points > 0 ? [reward('puan', { sayi: points })] : []), ...(gold > 0 ? [reward('altin', { sayi: gold })] : [])]
   }
+  const points = base && tally.scores && totalPoints(base, tally.scores, tally.revision ?? 0, over)
+  const openProfiles = loadStandings && (() => setProfiled(true))
   const status = () => {
     if (rolling && !problem) return t('zarlarHavada')
     if (result) {
@@ -317,7 +331,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         onScene={connect}
       />
       <header className={styles.top}>
-        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} score={tally.scores?.[opponent(viewer)]} />
+        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} points={points?.[opponent(viewer)]} onProfile={openProfiles} />
         <div className={styles.menu}>{menu}</div>
       </header>
       <TableNews news={news} viewer={viewer} onDone={shown => setNews(now => (now === shown ? null : now))} />
@@ -325,7 +339,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         {!introduced && players ? <MatchIntro players={players} viewer={viewer} /> : (
           <>
             <div className={`${styles.row} ${styles.own}`}>
-              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} score={tally.scores?.[viewer]} />
+              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} points={points?.[viewer]} onProfile={openProfiles} />
               <DiceTray
                 roll={roll}
                 rolling={rolling}
@@ -362,6 +376,9 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
           </>
         )}
       </section>
+      {profiled && players && points && loadStandings && (
+        <PlayerSheet players={players} viewer={viewer} points={points} load={loadStandings} onClose={() => setProfiled(false)} />
+      )}
       {over && <UpdateNotice floating />}
     </main>
   )

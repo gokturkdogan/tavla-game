@@ -32,7 +32,7 @@ function record(seed: number, length: number): { view: (revision: number) => Mat
         roll: !thrown || thrown.type === 'turn' ? null
           : thrown.type === 'opening' ? { id: at + 1, dice: [thrown.dice.A, thrown.dice.B], colors: ['A', 'B'] }
             : { id: at + 1, dice: thrown.dice, colors: [thrown.player, thrown.player] },
-        players: { A: player, B: player }, scores: scores[revision]!, treats: [],
+        players: { A: player, B: player }, base: { A: 100, B: 0 }, scores: scores[revision]!, treats: [],
       }
     },
     since: (revision, to) => events.slice(revision, to),

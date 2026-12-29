@@ -11,7 +11,7 @@ const match: MatchView = {
   state: { phase: 'roll', board: initialBoard, player: 'A' },
   last: { type: 'turn', player: 'B', steps: [] },
   roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
-  scores: { A: { points: 24, gold: 0 }, B: { points: 11, gold: 0 } }, treats: [],
+  base: { A: 1_250, B: 13_480 }, scores: { A: { points: 24, gold: 0 }, B: { points: 11, gold: 0 } }, treats: [],
 }
 const board = (points: Record<number, number>, bar: [number, number], off: [number, number]): Board => ({
   points: Array.from({ length: 24 }, (_, i) => points[i + 1] ?? 0), bar: { A: bar[0], B: bar[1] }, off: { A: off[0], B: off[1] },

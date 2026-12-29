@@ -56,6 +56,15 @@ export type Score = { readonly points: number; readonly gold: number }
 export type Scores = Readonly<Record<Color, Score>>
 export const noScores: Scores = { A: { points: 0, gold: 0 }, B: { points: 0, gold: 0 } }
 
+/** Koltuk başına genel puan. */
+export type Points = Readonly<Record<Color, number>>
+
+/** Masada görünen genel puan: süren maçın kazancı üstüne eklenir. Çok kısa biten maçın kazancı cüzdana geçmediği için sayılmaz. */
+export function totalPoints(base: Points, scores: Scores, revision: number, ended: boolean): Points {
+  const counted = !ended || revision > MIN_EVENTS
+  return { A: base.A + (counted ? scores.A.points : 0), B: base.B + (counted ? scores.B.points : 0) }
+}
+
 export function addGains(scores: Scores, gains: readonly Gain[]): Scores {
   if (gains.length === 0) return scores
   const [A, B] = colors.map(color => gains.filter(({ player }) => player === color)

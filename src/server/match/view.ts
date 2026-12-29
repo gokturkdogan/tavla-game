@@ -2,10 +2,10 @@ import 'server-only'
 import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm'
 import { colors } from '@/game'
 import type { MatchEvent, MatchView, Player, Treat } from '@/play/match-view'
-import { noScores, type Scores } from '@/play/rewards'
+import { MIN_EVENTS, noScores, type Points, type Scores } from '@/play/rewards'
 import { playerColumns } from '@/server/account/look'
 import type { Database, Transaction } from '@/server/db/client'
-import { matchEvents, matches, matchPlayers, matchScores, matchTreats, profiles } from '@/server/db/schema'
+import { matchEvents, matches, matchPlayers, matchScores, matchTreats, profiles, wallets } from '@/server/db/schema'
 import { parseEvent } from './events'
 import { clock, CorruptMatchError, points, toStored } from './store'
 
@@ -28,6 +28,12 @@ export async function readSeating(database: Database | Transaction, matchId: str
 /** Maç satırıyla aynı sorguda okunur, kazanç ve ikram başka bir ana ait olamaz. */
 const scoresOf = sql<Partial<Scores> | null>`(select json_object_agg(${matchScores.seat}, json_build_object('points', ${matchScores.points}, 'gold', ${matchScores.gold}))
   from ${matchScores} where ${matchScores.matchId} = ${matches.id})`
+/** Cüzdandaki puan. Maç bittiyse kazancı cüzdana geçmiştir, iki kez sayılmasın diye düşülür. */
+const baseOf = sql<Points>`(select json_object_agg(${matchPlayers.seat}, coalesce(${wallets.points}, 0)
+    - case when ${matches.status} = 'finished' and ${matches.revision} > ${MIN_EVENTS} then coalesce(${matchScores.points}, 0) else 0 end)
+  from ${matchPlayers} left join ${wallets} on ${wallets.userId} = ${matchPlayers.userId}
+  left join ${matchScores} on ${matchScores.matchId} = ${matchPlayers.matchId} and ${matchScores.seat} = ${matchPlayers.seat}
+  where ${matchPlayers.matchId} = ${matches.id})`
 const treatsOf = sql<Treat[] | null>`(select json_agg(json_build_object('seat', ${matchTreats.seat}, 'slot', ${matchTreats.slot}, 'item', ${matchTreats.itemId}) order by ${matchTreats.createdAt}, ${matchTreats.seat}, ${matchTreats.slot})
   from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
 const treatCount = sql<number>`(select count(*)::int from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
@@ -77,7 +83,7 @@ export async function readMatchView(database: Database | Transaction, matchId: s
   const thrown = database.select({ id: matchEvents.revision, payload: matchEvents.payload }).from(matchEvents)
     .where(and(eq(matchEvents.matchId, matches.id), sql`${matchEvents.payload}->>'type' in ('opening', 'roll')`))
     .orderBy(desc(matchEvents.revision)).limit(1).as('atis')
-  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, scores: scoresOf, treats: treatsOf, now: clock }).from(matches)
+  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, base: baseOf, scores: scoresOf, treats: treatsOf, now: clock }).from(matches)
     .leftJoin(matchEvents, and(eq(matchEvents.matchId, matches.id), eq(matchEvents.revision, matches.revision)))
     .leftJoinLateral(thrown, sql`true`)
     .where(eq(matches.id, matchId))
@@ -87,6 +93,7 @@ export async function readMatchView(database: Database | Transaction, matchId: s
     id, revision, state, seat, players, last: parseEvent(row.last), roll: toRoll(row.rollId, row.roll),
     ending: ending && { ...ending, points: points[ending.kind] },
     remainingMs: remaining(deadlineAt, at ?? row.now),
+    base: row.base,
     scores: { ...noScores, ...row.scores },
     treats: row.treats ?? [],
   }
