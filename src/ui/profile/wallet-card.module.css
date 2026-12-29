@@ -139,3 +139,61 @@
   align-items: center;
   gap: 0.25rem;
 }
+
+/* Kaydırınca üstte kalan özet. Sayfanın akışında yer tutmaz, açılıp kapanması içeriği oynatmaz. */
+.compact {
+  position: fixed;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: var(--profil-ozet);
+  padding: calc(var(--space-2) + var(--safe-top)) calc(var(--space-4) + var(--safe-right)) var(--space-2)
+    calc(var(--space-4) + var(--safe-left));
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+  box-shadow: 0 0.5rem 1rem rgb(4 14 15 / 0.35);
+}
+
+.compact[data-acik='false'] {
+  visibility: hidden;
+  transform: translateY(-100%);
+}
+
+.compact > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+/* Dar ekranda sayılar tam kalır, uzun ad kısalır. Tam ad karttadır. */
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Özetin ve altına sabitlenen sekmelerin (tabs.module.css) boyu. Klavyeyle geri gezerken odaklanan düğme altlarında kalmaz. */
+html:has(.compact) {
+  --profil-ozet: calc(3.375rem + var(--safe-top));
+  --profil-sekme: 3.25rem;
+  scroll-padding-top: calc(var(--profil-ozet) + var(--profil-sekme) + var(--space-2));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .compact {
+    transition: transform 0.22s ease-out, visibility 0.22s;
+  }
+}

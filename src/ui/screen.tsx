@@ -10,10 +10,10 @@ import { UpdateNotice } from './pwa/update-notice'
 import styles from './screen.module.css'
 import { leaveTable } from './table-handoff'
 
-type Props = { title: string; text?: ReactNode; profile?: ReactNode; picture?: boolean; children?: ReactNode }
+type Props = { title: string; text?: ReactNode; back?: ReactNode; profile?: ReactNode; picture?: boolean; children?: ReactNode }
 
-/** Maç dışındaki ekranların iskeleti: üstte amblem, dil ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
-export function Screen({ title, text, profile, picture = true, children }: Props) {
+/** Maç dışındaki ekranların iskeleti: üstte varsa geri düğmesi, amblem, dil ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
+export function Screen({ title, text, back, profile, picture = true, children }: Props) {
   const t = useText(ortak)
   const table = useRef<HTMLImageElement>(null)
   // Ekran kapanırken masanın yeri maça kalır.
@@ -24,7 +24,10 @@ export function Screen({ title, text, profile, picture = true, children }: Props
   return (
     <div className={styles.screen}>
       <header className={styles.bar}>
-        <Emblem size={40} />
+        <div className={styles.lead}>
+          {back}
+          <Emblem size={40} />
+        </div>
         <LanguageSwitch />
         {profile}
       </header>

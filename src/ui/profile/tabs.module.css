@@ -1,24 +1,59 @@
-/* Dar ekranda bölümler iki satırdır, hiçbiri kaydırınca bulunacak yerde kalmaz. */
+.section {
+  position: relative;
+  margin-top: var(--space-2);
+}
+
+/* Sekmelerin sabitlendiği an bu işaret ekranın üstünden çıkar. */
+.mark {
+  position: absolute;
+  top: calc(-1 * var(--profil-ozet));
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* Dört bölüm dar ekranda da tek satırdır. Sabitlenince yükseklik değişmez, içerik zıplamaz. Bir piksel, özetin alt çizgisini örter. */
 .tabs {
+  position: sticky;
+  z-index: 3;
+  top: calc(var(--profil-ozet) - 1px);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
+  grid-template-columns: repeat(4, auto);
+  gap: 0.25rem;
+  height: var(--profil-sekme);
+  padding-bottom: var(--space-2);
+}
+
+/* Zemin ekranın iki kenarına uzanır, sayfayı yana kaydırmaz. */
+.tabs[data-sabit='true'] {
+  border-image: linear-gradient(var(--color-surface) calc(100% - 1px), var(--color-line) 0) fill 0 / 0 / 0 100vmax;
 }
 
 .tabs button {
   min-height: var(--tap-target);
-  padding: 0 var(--space-3);
+  padding: 0 0.25rem;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: none;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-@media (min-width: 30rem) {
+@media (min-width: 24rem) {
   .tabs {
-    grid-template-columns: repeat(4, auto);
+    gap: var(--space-2);
+  }
+
+  .tabs button {
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 30rem) {
+  .tabs button {
+    padding: 0 var(--space-3);
+    font-size: 1rem;
   }
 }
 
@@ -28,6 +63,9 @@
   color: var(--color-on-accent);
 }
 
+/* Kısa bölüme geçince sayfa kısalıp sekmeleri yerinden oynatmaz. */
 .panel {
+  min-height: calc(100vh - var(--profil-ozet) - var(--profil-sekme));
+  min-height: calc(100dvh - var(--profil-ozet) - var(--profil-sekme));
   padding-block: var(--space-4);
 }

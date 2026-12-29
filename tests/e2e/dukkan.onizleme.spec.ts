@@ -51,6 +51,57 @@ test.describe('dükkân', () => {
     await expect(card(page)).toContainText(String(400 - parseInt(price)))
   })
 
+  for (const size of phoneSizes) {
+    test.describe(`${size.width}×${size.height}`, () => {
+      test.use({ viewport: size })
+
+      const compact = (page: Page) => page.locator('main [data-acik]')
+      const toEnd = (page: Page) => page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+      const toStart = (page: Page) => page.evaluate(() => scrollTo(0, 0))
+      const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+      test('kaydırınca ad, puan ve altın üstte sabit kalır, başa dönünce kapanır', async ({ page }) => {
+        await page.goto('/onizleme/profil?altin=12345')
+        await expect(card(page)).toBeVisible()
+        await expect(compact(page)).toBeHidden()
+        await toEnd(page)
+        await expect(compact(page)).toBeInViewport({ ratio: 1 })
+        for (const text of ['Işıl Щукина', '1.840', '12.345']) await expect(compact(page).getByText(text)).toBeInViewport({ ratio: 1 })
+        await expect.poll(async () => (await compact(page).boundingBox())!.y).toBe(0)
+        expect(await overflow(page)).toBeLessThanOrEqual(0)
+        await toStart(page)
+        await expect(compact(page)).toBeHidden()
+      })
+
+      test('sekmeler özetin altında sabit kalır, seçilen bölüm başından açılır', async ({ page }) => {
+        const tabs = page.getByRole('tablist')
+        const expectOpen = async (name: string) => {
+          await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+          await expect(tabs, name).toHaveAttribute('data-sabit', 'true')
+          await expect(compact(page), name).toBeInViewport({ ratio: 1 })
+          const [bar, menu, panel] = await Promise.all([compact(page), tabs, page.getByRole('tabpanel')].map(async part => (await part.boundingBox())!))
+          expect(Math.abs(menu!.y - bar!.y - bar!.height), `${name} özetle sekme arası`).toBeLessThanOrEqual(1)
+          expect(Math.abs(panel!.y - menu!.y - menu!.height), `${name} bölümün başı`).toBeLessThanOrEqual(5)
+          expect(await overflow(page), name).toBeLessThanOrEqual(0)
+        }
+        await page.goto('/onizleme/profil')
+        await expect(tabs).toHaveAttribute('data-sabit', 'false')
+        for (const name of ['Sıralama', 'Maçlar', 'Ayarlar', 'Dükkân']) {
+          await toEnd(page)
+          await expect(tabs, name).toHaveAttribute('data-sabit', 'true')
+          await page.getByRole('tab', { name }).click()
+          await expectOpen(name)
+        }
+        await toEnd(page)
+        await page.keyboard.press('ArrowRight')
+        await expect(page.getByRole('tab', { name: 'Sıralama' })).toBeFocused()
+        await expectOpen('Sıralama')
+        await toStart(page)
+        await expect(tabs).toHaveAttribute('data-sabit', 'false')
+      })
+    })
+  }
+
   test('altın yetmezse ne kadar eksik olduğu yazar ve alınamaz', async ({ page }) => {
     await page.goto('/onizleme/profil?altin=5')
     await page.getByRole('region', { name: 'İsim efektleri' }).getByRole('button').first().click()

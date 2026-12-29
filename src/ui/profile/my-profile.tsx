@@ -6,7 +6,7 @@ import { odul } from '@/i18n/messages/odul'
 import { profil } from '@/i18n/messages/profil'
 import type { Player } from '@/play/match-view'
 import type { ItemId, Ranking, Wallet } from '@/shop'
-import { Button } from '../button'
+import { BackButton } from '../back-button'
 import { useText } from '../locale-provider'
 import { ProfileForm, type ProfileActions } from '../profile-screen'
 import { Screen } from '../screen'
@@ -39,7 +39,7 @@ export function MyProfile({ player, wallet, owned, ranking, onBack, firstTab = '
   useSoundReady()
   const rank = (ranking.own ?? ranking.top.find(({ own }) => own))?.rank ?? null
   return (
-    <Screen title={p('duzenleBaslik')} picture={false} profile={<SoundMenu />}>
+    <Screen title={p('duzenleBaslik')} picture={false} back={<BackButton label={p('geri')} onClick={onBack} />} profile={<SoundMenu />}>
       <WalletCard player={player} wallet={wallet} rank={rank} />
       <Tabs label={t('bolumler')} tabs={tabs.map(id => ({ id, title: t(id) }))} open={tab} onOpen={setTab}>
         {tab === 'dukkan' && <Shop player={player} gold={wallet.gold} owned={owned} take={take} wear={wear} />}
@@ -52,7 +52,6 @@ export function MyProfile({ player, wallet, owned, ranking, onBack, firstTab = '
           </div>
         )}
       </Tabs>
-      <Button tone="ikincil" onClick={onBack}>{p('geri')}</Button>
     </Screen>
   )
 }
