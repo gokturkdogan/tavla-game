@@ -3,25 +3,10 @@ import type { Color as Side } from '@/game'
 import type { DiceSetId } from '@/shop'
 import { around, disc, fill, paint, shape, spokes, TURN, type Drawing, type Pen } from './drawn'
 import { hash } from './noise'
+import type { Trail } from './trail-kit'
 
 export type DieTone = 'body' | 'ink' | 'second' | 'edge'
 export type PipShape = 'cicek' | 'yildiz' | 'halka' | 'elmas' | 'kare' | 'damla' | 'simsek' | 'parilti'
-export type SparkShape = 'isik' | 'yaprak' | 'yildiz' | 'kar'
-
-/** Zarın arkasından çekilen ışık şeridi. `at`: 0 zarın ortası, 1 ve -1 karşılıklı iki köşesi. */
-export type Ribbon = { readonly at: -1 | 0 | 1; readonly width: number; readonly from: string; readonly to: string; readonly jag?: number }
-export type Trail = {
-  /** Şeridin geriye uzandığı süre. */
-  readonly tail: number
-  readonly ribbons: readonly Ribbon[]
-  readonly sparks: {
-    readonly shape: SparkShape; readonly colors: readonly string[]; readonly count: number; readonly size: number
-    /** Ömür (ms), yükselme hızı ve çarpınca saçılma. */
-    readonly life: number; readonly rise: number; readonly burst: number
-  }
-  /** Keçeye değince açılan halka. */
-  readonly ring: string
-}
 export type DiceSet = {
   /** Altı haneli renkler: bulut çizimi sonlarına saydamlık ekler. */
   readonly tones: Readonly<Record<Side, Readonly<Record<DieTone, string>> & { readonly pip: string }>>

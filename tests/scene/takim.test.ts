@@ -4,7 +4,8 @@ import { checkerSets } from '@/scene/checker-sets'
 import { DiceLayer, dieGeometry, pipPlaces, type Flight } from '@/scene/dice'
 import { diceSets, type DiceSet } from '@/scene/dice-sets'
 import { ROLL_MS, throwPose, tumble, variationOf } from '@/scene/dice-motion'
-import { sparkAt, sparksOf, traceMs, TrailLayer } from '@/scene/trails'
+import { sparkAt } from '@/scene/trail-kit'
+import { sparksOf, traceMs, TrailLayer } from '@/scene/trails'
 import { checkerSetIds, diceSetIds } from '@/shop'
 
 const luminance = (hex: string) => new Color(hex).toArray().reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i]!, 0)

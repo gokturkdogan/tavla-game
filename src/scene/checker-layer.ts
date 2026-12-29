@@ -1,5 +1,6 @@
 import { DynamicDrawUsage, type InstancedMesh, Vector3 } from 'three'
 import { colors, type Color as Side } from '@/game'
+import type { CheckerTrace } from './checker-trails'
 import { checkerPose, contactMatrix, poseMatrix, type CheckerPose } from './checkers'
 import { LATE_MS, type Contact } from './contact'
 import { CHECKER, TABLE, type Placement, type Placements, type Spot } from './layout'
@@ -16,15 +17,25 @@ const rise = (t: number) => 1 - (2 * t - 1) ** 4
 const isBar = (spot: Spot) => spot === 'barA' || spot === 'barB'
 const keyOf = ({ x, y, z }: Placement) => `${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}`
 
+/** Uçan pulun o andaki duruşu. Uçuşun dışında uçlarda bekler. */
+function flightPose({ from, to, start, duration, arc }: Flight, now: number): CheckerPose {
+  const target = checkerPose(to)
+  const t = smooth(Math.min(1, Math.max(0, (now - start) / duration)))
+  return {
+    position: from.position.clone().lerp(target.position, t).add(new Vector3(0, arc * rise(t), 0)),
+    rotation: from.rotation.clone().slerp(target.rotation, t),
+  }
+}
+
 /** 30 pulun yerleri, uçuşları, kaldırılması ve sürüklenmesi. */
 export class CheckerLayer {
   placed: Placements = { checkers: { A: [], B: [] }, badges: [] }
   private flights: Flight[] = []
-  private held: { side: Side; placement: Placement; at: Vector3 | null } | null = null
+  private held: { side: Side; placement: Placement; at: Vector3 | null; lit: boolean } | null = null
 
   constructor(
     private readonly meshes: Record<Side, InstancedMesh>, private readonly contacts: InstancedMesh,
-    private readonly touch: (contact: Contact) => void = () => {},
+    private readonly touch: (contact: Contact) => void = () => {}, private readonly trace: CheckerTrace | null = null,
   ) {
     for (const mesh of [meshes.A, meshes.B, contacts]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
@@ -49,12 +60,13 @@ export class CheckerLayer {
       return pose
     }
     const flight = this.flights.find(({ to }) => to === placement)
-    if (!flight) return pose
-    const t = smooth(Math.min(1, Math.max(0, (now - flight.start) / flight.duration)))
-    return {
-      position: flight.from.position.clone().lerp(pose.position, t).add(new Vector3(0, flight.arc * rise(t), 0)),
-      rotation: flight.from.rotation.clone().slerp(pose.rotation, t),
-    }
+    return flight ? flightPose(flight, now) : pose
+  }
+
+  /** Uçuşun yolu bellidir, izi baştan verilir. */
+  private leave(flight: Flight) {
+    const { side, to, start, duration, contact } = flight
+    this.trace?.fly({ side, start, duration, strength: contact.strength, upright: to.upright, poseAt: now => flightPose(flight, now) })
   }
 
   private fly(side: Side, from: CheckerPose, to: Placement, start: number): Flight {
@@ -99,6 +111,8 @@ export class CheckerLayer {
     this.placed = next
     this.held = null
     this.flights = mode === 'uc' && flights.length <= MAX_FLIGHTS ? flights : []
+    if (mode === 'kur') this.trace?.clear()
+    for (const flight of this.flights) this.leave(flight)
     // Birden çok pul birden konduysa tek temas yeter, kırma varsa o duyulur.
     const loudest = flights.find(({ contact }) => contact.kind === 'hit') ?? flights[0]
     if (mode === 'koy' && loudest && flights.length <= MAX_TURN) this.touch(loudest.contact)
@@ -108,13 +122,14 @@ export class CheckerLayer {
   raise(side: Side, spot: Spot | null) {
     if (this.held?.at) return
     const placement = spot === null ? null : this.top(side, spot)
-    this.held = placement && { side, placement, at: null }
+    this.held = placement && { side, placement, at: null, lit: false }
   }
 
-  drag(side: Side, spot: Spot, at: Vector3): boolean {
+  /** `lit` değilse sürüklenen pul iz bırakmaz. */
+  drag(side: Side, spot: Spot, at: Vector3, lit = true): boolean {
     const placement = this.held?.at ? this.held.placement : this.top(side, spot)
     if (!placement) return false
-    this.held = { side, placement, at }
+    this.held = { side, placement, at, lit }
     return true
   }
 
@@ -130,7 +145,9 @@ export class CheckerLayer {
     this.held = null
     if (!animate) return
     const flight = this.fly(side, from, placement, now)
-    this.flights.push({ ...flight, contact: { ...flight.contact, strength: 0.4 } })
+    flight.contact = { ...flight.contact, strength: 0.4 }
+    this.flights.push(flight)
+    this.leave(flight)
   }
 
   update(now: number) {
@@ -139,6 +156,7 @@ export class CheckerLayer {
       if (late >= 0 && late < LATE_MS) this.touch(contact)
       return late < 0
     })
+    if (this.held?.at && this.held.lit) this.trace?.drag(this.held.side, this.poseNow(this.held.side, this.held.placement, now), now)
     const busy = new Set<Placement>(this.flights.map(({ to }) => to))
     if (this.held) busy.add(this.held.placement)
     let grounded = 0

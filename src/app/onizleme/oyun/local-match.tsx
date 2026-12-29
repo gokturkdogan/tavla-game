@@ -10,13 +10,13 @@ import styles from './page.module.css'
 import { turnOwner, useLocalMatch } from './use-local-match'
 
 type Seat = Color | 'sira'
-type Props = { start: GameState; script: readonly Dice[]; delay: number; initialSeat: Seat; players?: Players }
+type Props = { start: GameState; script: readonly Dice[]; delay: number; initialSeat: Seat; players?: Players; announce?: boolean }
 
 const publish = (scene: TableScene | null) => { window.masa = scene }
 const seats: Record<Seat, string> = { A: 'Beyaz', B: 'Siyah', sira: 'Sıradaki' }
 
-/** `players` verilirse maç oyuncuların tanıtılmasıyla başlar. */
-export function LocalMatch({ start, script, delay, initialSeat, players }: Props) {
+/** `players` verilirse maç oyuncuların tanıtılmasıyla başlar, `announce` bunu kapatır. */
+export function LocalMatch({ start, script, delay, initialSeat, players, announce = players !== undefined }: Props) {
   const match = useLocalMatch(start, script, delay)
   const [seat, setSeat] = useState(initialSeat)
   const [viewer, setViewer] = useState<Color>(initialSeat === 'B' ? 'B' : 'A')
@@ -27,7 +27,7 @@ export function LocalMatch({ start, script, delay, initialSeat, players }: Props
     <MatchTable
       {...match}
       players={players}
-      announce={players !== undefined}
+      announce={announce}
       viewer={viewer}
       seats={colors}
       onScene={publish}

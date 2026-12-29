@@ -3,6 +3,7 @@ import type { Color as Side } from '@/game'
 import type { CheckerSetId } from '@/shop'
 import { around, disc, fill, paint, ring, shape, spokes, TURN, type Drawing, type Pen } from './drawn'
 import { hash } from './noise'
+import type { Trail } from './trail-kit'
 
 /** Gövde, asıl oyma, ikinci renk ve ince çizgi. */
 export type Tone = 'body' | 'ink' | 'second' | 'line'
@@ -18,6 +19,8 @@ export type CheckerSet = {
   readonly glow?: Readonly<Record<Side, Partial<PerTone<string>>>>
   readonly coat?: Readonly<Record<Side, MeshPhysicalMaterialParameters>>
   readonly draw: Drawing<Tone>
+  /** Pul yer değiştirirken arkasında kalan ışık. */
+  readonly trail: Trail
 }
 
 // Çizimler pulun üstünü kaplar: 0–0.73 göbek, 0.75–0.84 düz kenar, 0.84–1 omuz ve yan yüz.
@@ -246,6 +249,11 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     surface: { body: POLISHED, ink: SATIN, second: SATIN, line: SATIN },
     coat: bothCoats({ clearcoat: 0.35, clearcoatRoughness: 0.3 }),
     draw: rose,
+    trail: {
+      tail: 320, ring: '#ff3f76',
+      ribbons: [{ at: 0, width: 0.8, from: '#a01c4a', to: '#2e0616' }, { at: 1, width: 0.16, from: '#ff7aa2', to: '#c2124f' }, { at: -1, width: 0.16, from: '#ff7aa2', to: '#c2124f' }],
+      sparks: { shape: 'yaprak', colors: ['#ff5d84', '#ffa9b8', '#e8315f', '#ffd3d8'], count: 18, size: 0.24, life: 850, rise: 0.5, burst: 1.5 },
+    },
   },
   'pul-yildiz': {
     tones: {
@@ -255,6 +263,11 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     depth: { body: 0.75, ink: 0.35, second: 0.6, line: 1 },
     surface: { body: SATIN, ink: POLISHED, second: GOLD, line: GOLD },
     draw: star,
+    trail: {
+      tail: 340, ring: '#ffb03a',
+      ribbons: [{ at: 0, width: 0.75, from: '#0f6f7a', to: '#04203a' }, { at: 1, width: 0.16, from: '#ffd98a', to: '#e07a1a' }, { at: -1, width: 0.16, from: '#6ff0e6', to: '#0a7a9a' }],
+      sparks: { shape: 'yildiz', colors: ['#ffd27a', '#fff4cf', '#6ff0e6'], count: 20, size: 0.26, life: 750, rise: 0.25, burst: 1.8 },
+    },
   },
   'pul-lale': {
     tones: {
@@ -265,6 +278,11 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     surface: { body: [0.18, 0], ink: [0.22, 0], second: [0.22, 0], line: [0.2, 0] },
     coat: bothCoats({ clearcoat: 0.9, clearcoatRoughness: 0.08 }),
     draw: tulip,
+    trail: {
+      tail: 320, ring: '#ff4a3a',
+      ribbons: [{ at: 0, width: 0.75, from: '#7a1420', to: '#0a1450' }, { at: 1, width: 0.17, from: '#ff6a55', to: '#c20f1a' }, { at: -1, width: 0.17, from: '#6aa8ff', to: '#1440d0' }],
+      sparks: { shape: 'yaprak', colors: ['#ff4f3d', '#ff8a72', '#4f8cff', '#f4f8ff'], count: 18, size: 0.23, life: 850, rise: 0.45, burst: 1.6 },
+    },
   },
   'pul-nazar': {
     tones: {
@@ -275,6 +293,11 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     surface: { body: [0.12, 0], ink: [0.12, 0], second: [0.12, 0], line: [0.12, 0] },
     coat: bothCoats({ clearcoat: 1, clearcoatRoughness: 0.05 }),
     draw: eye,
+    trail: {
+      tail: 340, ring: '#3fa8ff',
+      ribbons: [{ at: 0, width: 0.85, from: '#1450c8', to: '#04104a' }, { at: 0, width: 0.24, from: '#e8f8ff', to: '#3fa0ff' }, { at: 1, width: 0.12, from: '#6fd0ff', to: '#1040ff' }, { at: -1, width: 0.12, from: '#6fd0ff', to: '#1040ff' }],
+      sparks: { shape: 'isik', colors: ['#6fc8ff', '#e8f8ff', '#2f6fff'], count: 22, size: 0.3, life: 650, rise: 0.3, burst: 1.9 },
+    },
   },
   'pul-mermer': {
     tones: {
@@ -285,6 +308,11 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     surface: { body: [0.22, 0], ink: [0.25, 0], second: GOLD, line: [0.3, 0.2] },
     coat: bothCoats(lacquer),
     draw: marble,
+    trail: {
+      tail: 300, ring: '#ffc45a',
+      ribbons: [{ at: 0, width: 0.7, from: '#6a4a1a', to: '#1c1004' }, { at: 1, width: 0.13, from: '#ffe6a8', to: '#c87a14', jag: 0.12 }, { at: -1, width: 0.13, from: '#ffffff', to: '#c89a4a', jag: 0.12 }],
+      sparks: { shape: 'isik', colors: ['#ffd98a', '#ffffff', '#ffb03a'], count: 24, size: 0.22, life: 560, rise: -0.3, burst: 2.4 },
+    },
   },
   'pul-telkari': {
     tones: {
@@ -294,6 +322,11 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     depth: { body: 0.1, ink: 0.95, second: 0.4, line: 1 },
     surface: { body: SATIN, ink: [0.24, 1], second: [0.4, 0.8], line: [0.1, 0] },
     draw: filigree,
+    trail: {
+      tail: 360, ring: '#ffdf9a',
+      ribbons: [{ at: 0, width: 0.6, from: '#4a4034', to: '#101420' }, { at: 1, width: 0.1, from: '#ffe2a0', to: '#d08a2a' }, { at: 0, width: 0.1, from: '#ffffff', to: '#8ab0e0' }, { at: -1, width: 0.1, from: '#ffe2a0', to: '#d08a2a' }],
+      sparks: { shape: 'yildiz', colors: ['#ffffff', '#ffe2a0', '#cfe0ff'], count: 24, size: 0.2, life: 900, rise: 0.15, burst: 1.5 },
+    },
   },
   'pul-neon': {
     tones: {
@@ -305,6 +338,14 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     glow: { A: { ink: '#0092c4', second: '#5b2be0', line: '#0092c4' }, B: { ink: '#ff2d9f', second: '#12c4ff', line: '#ff2d9f' } },
     coat: bothCoats(lacquer),
     draw: neon,
+    trail: {
+      tail: 400, ring: '#ff3da8',
+      ribbons: [
+        { at: 1, width: 0.6, from: '#a3125f', to: '#24004e' }, { at: -1, width: 0.6, from: '#0a6f94', to: '#00104e' },
+        { at: 1, width: 0.18, from: '#ff5cb8', to: '#7a00ff' }, { at: -1, width: 0.18, from: '#5ce9ff', to: '#0048ff' },
+      ],
+      sparks: { shape: 'isik', colors: ['#ff3da8', '#22e0ff', '#b46bff'], count: 20, size: 0.32, life: 600, rise: 0.25, burst: 2.2 },
+    },
   },
   'pul-ejder': {
     tones: {
@@ -315,5 +356,10 @@ export const checkerSets: Readonly<Record<CheckerSetId, CheckerSet>> = {
     surface: { body: SATIN, ink: [0.35, 0.15], second: GOLD, line: GOLD },
     glow: { A: {}, B: { second: '#8a2f04' } },
     draw: dragon,
+    trail: {
+      tail: 380, ring: '#ff6a1a',
+      ribbons: [{ at: 0, width: 1, from: '#ff5a0a', to: '#6a0800' }, { at: 0, width: 0.42, from: '#ffc04a', to: '#ff3a00' }, { at: 1, width: 0.12, from: '#6affb0', to: '#0a7a4a' }, { at: -1, width: 0.12, from: '#6affb0', to: '#0a7a4a' }],
+      sparks: { shape: 'isik', colors: ['#ffb02e', '#ff6a14', '#ff3608', '#ffe08a'], count: 34, size: 0.46, life: 620, rise: 1.5, burst: 1.6 },
+    },
   },
 }

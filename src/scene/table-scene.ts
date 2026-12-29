@@ -8,6 +8,8 @@ import { opponent, type Board, type Color as Side } from '@/game'
 import { frameCamera, glideCamera, toPixels, type Frame, type PictureBox, type View } from './camera'
 import { CheckerLayer } from './checker-layer'
 import { checkerLook } from './checker-look'
+import { checkerSets } from './checker-sets'
+import { CheckerTrailLayer } from './checker-trails'
 import type { Contact } from './contact'
 import { DiceLayer, type Roll } from './dice'
 import { diceSets } from './dice-sets'
@@ -178,10 +180,11 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   })), CHECKERS * 2))
   scene.add(contacts)
 
-  const pulls = new CheckerLayer(meshes, contacts, onContact)
   const marks = new MarkLayer(scene)
   marks.resources.forEach(own)
   const steam = own(steamTexture())
+  const wakes = own(new CheckerTrailLayer(scene, steam))
+  const pulls = new CheckerLayer(meshes, contacts, onContact, wakes)
   const trails = own(new TrailLayer(scene, steam))
   const dice = new DiceLayer(scene, skins, onContact, trails)
   const picker = own(createPicker())
@@ -283,6 +286,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     if (treats.steaming) treats.steam(now)
     if (rewards.moving) rewards.update(now, camera)
     if (trails.moving) trails.update(now, camera)
+    if (wakes.moving) wakes.update(now, camera)
     if (glintStart !== null) {
       const t = Math.min(1, (now - glintStart) / GLINT_MS)
       brass.envMapRotation.y = t === 1 ? 0 : t * t * (3 - 2 * t) * 2 * Math.PI
@@ -292,7 +296,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       sweep.visible = t < 1
       if (t === 1) glintStart = null
     }
-    return entry !== null || glintStart !== null || treats.steaming || rewards.moving || trails.moving
+    return entry !== null || glintStart !== null || treats.steaming || rewards.moving || trails.moving || wakes.moving
   }
 
   /** Kadrajı masaya ve yanındaki ikramlara göre kurar. */
@@ -495,7 +499,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       const hit = ray.ray.intersectPlane(dragPlane, new Vector3())
       if (!hit) return
       const limit = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
-      pulls.drag(player, spot, new Vector3(limit(hit.x, outer.left, outer.right), DRAG_HEIGHT, limit(hit.z, -outer.depth, outer.depth)))
+      pulls.drag(player, spot, new Vector3(limit(hit.x, outer.left, outer.right), DRAG_HEIGHT, limit(hit.z, -outer.depth, outer.depth)), !calm.matches)
       change()
     },
 
@@ -541,6 +545,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
           meshes[side].geometry = looks[side].geometry
           meshes[side].material = looks[side].material
           markerMaterials[side].color.set(looks[side].body)
+          wakes.wear(side, checkers && checkerSets[checkers].trail)
           old.dispose()
           changed = true
         }
