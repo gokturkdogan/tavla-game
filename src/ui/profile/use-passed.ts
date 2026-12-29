@@ -4,10 +4,8 @@ import { useEffect, useState, type RefObject } from 'react'
 export function usePassed(ref: RefObject<HTMLElement | null>): boolean {
   const [passed, setPassed] = useState(false)
   useEffect(() => {
-    const watch = new IntersectionObserver(entries => {
-      const { isIntersecting, boundingClientRect } = entries.at(-1)!
-      setPassed(!isIntersecting && boundingClientRect.top < 0)
-    })
+    // Alan aşağı doğru uzatılır. Yoksa ekranın altından üstüne tek hamlede geçen öğe için haber gelmez.
+    const watch = new IntersectionObserver(entries => setPassed(!entries.at(-1)!.isIntersecting), { rootMargin: '0px 0px 100000px' })
     watch.observe(ref.current!)
     return () => watch.disconnect()
   }, [ref])

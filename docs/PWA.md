@@ -63,4 +63,5 @@ HTTPS adresi gerekir, yayındaki veya önizlemedeki Vercel adresi yeterlidir.
 4. Maçta telefonu yan çevir, başka uygulamaya geçip bir dakika sonra dön. Tahta son hâliyle gelsin.
 5. Maçta uçak modunu aç. Tahta kilitlensin ve kopukluğu yazsın. Uygulamayı kapatıp aç, çevrimdışı ekran gelsin. Uçak modunu kapat, maç sunucudaki hâliyle açılsın.
 6. Android'de geri tuşu maçtan lobiye dönsün, “Maça dön” çalışsın.
-7. Giriş ekranında klavye açıkken alan ve düğme görünsün, iki parmakla yakınlaştırma çalışsın.
+7. Giriş ekranında klavye açıkken alan ve düğme görünsün.
+8. İki parmak ve çift dokunuş hiçbir ekranı büyütmesin. Sayfa uçlarda esnemesin, aşağı çekince yenilenmesin, uzun listeler ve açık pencereler kaysın.

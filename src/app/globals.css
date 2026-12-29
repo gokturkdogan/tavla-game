@@ -39,10 +39,18 @@
   box-sizing: border-box;
 }
 
+/* Ekran yerinde durur: parmakla yakınlaşmaz, uçta esnemez, aşağı çekince yenilenmez. Kaydırma açık kalır. */
 html {
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   background: var(--color-bg);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/* Açık pencerenin arkasındaki sayfa kaymaz. */
+html:has(dialog:modal) {
+  overflow: hidden;
 }
 
 body {
@@ -67,6 +75,14 @@ h2 {
 button {
   color: inherit;
   font: inherit;
+}
+
+/* Uzun basınca yazı seçimi ve resim menüsü açılmaz. */
+button,
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 :focus-visible {

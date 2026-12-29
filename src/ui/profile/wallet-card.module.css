@@ -101,6 +101,7 @@
   grid-column: 1 / -1;
   justify-self: start;
   min-height: var(--tap-target);
+  scroll-margin-top: calc(var(--profil-ozet) + var(--space-2));
   padding: 0;
   border: 0;
   background: none;
@@ -185,11 +186,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Özetin ve altına sabitlenen sekmelerin (tabs.module.css) boyu. Klavyeyle geri gezerken odaklanan düğme altlarında kalmaz. */
+/* Özetin ve altına sabitlenen sekmelerin (tabs.module.css) boyu. */
 html:has(.compact) {
   --profil-ozet: calc(3.375rem + var(--safe-top));
   --profil-sekme: 3.25rem;
-  scroll-padding-top: calc(var(--profil-ozet) + var(--profil-sekme) + var(--space-2));
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -22,7 +22,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - TypeScript 6.0 ve ESLint 9. Next lint eklentileri TypeScript 7 ve ESLint 10'u henüz tam desteklemiyor. Destek gelince yükselt.
 - Dil URL'de değil, `sedef-dil` çerezinde. Seçim yoksa tarayıcı dili, o da yoksa TR. Dil değişince sayfa yenilenmez. Çerez yalnız açık seçimde yazılır, girişten sonra da profil dilinden önce gelir ve profile yazılır.
 - Metinler `src/i18n/messages/` altında ekran bazlı kataloglarda. Ayrı i18n paketi yok, çoğul, sayı ve tarih `Intl` ile. Ekran yalnız kendi kataloğunu `useText` ile alır, hata metin değil anahtar olarak tutulur.
-- Maç dışı ekranlar `src/ui/screen.tsx` iskeletini kullanır. Çalışmayan eylem yayına çıkmaz, önizlemede kalır. Masa görseli `pnpm marka:masa` ile gerçek 3D sahneden çekilir, elle çizilmez.
+- Maç dışı ekranlar `src/ui/screen.tsx` iskeletini kullanır. Çalışmayan eylem yayına çıkmaz, önizlemede kalır. Parmakla yakınlaştırma, uçta esneme ve çekerek yenileme her ekranda kapalıdır (`globals.css`, `gesture-guard.ts`). Büyütme tarayıcı menüsü, klavye ve sistem yazı boyuyla yapılır, `user-scalable=no` yazılmaz. Masa görseli `pnpm marka:masa` ile gerçek 3D sahneden çekilir, elle çizilmez.
 - Marka adı ve ana renkler `src/brand.ts`, avatar kimlikleri `src/avatars.ts`. Simge, avatar ve README afişi elle değil `pnpm marka` ile, README kayıtları `pnpm tanitim` ile değişir.
 - Başlık Cormorant 600, gövde Onest. `page.dev.tsx` önizlemeleri yalnız `next dev`'de açılır.
 - Sunucu modülleri `server-only` ve lint sınırıyla istemciden ayrı. `src/game` React, Next ve Three içe aktaramaz, saat ve rastgelelik kullanamaz.

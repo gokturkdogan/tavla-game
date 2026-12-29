@@ -69,3 +69,8 @@
   min-height: calc(100dvh - var(--profil-ozet) - var(--profil-sekme));
   padding-block: var(--space-4);
 }
+
+/* Klavyeyle geri gezerken odaklanan düğme sabit sekmelerin altında kalmaz. Pay sayfaya verilseydi tarayıcı sabit sekmeye odaklanınca sayfayı yukarı kaydırırdı. */
+.panel :is(a, button, input) {
+  scroll-margin-top: calc(var(--profil-ozet) + var(--profil-sekme) + var(--space-2));
+}

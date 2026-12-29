@@ -93,6 +93,11 @@ test.describe('dükkân', () => {
           await expectOpen(name)
         }
         await toEnd(page)
+        // Sabit sekmeye odaklanmak sayfayı kaydırmaz.
+        const before = await page.evaluate(() => scrollY)
+        await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+        await page.getByRole('tab', { name: 'Dükkân' }).focus()
+        expect(await page.evaluate(() => scrollY)).toBe(before)
         await page.keyboard.press('ArrowRight')
         await expect(page.getByRole('tab', { name: 'Sıralama' })).toBeFocused()
         await expectOpen('Sıralama')
