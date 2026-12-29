@@ -1,4 +1,5 @@
 import { specialAvatarIds, type AvatarId, type SpecialAvatarId } from './avatars.ts'
+import type { Color } from './game/index.ts'
 
 /**
  * Altınla alınanların kataloğu. Kimlikler hesaplarda saklanır, bu yüzden yeniden adlandırma ve silme yapma.
@@ -15,13 +16,16 @@ export const effectIds = [
 /** Pul takımı iki rengi birlikte getirir: oyuncu hangi koltuğa oturursa o rengin görünüşü masaya çıkar. */
 export const checkerSetIds = ['pul-gul', 'pul-yildiz', 'pul-lale', 'pul-nazar', 'pul-mermer', 'pul-telkari', 'pul-neon', 'pul-ejder'] as const
 export const diceSetIds = ['zar-gul', 'zar-yildiz', 'zar-pirinc', 'zar-buz', 'zar-neon', 'zar-alev', 'zar-simsek', 'zar-galaksi'] as const
+/** Masanın kendisi: çerçeve, zemin, haneler ve kakma. Kimin tahtasının göründüğünü `boardSeenBy` söyler. */
+export const boardSetIds = ['tahta-gul', 'tahta-gece', 'tahta-cini', 'tahta-sedef', 'tahta-mermer', 'tahta-neon', 'tahta-ejder', 'tahta-uzay'] as const
 export type FrameId = (typeof frameIds)[number]
 export type EffectId = (typeof effectIds)[number]
 export type CheckerSetId = (typeof checkerSetIds)[number]
 export type DiceSetId = (typeof diceSetIds)[number]
+export type BoardSetId = (typeof boardSetIds)[number]
 
 /** Takılıp çıkarılan ürünler, yerlerine göre. Avatar bunların dışındadır: profilden seçilir, boş kalmaz. */
-export const wearables = { frame: frameIds, effect: effectIds, checkers: checkerSetIds, dice: diceSetIds } as const
+export const wearables = { frame: frameIds, effect: effectIds, checkers: checkerSetIds, dice: diceSetIds, board: boardSetIds } as const
 export type WearKind = keyof typeof wearables
 export type WearableId = (typeof wearables)[WearKind][number]
 export const wearKinds = Object.keys(wearables) as readonly WearKind[]
@@ -37,8 +41,9 @@ export const itemPrices: Readonly<Record<ItemId, number>> = {
   'isim-mor': 150, 'isim-turuncu': 150, 'isim-krom': 250, 'isim-buz': 300, 'isim-deniz': 300, 'isim-yakut': 350, 'isim-galaksi': 550,
   'pul-gul': 200, 'pul-yildiz': 250, 'pul-lale': 300, 'pul-nazar': 300, 'pul-mermer': 350, 'pul-telkari': 450, 'pul-neon': 500, 'pul-ejder': 600,
   'zar-gul': 200, 'zar-yildiz': 250, 'zar-pirinc': 300, 'zar-buz': 350, 'zar-neon': 400, 'zar-alev': 500, 'zar-simsek': 600, 'zar-galaksi': 700,
+  'tahta-gul': 400, 'tahta-gece': 450, 'tahta-cini': 500, 'tahta-sedef': 600, 'tahta-mermer': 700, 'tahta-neon': 800, 'tahta-ejder': 1000, 'tahta-uzay': 1200,
 }
-export const itemIds: readonly ItemId[] = [...specialAvatarIds, ...frameIds, ...effectIds, ...checkerSetIds, ...diceSetIds]
+export const itemIds: readonly ItemId[] = [...specialAvatarIds, ...frameIds, ...effectIds, ...checkerSetIds, ...diceSetIds, ...boardSetIds]
 
 /** Aromasına göre nargileler. Masada kendi yerleri vardır, ikramların yerini almazlar. */
 export const hookahIds = ['nargile-elma', 'nargile-nane', 'nargile-uzum', 'nargile-karpuz', 'nargile-seftali', 'nargile-gul', 'nargile-kahve'] as const
@@ -81,9 +86,15 @@ export const wearKindOf = (item: ItemId): WearKind | null => wearKinds.find(kind
 
 /** Oyuncunun her yerde görünen hali. Rakip de aynısını görür. */
 export type Look = { readonly avatar: AvatarId; readonly frame: FrameId | null; readonly effect: EffectId | null }
-/** Oyuncunun masaya getirdiği pullar ve zarlar. Null, tavlanın kendi takımıdır. */
-export type Sets = { readonly checkers: CheckerSetId | null; readonly dice: DiceSetId | null }
-export const plainSets: Sets = { checkers: null, dice: null }
+/** Oyuncunun masaya getirdiği pullar, zarlar ve tahta. Null, tavlanın kendi takımıdır. */
+export type Sets = { readonly checkers: CheckerSetId | null; readonly dice: DiceSetId | null; readonly board: BoardSetId | null }
+export const plainSets: Sets = { checkers: null, dice: null, board: null }
+/**
+ * Bir koltuktan bakanın gördüğü tahta. Kendi özel tahtası varsa odur, yoksa rakibinki görünür.
+ * Böylece tek özel tahtayı iki oyuncu da görür, iki özel tahta varsa herkes kendisininkinde oynar.
+ */
+export const boardSeenBy = (viewer: Color, sets: Readonly<Record<Color, Pick<Sets, 'board'>>>): BoardSetId | null =>
+  sets[viewer].board ?? sets[viewer === 'A' ? 'B' : 'A'].board
 /** Harcanabilir altın ve sıralamayı belirleyen puan. */
 export type Balance = { readonly points: number; readonly gold: number }
 /** Oyuncunun yalnız kendisinin gördüğü birikimi. */

@@ -19,7 +19,7 @@ export async function readSeating(database: Database | Transaction, matchId: str
   if (!own) return null
   const [A, B] = colors.map((color): SeatedPlayer | undefined => {
     const row = rows.find(({ seat }) => seat === color)
-    return row && { name: row.name, avatar: row.avatar, frame: row.frame, effect: row.effect, checkers: row.checkers, dice: row.dice }
+    return row && { name: row.name, avatar: row.avatar, frame: row.frame, effect: row.effect, checkers: row.checkers, dice: row.dice, board: row.board }
   })
   if (!A || !B) throw new CorruptMatchError('Maçın bir koltuğu boş')
   return { seat: own.seat, players: { A, B } }

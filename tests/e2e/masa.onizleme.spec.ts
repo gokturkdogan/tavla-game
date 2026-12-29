@@ -44,6 +44,31 @@ test.describe('3D masa', () => {
     expect(problems).toEqual([])
   })
 
+  test('tek özel tahtayı iki taraf da görür, ikisi de özelse herkes kendininkini görür', async ({ page }) => {
+    const problems: string[] = []
+    page.on('pageerror', error => problems.push(error.message))
+    const seen = async (viewer: 'A' | 'B') => {
+      await page.getByRole('button', { name: `${viewer} oyuncusu` }).click()
+      await settle(page)
+      return (await stats(page)).board
+    }
+    for (const [query, own, rival] of [
+      ['', null, null], ['?tahta=tahta-gul', 'tahta-gul', 'tahta-gul'], ['?rakipTahta=tahta-neon', 'tahta-neon', 'tahta-neon'],
+      ['?tahta=tahta-gul&rakipTahta=tahta-neon', 'tahta-gul', 'tahta-neon'],
+    ] as const) {
+      await page.goto('/onizleme/masa' + query)
+      await ready(page)
+      expect([await seen('A'), await seen('B')], query).toEqual([own, rival])
+    }
+    const { calls, textures } = await stats(page)
+    expect(calls).toBeLessThanOrEqual(40)
+    // Değişen tahtanın dokuları geride kalmaz.
+    await seen('A')
+    await seen('B')
+    expect((await stats(page)).textures).toBe(textures)
+    expect(problems).toEqual([])
+  })
+
   test('açılıp kapanınca canvas ve GPU kaynağı biriktirmez', async ({ page }) => {
     const warnings: string[] = []
     page.on('console', message => { if (/context/i.test(message.text())) warnings.push(message.text()) })

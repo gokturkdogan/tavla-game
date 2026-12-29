@@ -13,6 +13,8 @@ export type Shot = {
   readonly zoom: number
   /** Altındaki yumuşak kararmalar: `[x, z, en, boy]`. */
   readonly shades: readonly (readonly [number, number, number, number])[]
+  /** Gölgenin ortadan uzanabildiği kadarı. */
+  readonly reach?: number
 }
 
 /**
@@ -32,7 +34,8 @@ export function createStudio(anisotropy = 8) {
 
   return {
     anisotropy,
-    shoot(canvas: HTMLCanvasElement, { objects, look, eye, zoom, shades }: Shot) {
+    environment: environment.texture,
+    shoot(canvas: HTMLCanvasElement, { objects, look, eye, zoom, shades, reach = 3 }: Shot) {
       const [width, height] = [canvas.clientWidth * 2, canvas.clientHeight * 2]
       renderer.setPixelRatio(1)
       renderer.setSize(width, height, false)
@@ -45,7 +48,7 @@ export function createStudio(anisotropy = 8) {
       key.shadow.mapSize.set(1024, 1024)
       key.shadow.radius = 3
       key.shadow.normalBias = 0.012
-      Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 4, far: 30 })
+      Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 4, far: 30 })
       scene.add(key, new AmbientLight('#cfe0e0', 0.35), ...objects)
       for (const [x, z, w, d] of shades) {
         const shade = new Mesh(plane, shadeMaterial)

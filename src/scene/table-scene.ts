@@ -5,6 +5,7 @@ import {
 } from 'three'
 import { brand } from '@/brand'
 import { opponent, type Board, type Color as Side } from '@/game'
+import { boardLook, SHINE } from './board-look'
 import { frameCamera, glideCamera, toPixels, type Frame, type PictureBox, type View } from './camera'
 import { CheckerLayer } from './checker-layer'
 import { checkerLook } from './checker-look'
@@ -19,19 +20,19 @@ import { CHECKER, landing, outer, placeCheckers, spotCenter, TABLE, type Badge, 
 import { MarkLayer, noMarks, type Marks } from './marks'
 import { boardsBetween } from '@/play/path'
 import type { Treat } from '@/play/match-view'
-import { HOOKAH_SLOT, plainSets, type Sets } from '@/shop'
+import { boardSeenBy, HOOKAH_SLOT, plainSets, type BoardSetId, type Sets } from '@/shop'
 import type { Gain } from '@/play/rewards'
 import { createPicker } from './picking'
 import { createQuality, levels } from './quality'
 import { coinGeometry } from './reward-models'
 import { RewardLayer } from './rewards'
-import { buildTable } from './table'
+import { buildTable, type TableParts } from './table'
 import { badgeTexture, feltTextures, glintTexture, pearlTexture, shadowTexture, steamTexture, woodTextures } from './textures'
 import { finishes, treatMaterials } from './treat-kit'
 import { TrailLayer } from './trails'
 import { arrangements, treatCorners, TreatLayer, type Arrangement } from './treats'
 
-export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number; level: number }
+export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number; level: number; board: BoardSetId | null }
 /** Sonuç bilinmiyorken zarlar bu renklerle havada döner. */
 export type Waiting = { readonly waiting: readonly [Side, Side] }
 type Point = { x: number; y: number }
@@ -53,7 +54,7 @@ export type TableScene = {
   setFrame: (frame: Frame, view: View) => void
   /** Masa lobideki görselin yerinden kendi yerine süzülür. Kutu pencereye göredir. */
   enter: (from: PictureBox) => void
-  /** Oyuncuların pul ve zar takımları. İlk `setFrame` öncesinde verilirse gölgelendiricileri açılışta derlenir. */
+  /** Oyuncuların pul ve zar takımları ile tahtaları. Bakan kendi özel tahtasını, yoksa rakibininkini görür. İlk `setFrame` öncesinde verilirse gölgelendiricileri açılışta derlenir. */
   setSets: (sets: Readonly<Record<Side, Sets>>) => void
   /** Tahtanın yanındaki ikramlar. `drop` ise yeni gelenler yukarıdan iner, değilse yerinde belirir. */
   setTreats: (treats: readonly Treat[], viewer: Side, drop: boolean) => void
@@ -78,8 +79,6 @@ const GLINT_MS = 1300
 const BAND = { narrow: 2.6, tilt: 0.35 }
 /** Cihazın hızı bir kez öğrenilir, sonraki masalar aynı basamakla açılır. */
 const quality = createQuality()
-/** Pirincin durağan parlaklığı. */
-const SHINE = 0.85
 /** Kazanç yazısının rakam boyu: sahnede en az ve ekranda en az bu kadar CSS pikseli. */
 const LABEL = { units: 1.35, pixels: 30, most: 2.3 }
 /** Gölgenin kapladığı alan. İkram gelince tahtanın yanına da uzanır. */
@@ -117,7 +116,6 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
 
   const wood = woodTextures(anisotropy)
   const cloth = feltTextures(anisotropy)
-  const grain = { normalMap: wood.normal, roughnessMap: wood.roughness }
   const contact = shadowTexture(0)
   const ground = shadowTexture(0.72)
   for (const map of [...Object.values(wood), ...Object.values(cloth), contact, ground]) own(map)
@@ -131,16 +129,16 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     return mesh
   }
 
-  const table = buildTable()
-  add(table.walnut, new MeshStandardMaterial({ map: wood.walnut, ...grain }), { cast: true })
-  add(table.felt, new MeshStandardMaterial({ color: '#215761', map: cloth.color, normalMap: cloth.normal, roughness: 1, envMapIntensity: 0.7, vertexColors: true }))
-  add(table.red, new MeshStandardMaterial({ color: '#ab5238', map: wood.veneer, ...grain, roughness: 1.4 }))
-  add(table.light, new MeshStandardMaterial({ color: '#cfb583', map: wood.veneer, ...grain, roughness: 1.4 }))
-  // Pirincin yansıması kendi ortam haritasından gelir, el sonunda yalnız o döner.
-  const brass = own(new MeshStandardMaterial({ color: brand.colors.pirinc, metalness: 1, roughness: 0.34, envMap: environment.texture, envMapIntensity: SHINE }))
-  add(table.brass, brass)
-  add(table.dark, new MeshStandardMaterial({ color: '#4b3315', metalness: 1, roughness: 0.5 }))
-  add(table.arrow, new MeshStandardMaterial({ color: brand.colors.pirinc, roughness: 0.75, transparent: true, opacity: 0.75, depthWrite: false }))
+  const fabric = { wood, cloth, environment: environment.texture, anisotropy }
+  let board = boardLook(null, fabric)
+  let boardId: BoardSetId | null = null
+  const table = (Object.entries(buildTable()) as [keyof TableParts, BufferGeometry][]).map(([name, geometry]) => {
+    const mesh = new Mesh<BufferGeometry, Material>(own(geometry), board.materials[name])
+    mesh.castShadow = name === 'walnut'
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    return { name, mesh }
+  })
 
   // Masanın altındaki yüzey görünmez, yalnız gölge taşır. Zemin rengi sayfadan gelir.
   const floor = own(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
@@ -166,7 +164,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   const markerMaterial = (side: Side) =>
     own(new MeshStandardMaterial({ color: looks[side].body, roughness: 0.35 }))
   const markerMaterials = { A: markerMaterial('A'), B: markerMaterial('B') }
-  const markerRim = own(new MeshStandardMaterial({ color: '#e2c48c', roughness: 0.6 }))
+  const markerRim = own(new MeshStandardMaterial({ color: board.accent, roughness: 0.6 }))
   const markers = ([1, -1] as const).map(side => {
     const rim = add(inlayDisc, markerRim, { receive: true })
     const disc = add(inlayDisc, markerMaterials.A, { receive: true })
@@ -205,9 +203,10 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   // Pirinç rengi ışık bandı, yalnız el bitince görünür. Boştayken çizim çağrısı eklemez.
   const band = own(glintTexture())
   band.matrixAutoUpdate = false
-  const sweep = add(new PlaneGeometry(outer.right - outer.left, outer.depth * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({
-    color: '#ffc887', map: band, transparent: true, opacity: 0.42, blending: AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false,
-  }), { receive: false })
+  const beam = new MeshBasicMaterial({
+    color: board.sweep, map: band, transparent: true, opacity: 0.42, blending: AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false,
+  })
+  const sweep = add(new PlaneGeometry(outer.right - outer.left, outer.depth * 2).rotateX(-Math.PI / 2), beam, { receive: false })
   sweep.position.set((outer.left + outer.right) / 2, TABLE.rimTop, 0)
   sweep.renderOrder = 5
   sweep.visible = false
@@ -243,6 +242,19 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   let nextRoll: { roll: Roll; mode: 'uc' | 'koy' | 'kur' } | null = null
   /** Bir şey yer değiştirdi, gölgeler ve pul matrisleri yenilenecek. */
   let stale = true
+
+  /** Bakanın göreceği tahtayı serer. Masa ilk çizilene kadar beklenir, o zaman bakan ve takımlar bellidir. */
+  function layBoard() {
+    const next = boardSeenBy(viewer, worn)
+    if (!frame || next === boardId) return
+    const old = board
+    boardId = next
+    board = boardLook(next, fabric)
+    for (const { name, mesh } of table) mesh.material = board.materials[name]
+    markerRim.color.set(board.accent)
+    beam.color.set(board.sweep)
+    old.dispose()
+  }
 
   function showNext(now: number, mode: 'uc' | 'koy' | 'kur') {
     const board = queue.shift()!
@@ -289,6 +301,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     if (wakes.moving) wakes.update(now, camera)
     if (glintStart !== null) {
       const t = Math.min(1, (now - glintStart) / GLINT_MS)
+      const { brass } = board.materials
       brass.envMapRotation.y = t === 1 ? 0 : t * t * (3 - 2 * t) * 2 * Math.PI
       brass.envMapIntensity = SHINE + 4 * Math.sin(Math.PI * t)
       // Bant soldan girer, sağdan çıkar. Uçlarda masanın tamamen dışındadır.
@@ -449,6 +462,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       pathDone = done
       const turned = from !== viewer
       viewer = from
+      layBoard()
       for (const { side, disc } of markers) disc.material = markerMaterials[side === 1 ? viewer : opponent(viewer)]
       if (shown.length === 0 || turned || instant || calm.matches) {
         queue = path.slice(-1)
@@ -515,6 +529,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       if (frame && (frame.width !== next.width || frame.height !== next.height)) entry = null
       frame = next
       look = view
+      layBoard()
       setSize(next)
       const now = performance.now()
       treats.arrange(arrangementOf(next), now)
@@ -538,7 +553,8 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     setSets(next) {
       let changed = false
       for (const side of ['A', 'B'] as const) {
-        const { checkers, dice: die } = next[side]
+        const { checkers, dice: die, board: laid } = next[side]
+        changed ||= laid !== worn[side].board
         if (checkers !== worn[side].checkers) {
           const old = looks[side]
           looks[side] = checkerLook(side, checkers, { pearl, anisotropy })
@@ -559,6 +575,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
         }
         worn[side] = next[side]
       }
+      layBoard()
       if (changed) change()
     },
 
@@ -587,14 +604,14 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
 
     stats: () => ({
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, frames, level: quality.level(),
+      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, frames, level: quality.level(), board: boardId,
     }),
 
     dispose() {
       cancelAnimationFrame(request)
       frame = null
       key.shadow.dispose()
-      for (const resource of new Set([...owned, ...Object.values(looks), ...Object.values(skins)])) resource.dispose()
+      for (const resource of new Set([...owned, board, ...Object.values(looks), ...Object.values(skins)])) resource.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },

@@ -1,12 +1,13 @@
 import { Color, PerspectiveCamera, Scene, Texture } from 'three'
 import { describe, expect, it } from 'vitest'
+import { boardSets } from '@/scene/board-sets'
 import { checkerSets } from '@/scene/checker-sets'
 import { DiceLayer, dieGeometry, pipPlaces, type Flight } from '@/scene/dice'
 import { diceSets, type DiceSet } from '@/scene/dice-sets'
 import { ROLL_MS, throwPose, tumble, variationOf } from '@/scene/dice-motion'
 import { sparkAt } from '@/scene/trail-kit'
 import { sparksOf, traceMs, TrailLayer } from '@/scene/trails'
-import { checkerSetIds, diceSetIds } from '@/shop'
+import { boardSetIds, checkerSetIds, diceSetIds } from '@/shop'
 
 const luminance = (hex: string) => new Color(hex).toArray().reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i]!, 0)
 const contrast = (a: string, b: string) => {
@@ -26,6 +27,19 @@ describe('takım renkleri', () => {
     expect(contrast(A.body, B.body)).toBeGreaterThan(3)
     expect(luminance(A.body)).toBeGreaterThan(luminance(B.body))
     for (const tone of [A, B]) expect(contrast(tone.body, tone.pip)).toBeGreaterThan(3)
+  })
+
+  it.each(boardSetIds)('%s: haneler birbirinden ve zeminden, üstlerindeki her pul da haneden ayrılır', id => {
+    const { points, felt } = boardSets[id]
+    const [odd, even] = points.map(point => point.tones.body) as [string, string]
+    expect(contrast(odd, even)).toBeGreaterThan(2.5)
+    for (const point of [odd, even]) {
+      expect(contrast(point, felt.tones.body)).toBeGreaterThan(1.6)
+      for (const set of checkerSetIds) {
+        expect(contrast(checkerSets[set].tones.A.body, point), set).toBeGreaterThan(1.45)
+        expect(contrast(checkerSets[set].tones.B.body, point), set).toBeGreaterThan(2.3)
+      }
+    }
   })
 
   it('zarda 21 benek vardır', () => expect(pipPlaces()).toHaveLength(21))

@@ -5,7 +5,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { avatarIds } from '../../../avatars.ts'
 import { locales } from '../../../i18n/locale.ts'
-import { checkerSetIds, diceSetIds, effectIds, frameIds, HOOKAH_SLOT, hookahIds, itemIds, treatIds, type ItemId } from '../../../shop.ts'
+import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds, HOOKAH_SLOT, hookahIds, itemIds, treatIds, type ItemId } from '../../../shop.ts'
 import { user } from './auth.ts'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
@@ -63,6 +63,7 @@ export const profiles = pgTable('profiles', {
   effectId: text('effect_id', { enum: effectIds }),
   checkersId: text('checkers_id', { enum: checkerSetIds }),
   diceId: text('dice_id', { enum: diceSetIds }),
+  boardId: text('board_id', { enum: boardSetIds }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, table => [
@@ -71,10 +72,12 @@ export const profiles = pgTable('profiles', {
   foreignKey({ name: 'profiles_effect_fkey', columns: [table.userId, table.effectId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
   foreignKey({ name: 'profiles_checkers_fkey', columns: [table.userId, table.checkersId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
   foreignKey({ name: 'profiles_dice_fkey', columns: [table.userId, table.diceId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
+  foreignKey({ name: 'profiles_board_fkey', columns: [table.userId, table.boardId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
   check('profiles_frame_id_check', oneOf(table.frameId, frameIds)),
   check('profiles_effect_id_check', oneOf(table.effectId, effectIds)),
   check('profiles_checkers_id_check', oneOf(table.checkersId, checkerSetIds)),
   check('profiles_dice_id_check', oneOf(table.diceId, diceSetIds)),
+  check('profiles_board_id_check', oneOf(table.boardId, boardSetIds)),
   check('profiles_display_name_check', sql`char_length(${table.displayName}) between 3 and 20 and ${table.displayName} = btrim(${table.displayName})`),
   check('profiles_name_key_check', sql`${table.nameKey} <> ''`),
   check('profiles_avatar_id_check', oneOf(table.avatarId, avatarIds)),

@@ -1,4 +1,4 @@
-// Mağazadaki pul ve zar takımlarının görsellerini masadaki 3D modellerin kendisinden çeker. Kullanım: pnpm marka:takim [--url http://localhost:3000]
+// Mağazadaki pul, zar ve tahta takımlarının görsellerini masadaki 3D modellerin kendisinden çeker. Kullanım: pnpm marka:takim [--url http://localhost:3000]
 import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'

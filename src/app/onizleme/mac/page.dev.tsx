@@ -3,10 +3,10 @@
 import { use } from 'react'
 import { initialBoard, type Board, type Color } from '@/game'
 import type { MatchView, Rematch, Treat } from '@/play/match-view'
-import type { CheckerSetId, DiceSetId } from '@/shop'
+import type { BoardSetId, CheckerSetId, DiceSetId } from '@/shop'
 import { OnlineMatch } from '@/ui/match/online-match'
 
-const players = { A: { name: 'Işıl Щукина', avatar: 'ejder', frame: 'cerceve-alev', effect: 'isim-altin', checkers: null, dice: null }, B: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: 'cerceve-neon', effect: 'isim-mavi', checkers: null, dice: null } } as const
+const players = { A: { name: 'Işıl Щукина', avatar: 'ejder', frame: 'cerceve-alev', effect: 'isim-altin', checkers: null, dice: null, board: null }, B: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: 'cerceve-neon', effect: 'isim-mavi', checkers: null, dice: null, board: null } } as const
 const match: MatchView = {
   id: 'onizleme', revision: 4, seat: 'A', players, ending: null, remainingMs: 60_000,
   state: { phase: 'roll', board: initialBoard, player: 'A' },
@@ -41,11 +41,12 @@ const states: Record<string, Partial<MatchView>> = {
   teslim: { ending: { winner: 'B', kind: 'normal', points: 1, reason: 'resign' }, remainingMs: null },
 }
 
-/** Yalnız geliştirmede açılan çevrimiçi maç ekranı. Sunucu yoktur, testler yanıtları kendisi verir. Örnek: /onizleme/mac?durum=sure&rakip=accepted&pul=pul-gul&zar=zar-neon */
+/** Yalnız geliştirmede açılan çevrimiçi maç ekranı. Sunucu yoktur, testler yanıtları kendisi verir. Örnek: /onizleme/mac?durum=sure&rakip=accepted&pul=pul-gul&zar=zar-neon&tahta=tahta-gul&rakipTahta=tahta-neon */
 export default function MatchPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { durum = 'sira', rakip, koltuk, ikram = '0', altin = '40', pul = null, zar = null } = use(searchParams)
+  const { durum = 'sira', rakip, koltuk, ikram = '0', altin = '40', pul = null, zar = null, tahta = null, rakipTahta = null } = use(searchParams)
   const seat: Color = koltuk === 'B' ? 'B' : 'A'
   const rematch = rakip ? { accepted: false, rival: rakip as Rematch['rival'], matchId: null } : null
   const worn = { checkers: pul as CheckerSetId | null, dice: zar as DiceSetId | null }
-  return <OnlineMatch live={false} initial={{ ...match, players: { A: { ...players.A, ...worn }, B: { ...players.B, ...worn } }, ...states[durum], seat, treats: treats.slice(0, Number(ikram)) }} initialRematch={rematch} initialGold={Number(altin)} />
+  const boards = { [seat]: tahta, [seat === 'A' ? 'B' : 'A']: rakipTahta } as Record<Color, BoardSetId | null>
+  return <OnlineMatch live={false} initial={{ ...match, players: { A: { ...players.A, ...worn, board: boards.A }, B: { ...players.B, ...worn, board: boards.B } }, ...states[durum], seat, treats: treats.slice(0, Number(ikram)) }} initialRematch={rematch} initialGold={Number(altin)} />
 }

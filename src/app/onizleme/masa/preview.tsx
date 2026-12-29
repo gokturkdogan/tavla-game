@@ -7,7 +7,7 @@ import type { Gain } from '@/play/rewards'
 import type { View } from '@/scene/camera'
 import type { Roll } from '@/scene/dice'
 import type { TableScene } from '@/scene/table-scene'
-import type { Sets } from '@/shop'
+import type { BoardSetId, Sets } from '@/shop'
 import { TableCanvas } from '@/ui/table-canvas'
 import { previewBoards } from './boards'
 import styles from './page.module.css'
@@ -34,14 +34,14 @@ const prizes: Record<string, readonly Gain[]> = {
 
 type Settings = { scene: string; viewer: Color; view: View }
 
-export function TablePreview({ initial, bare, served, worn }: { initial: Settings; bare: boolean; served: number; worn: Sets }) {
+export function TablePreview({ initial, bare, served, worn, rivalBoard }: { initial: Settings; bare: boolean; served: number; worn: Sets; rivalBoard: BoardSetId | null }) {
   const [settings, setSettings] = useState(initial)
   const [open, setOpen] = useState(true)
   const [roll, setRoll] = useState<Roll | null>(null)
   const [count, setCount] = useState(served)
   const treats = useMemo(() => allTreats.slice(0, count).filter(({ seat, slot, no }) => !allTreats.slice(no, count).some(later => later.seat === seat && later.slot === slot)), [count])
   const { board } = previewBoards[settings.scene] ?? previewBoards.acilis!
-  const sets = useMemo(() => ({ A: worn, B: worn }), [worn])
+  const sets = useMemo(() => ({ A: worn, B: { ...worn, board: rivalBoard } }), [worn, rivalBoard])
   const path = useMemo(() => [board], [board])
   const button = (label: string, pressed: boolean, change: Partial<Settings>) => (
     <button key={label} type="button" aria-pressed={pressed} onClick={() => setSettings({ ...settings, ...change })}>{label}</button>

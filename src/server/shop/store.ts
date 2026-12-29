@@ -35,7 +35,7 @@ export async function spend(tx: Transaction, userId: string, price: number): Pro
 }
 
 const lookColumns = { avatar: playerColumns.avatar, frame: playerColumns.frame, effect: playerColumns.effect, ...setColumns }
-const wornIn = { frame: 'frameId', effect: 'effectId', checkers: 'checkersId', dice: 'diceId' } as const satisfies Record<WearKind, keyof typeof profiles.$inferSelect>
+const wornIn = { frame: 'frameId', effect: 'effectId', checkers: 'checkersId', dice: 'diceId', board: 'boardId' } as const satisfies Record<WearKind, keyof typeof profiles.$inferSelect>
 
 /** Ürünü alır ve takar. Zaten alınmış ürünün altını düşmez, yalnız takılır. Yinelenen istek bu yüzden zararsızdır. */
 export async function takeItem(database: Database, userId: string, item: ItemId): Promise<Purchase> {

@@ -14,9 +14,9 @@ for (const locale of ['tr-TR', 'ru-RU']) {
     test('ürün kutusu ve kazanç rehberi telefonda sığar', async ({ page }) => {
       await page.goto('/onizleme/profil')
       const shelves = page.getByRole('tabpanel').getByRole('region')
-      await expect(shelves).toHaveCount(5)
-      // Her raftan bir ürün: pul, zar, avatar, çerçeve ve isim kutularının içi ayrıdır.
-      for (const open of [card(page).getByRole('button'), ...[0, 1, 2, 3, 4].map(shelf => shelves.nth(shelf).getByRole('listitem').getByRole('button').last())]) {
+      await expect(shelves).toHaveCount(6)
+      // Her raftan bir ürün: pul, zar, tahta, avatar, çerçeve ve isim kutularının içi ayrıdır.
+      for (const open of [card(page).getByRole('button'), ...[0, 1, 2, 3, 4, 5].map(shelf => shelves.nth(shelf).getByRole('listitem').getByRole('button').last())]) {
         await open.click()
         for (const size of phoneSizes) {
           await page.setViewportSize(size)
@@ -79,27 +79,37 @@ test.describe('dükkân', () => {
     await expect(item(page, 'Gül oyma, senin')).toBeVisible()
   })
 
-  test('zar kutusu canlı atar, kapanınca çizimi bırakır', async ({ page }) => {
-    await page.goto('/onizleme/profil?altin=400')
-    await item(page, 'Neon, 400 altın').click()
-    const box = page.getByRole('dialog', { name: 'Neon' })
-    const again = box.getByRole('button', { name: 'Yeniden at' })
-    await expect(again).toBeVisible({ timeout: 20_000 })
-    await expect(box.locator('canvas')).toBeVisible()
-    await again.click()
-    await page.keyboard.press('Escape')
-    await expect(page.locator('canvas')).toHaveCount(0)
-  })
+  for (const { kind, name, price, replay } of [
+    { kind: 'zar', name: 'Neon', price: 400, replay: 'Yeniden at' },
+    { kind: 'pul', name: 'Neon devre', price: 500, replay: 'Yeniden oynat' },
+    { kind: 'tahta', name: 'Gece mavisi', price: 450, replay: 'Yeniden oynat' },
+  ]) {
+    test(`${kind} kutusu canlı oynar, kapanınca çizimi bırakır`, async ({ page }) => {
+      const errors: string[] = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto('/onizleme/profil?altin=500')
+      await item(page, `${name}, ${price} altın`).click()
+      const box = page.getByRole('dialog', { name, exact: true })
+      const again = box.getByRole('button', { name: replay })
+      await expect(again).toBeVisible({ timeout: 20_000 })
+      await expect(box.locator('canvas')).toBeVisible()
+      await again.click()
+      await again.click()
+      await page.keyboard.press('Escape')
+      await expect(page.locator('canvas')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
 
-  test('azaltılmış harekette zar kutusunda yalnız resim durur', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto('/onizleme/profil?altin=400')
-    await item(page, 'Neon, 400 altın').click()
-    const box = page.getByRole('dialog', { name: 'Neon' })
-    await expect(box.locator('img')).toBeVisible()
-    await expect(box.getByRole('button', { name: '400 altın karşılığında al' })).toBeVisible()
-    await expect(box.getByRole('button', { name: 'Yeniden at' })).toHaveCount(0)
-  })
+    test(`azaltılmış harekette ${kind} kutusunda yalnız resim durur`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/onizleme/profil?altin=500')
+      await item(page, `${name}, ${price} altın`).click()
+      const box = page.getByRole('dialog', { name, exact: true })
+      await expect(box.locator('img')).toBeVisible()
+      await expect(box.getByRole('button', { name: `${price} altın karşılığında al` })).toBeVisible()
+      await expect(box.getByRole('button', { name: replay })).toHaveCount(0)
+    })
+  }
 
   for (const size of phoneSizes) {
     test.describe(`${size.width}×${size.height}`, () => {

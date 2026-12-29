@@ -20,7 +20,7 @@ export type CheckerLook = {
 }
 
 /** Bir tarafın pulu. `pearl` yalnız tavlanın kendi açık pulunda kullanılır ve burada bırakılmaz. */
-export function checkerLook(side: Side, id: CheckerSetId | null, { pearl, anisotropy, size = 256 }: { pearl: Texture; anisotropy: number; size?: number }): CheckerLook {
+export function checkerLook(side: Side, id: CheckerSetId | null, { pearl, anisotropy, size = 256 }: { pearl: Texture | null; anisotropy: number; size?: number }): CheckerLook {
   if (!id) {
     const { palette, material: finish } = plainCheckers[side]
     const geometry = checkerGeometry(palette)

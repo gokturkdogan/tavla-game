@@ -6,7 +6,7 @@ import { avatarNames } from '@/i18n/avatar-names'
 import { odul } from '@/i18n/messages/odul'
 import { shopNames } from '@/i18n/shop-names'
 import type { SeatedPlayer } from '@/play/match-view'
-import { checkerSetIds, diceSetIds, effectIds, frameIds, isFrameId, itemPrices, wearKindOf, type CheckerSetId, type DiceSetId, type ItemId, type Look, type Sets, type WearKind } from '@/shop'
+import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds, isFrameId, itemPrices, wearKindOf, type BoardSetId, type CheckerSetId, type DiceSetId, type ItemId, type Look, type Sets, type WearKind } from '@/shop'
 import { useFailureText, type Failure } from '../api'
 import { Avatar } from '../avatar'
 import { Button } from '../button'
@@ -16,7 +16,7 @@ import { Picture } from '../picture'
 import { PlayerName } from '../player-name'
 import { Sheet } from '../sheet'
 import { Spoken } from '../spoken'
-import { DiceStage } from './dice-stage'
+import { SetStage } from './set-stage'
 import styles from './shop.module.css'
 
 export type ShopActions = {
@@ -32,33 +32,23 @@ const dressed = (look: Look & Sets, item: ItemId): Look & Sets => ({ ...look, [w
 const isWorn = (look: Look & Sets, item: ItemId) => look[wearKindOf(item) ?? 'avatar'] === item
 const isCheckers = (item: ItemId): item is CheckerSetId => wearKindOf(item) === 'checkers'
 const isDice = (item: ItemId): item is DiceSetId => wearKindOf(item) === 'dice'
+const isBoard = (item: ItemId): item is BoardSetId => wearKindOf(item) === 'board'
 
 const groups = [
-  ['pullar', 'suzPullar', checkerSetIds], ['zarlar', 'suzZarlar', diceSetIds], ['avatarlar', 'suzAvatarlar', specialAvatarIds],
-  ['cerceveler', 'suzCerceveler', frameIds], ['efektler', 'suzEfektler', effectIds],
+  ['pullar', 'suzPullar', checkerSetIds], ['zarlar', 'suzZarlar', diceSetIds], ['tahtalar', 'suzTahtalar', boardSetIds],
+  ['avatarlar', 'suzAvatarlar', specialAvatarIds], ['cerceveler', 'suzCerceveler', frameIds], ['efektler', 'suzEfektler', effectIds],
 ] as const
 type Filter = 'tumu' | 'benim' | (typeof groups)[number][0]
 const filters = [['tumu', 'tumu'], ['benim', 'benim'], ...groups.map(([title, short]) => [title, short] as const)] as const
 
-/** Pul takımının iki yüzü. Oyuncu hangi renge düşerse masada o görünür. */
-function CheckerFaces({ id }: { id: CheckerSetId }) {
-  const t = useText(odul)
-  return (
-    <figure className={styles.faces}>
-      <Picture src={`/sets/${id}.webp`} alt="" width={280} height={200} />
-      <figcaption><span>{t('beyazken')}</span><span>{t('siyahken')}</span></figcaption>
-    </figure>
-  )
-}
-
-/** Dükkân. Dokunulan ürün önce denenir, alma kararı orada verilir: görünüş oyuncunun kendi adı ve avatarı üstünde, pul iki rengiyle, zar atılarak. */
+/** Dükkân. Dokunulan ürün önce denenir, alma kararı orada verilir: görünüş oyuncunun kendi adı ve avatarı üstünde, pul oynatılarak, zar atılarak. */
 export function Shop({ player, gold, owned, take, wear }: Props) {
   const t = useText(odul)
   const { locale } = useLocale()
   const failureText = useFailureText()
   const dialog = useRef<HTMLDialogElement>(null)
   const [item, setItem] = useState<ItemId>(groups[0][2][0])
-  /** Canlı atış yalnız kutu açıkken çizilir. */
+  /** Canlı gösteri yalnız kutu açıkken çizilir. */
   const [shown, setShown] = useState(false)
   const [filter, setFilter] = useState<Filter>('tumu')
   const [pending, setPending] = useState(false)
@@ -109,7 +99,7 @@ export function Shop({ player, gold, owned, take, wear }: Props) {
                   <Spoken>{label(id)}</Spoken>
                   <span className={styles.sample} data-tur={title} aria-hidden="true">
                     {title === 'efektler' ? <PlayerName name={player.name} effect={dressed(player, id).effect} />
-                      : isCheckers(id) || isDice(id) ? <Picture src={`/sets/${id}.webp`} alt="" width={112} height={80} />
+                      : isCheckers(id) || isDice(id) || isBoard(id) ? <Picture src={`/sets/${id}.webp`} alt="" width={112} height={80} />
                         : <Avatar id={dressed(player, id).avatar} name="" size={56} frame={isFrameId(id) ? id : null} />}
                   </span>
                   <span className={styles.name} aria-hidden="true">{nameOf(id)}</span>
@@ -127,20 +117,21 @@ export function Shop({ player, gold, owned, take, wear }: Props) {
       <Sheet ref={dialog} title={nameOf(item)} wide onClose={() => setShown(false)}>
         <div className={styles.box}>
           <div className={styles.trial}>
-            {isCheckers(item) ? <CheckerFaces id={item} />
-              : isDice(item) ? shown && <DiceStage key={item} id={item} />
-                : (
-                  <div className={styles.fitting}>
-                    <Avatar id={look.avatar} name="" size={132} frame={look.frame} />
-                    <strong><PlayerName name={player.name} effect={look.effect} /></strong>
-                  </div>
-                )}
+            {isCheckers(item) ? shown && <SetStage key={item} kind="checkers" id={item} checkers={player.checkers} />
+              : isDice(item) ? shown && <SetStage key={item} kind="dice" id={item} checkers={player.checkers} />
+                : isBoard(item) ? shown && <SetStage key={item} kind="board" id={item} checkers={player.checkers} />
+                  : (
+                    <div className={styles.fitting}>
+                      <Avatar id={look.avatar} name="" size={132} frame={look.frame} />
+                      <strong><PlayerName name={player.name} effect={look.effect} /></strong>
+                    </div>
+                  )}
           </div>
           <div className={styles.deal}>
             <p role="status" className={note && note !== 'alindi' ? styles.failure : styles.note}>
               {note === 'alindi' ? t('alindi') : note ? failureText(note)
                 : !has && missing > 0 ? t('eksik', { fiyat: t('altin', { sayi: missing }) })
-                  : worn && !kind ? t('avatarDegis') : isCheckers(item) ? t('pulNotu') : isDice(item) ? t('zarNotu') : ''}
+                  : worn && !kind ? t('avatarDegis') : isCheckers(item) ? t('pulNotu') : isDice(item) ? t('zarNotu') : isBoard(item) ? t('tahtaNotu') : ''}
             </p>
             {!has && <Button tone="ana" disabled={pending || missing > 0} onClick={() => run(() => take(item), true)}>{t('al', { fiyat: priceOf(item) })}</Button>}
             {has && !worn && <Button tone="ana" disabled={pending} onClick={() => run(() => take(item), false)}>{t('tak')}</Button>}

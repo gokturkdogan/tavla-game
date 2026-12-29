@@ -13,6 +13,16 @@ type Profile = (width: number) => { out: number; y: number; no: number; ny: numb
 /** Damar parçanın uzunluğu boyunca akar. Bir döşeme 7 birim boy, 2 birim en eder. */
 const GRAIN = { along: 7, across: 2 }
 
+/**
+ * Özel tahtaların çizim alanları, dünya birimiyle. Çerçevenin çizimi `along` boyunda döşenir, ortası kenarın ortası ve üst yüzün ortasıdır,
+ * aşağısı masanın dışıdır. Keçenin çizimi bütün tahtaya bir kez, hanenin çizimi tabandan uca serilir.
+ */
+export const PLAN = {
+  rim: { along: 3.5, across: 0.875 },
+  felt: { x0: -wingEnd, z0: -halfDepth, width: wingEnd + trayEnd, depth: 2 * halfDepth },
+  point: { width: 1, length: pointLength },
+} as const
+
 /** Üst köşeleri yuvarlatılmış, içi keçeye dışı zemine inen ahşap kesit. */
 const rimProfile: Profile = width => {
   const radius = Math.min(0.09, width / 3)
@@ -52,6 +62,12 @@ function sweep(builder: MeshBuilder, rect: Rect, widths: Widths, profile: Profil
   for (const { width, shift, at, axis, sign } of sides) {
     if (width === 0) continue
     const points = profile(width)
+    /** Kesit boyunca ölçülen uzaklıkta üst yüzün ortası, özel çizim oraya ortalanır. */
+    const crest = points.slice(1).reduce((sum, to, i) => {
+      const from = points[i]!
+      return from.out >= width / 2 ? sum : sum + Math.hypot(Math.min(to.out, width / 2) - from.out, to.y - from.y)
+    }, 0)
+    const middle = axis === 'z' ? (rect.x0 + rect.x1) / 2 : (rect.z0 + rect.z1) / 2
     let arc = 0
     points.slice(1).forEach((to, i) => {
       const from = points[i]!
@@ -62,6 +78,7 @@ function sweep(builder: MeshBuilder, rect: Rect, widths: Widths, profile: Profil
           at: [spot.x, point.y, spot.z] as const,
           normal: (axis === 'z' ? [0, point.ny, sign * point.no] : [sign * point.no, point.ny, 0]) as [number, number, number],
           uv: [(axis === 'z' ? spot.x : spot.z) / GRAIN.along + shift + seed, across / GRAIN.across + shift * 3 + seed] as const,
+          plan: [((axis === 'z' ? spot.x : spot.z) - middle) / PLAN.rim.along + 0.5, (across - crest) / PLAN.rim.across + 0.5] as const,
         }
       }
       builder.face([vertex(from, arc, 0), vertex(from, arc, 1), vertex(to, next, 1), vertex(to, next, 0)])
@@ -83,7 +100,7 @@ function felt(builder: MeshBuilder, { x0, x1, z0, z1 }: Rect) {
   const shade = (x: number, z: number) =>
     [x - x0, x1 - x, z - z0, z1 - z].reduce((light, distance) => light * (1 - 0.5 * Math.exp(-distance / 0.2)), 1)
   const [xs, zs] = [grid(x0, x1), grid(z0, z1)]
-  const vertex = (x: number, z: number) => ({ at: [x, 0, z] as const, normal: up, uv: [x / 2, z / 2] as const, shade: shade(x, z) })
+  const vertex = (x: number, z: number) => ({ at: [x, 0, z] as const, normal: up, uv: [x / 2, z / 2] as const, shade: shade(x, z), plan: [(x - PLAN.felt.x0) / PLAN.felt.width, (z - PLAN.felt.z0) / PLAN.felt.depth] as const })
   for (let i = 1; i < xs.length; i++) {
     for (let j = 1; j < zs.length; j++) {
       builder.face([vertex(xs[i - 1]!, zs[j - 1]!), vertex(xs[i]!, zs[j - 1]!), vertex(xs[i]!, zs[j]!), vertex(xs[i - 1]!, zs[j]!)])
@@ -98,15 +115,16 @@ function triangle(builder: MeshBuilder, slot: number, inset: number, top: number
   const tip = side * (halfDepth - pointLength + inset * 6)
   const half = 0.47 - inset
   const uv = (px: number, pz: number) => [pz / GRAIN.along + slot * 0.37, px / GRAIN.across + slot * 0.21] as const
+  const plan = (px: number, pz: number) => [(px - x) / PLAN.point.width + 0.5, (halfDepth - side * pz) / PLAN.point.length] as const
   const outline = [[x - half, base], [x + half, base], [x, tip]] as const
-  builder.face(outline.map(([px, pz]) => ({ at: [px, top, pz], normal: up, uv: uv(px, pz) })))
+  builder.face(outline.map(([px, pz]) => ({ at: [px, top, pz], normal: up, uv: uv(px, pz), plan: plan(px, pz) })))
   outline.forEach(([ax, az], i) => {
     const [bx, bz] = outline[(i + 1) % 3]!
     const length = Math.hypot(bx - ax, bz - az)
     const middle = [x, (2 * base + tip) / 3] as const
     const flip = (bz - az) * (ax - middle[0]) - (bx - ax) * (az - middle[1]) < 0 ? -1 : 1
     const normal = [flip * (bz - az) / length, 0, -flip * (bx - ax) / length] as const
-    builder.face([[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]].map(at => ({ at: at as [number, number, number], normal, uv: uv(at[0]!, at[2]!) })))
+    builder.face([[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]].map(at => ({ at: at as [number, number, number], normal, uv: uv(at[0]!, at[2]!), plan: plan(at[0]!, at[2]!) })))
   })
 }
 
@@ -168,7 +186,8 @@ export function buildTable(): TableParts {
     felt(parts.felt, rect)
   })
   // İki oyuncunun cebini ayıran alçak bölme.
-  parts.walnut.add(new RoundedBoxGeometry(trayEnd - trayStart, 0.3, 0.2, 2, 0.05), place((trayStart + trayEnd) / 2, 0.14, 0))
+  const pocket = (trayStart + trayEnd) / 2
+  parts.walnut.add(new RoundedBoxGeometry(trayEnd - trayStart, 0.3, 0.2, 2, 0.05), place(pocket, 0.14, 0), undefined, (x, _, z) => [(x - pocket) / PLAN.rim.along + 0.5, z / PLAN.rim.across + 0.5])
   for (let slot = 1; slot <= 24; slot++) {
     triangle(parts.brass, slot, 0, inlay * 0.55)
     triangle(slot % 2 === 1 ? parts.red : parts.light, slot, 0.035, inlay)

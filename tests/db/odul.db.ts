@@ -151,7 +151,7 @@ describe('maç kazancı', () => {
 })
 
 describe('dükkân', () => {
-  const look = async ({ userId }: Person) => (await db.app.select({ avatar: profiles.avatarId, frame: profiles.frameId, effect: profiles.effectId, checkers: profiles.checkersId, dice: profiles.diceId }).from(profiles).where(eq(profiles.userId, userId)))[0]
+  const look = async ({ userId }: Person) => (await db.app.select({ avatar: profiles.avatarId, frame: profiles.frameId, effect: profiles.effectId, checkers: profiles.checkersId, dice: profiles.diceId, board: profiles.boardId }).from(profiles).where(eq(profiles.userId, userId)))[0]
 
   test('alınan ürün altını düşer, takılır ve ikinci istekte yeniden ödenmez', async () => {
     await ali.give(1000)
@@ -163,12 +163,13 @@ describe('dükkân', () => {
     expect((await view(vera)).players.A).toEqual({ name: ali.name, avatar: 'ejder', frame: 'cerceve-neon', effect: null, ...plainSets })
   })
 
-  test('pul takımı ve zar maçta rakibe de görünür, geçmişte ve sıralamada taşınmaz', async () => {
-    await ali.give(1000, 10)
+  test('pul takımı, zar ve tahta maçta rakibe de görünür, geçmişte ve sıralamada taşınmaz', async () => {
+    await ali.give(1200, 10)
     await ali.call(postItem, { urun: 'pul-lale' })
-    expect((await ali.call(postItem, { urun: 'zar-neon' })).body.look).toMatchObject({ checkers: 'pul-lale', dice: 'zar-neon' })
+    await ali.call(postItem, { urun: 'zar-neon' })
+    expect((await ali.call(postItem, { urun: 'tahta-gul' })).body.look).toMatchObject({ checkers: 'pul-lale', dice: 'zar-neon', board: 'tahta-gul' })
     const { players } = await view(vera)
-    expect([players.A, players.B]).toMatchObject([{ checkers: 'pul-lale', dice: 'zar-neon' }, plainSets])
+    expect([players.A, players.B]).toMatchObject([{ checkers: 'pul-lale', dice: 'zar-neon', board: 'tahta-gul' }, plainSets])
     await playThenResign(2)
     const { body } = await vera.call(getHistory)
     expect((body as unknown as { matches: { rival: object }[] }).matches[0]!.rival).toEqual({ name: ali.name, avatar: 'tilki', frame: null, effect: null })
@@ -198,11 +199,12 @@ describe('dükkân', () => {
     await ali.call(postItem, { urun: 'pul-gul' })
     const wear = (yer: string, urun: string) => ali.call(putLook, { yer, urun }, { method: 'PUT' })
     // Bir yeri boşaltmak öbürlerine dokunmaz.
-    expect((await wear('effect', '')).body.look).toEqual({ avatar: 'tilki', frame: null, effect: null, checkers: 'pul-gul', dice: null })
+    expect((await wear('effect', '')).body.look).toEqual({ avatar: 'tilki', frame: null, effect: null, checkers: 'pul-gul', dice: null, board: null })
     expect((await wear('effect', 'isim-mavi')).body.look?.effect).toBe('isim-mavi')
     expect((await wear('checkers', '')).body.look).toMatchObject({ effect: 'isim-mavi', checkers: null })
     expect(await wear('frame', 'cerceve-buz')).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
     expect(await wear('dice', 'zar-buz')).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
+    expect(await wear('board', 'tahta-gul')).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
     for (const [yer, urun] of [['frame', 'isim-mavi'], ['avatar', 'ejder'], ['checkers', 'cay'], ['constructor', '']] as const) expect((await wear(yer, urun)).status).toBe(400)
     await expect(writeProfile(db.app, ali.userId, { ad: ali.name, avatar: 'ejder', dil: 'tr' })).rejects.toMatchObject({ key: 'urunSeninDegil' })
     // Sunucu denetimi atlansa da kısıt tutar.
@@ -210,6 +212,7 @@ describe('dükkân', () => {
     expect(await rejection(db.app.update(profiles).set({ frameId: 'isim-mavi' as 'cerceve-buz' }).where(eq(profiles.userId, ali.userId)))).toBe('23514 profiles_frame_id_check')
     expect(await rejection(db.app.update(profiles).set({ checkersId: 'pul-neon' }).where(eq(profiles.userId, ali.userId)))).toBe('23503 profiles_checkers_fkey')
     expect(await rejection(db.app.update(profiles).set({ diceId: 'zar-buz' }).where(eq(profiles.userId, ali.userId)))).toBe('23503 profiles_dice_fkey')
+    expect(await rejection(db.app.update(profiles).set({ boardId: 'tahta-gul' }).where(eq(profiles.userId, ali.userId)))).toBe('23503 profiles_board_fkey')
   })
 
   test('bilinmeyen ürün, istemci fiyatı ve yabancı kök reddedilir', async () => {

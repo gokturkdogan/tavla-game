@@ -7,7 +7,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>
 /** Yalnız geliştirmede açılan, aynı cihazda iki kişilik el. Örnek: /onizleme/oyun?sahne=kirik&zar=31,66&bakis=sira&gecikme=800&pul=pul-neon */
 export default async function LocalMatchPage({ searchParams }: { searchParams: Search }) {
   const { sahne, zar, bakis, gecikme, pul } = await searchParams
-  const worn = { frame: null, effect: null, checkers: pul as CheckerSetId, dice: null }
+  const worn = { frame: null, effect: null, checkers: pul as CheckerSetId, dice: null, board: null }
   return (
     <LocalMatch
       start={sceneState(String(sahne ?? 'acilis'))}

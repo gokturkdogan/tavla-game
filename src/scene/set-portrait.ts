@@ -1,12 +1,14 @@
 import { InstancedMesh, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from 'three'
 import { colors } from '@/game'
-import type { CheckerSetId, DiceSetId } from '@/shop'
+import type { BoardSetId, CheckerSetId, DiceSetId } from '@/shop'
+import { specialBoard } from './board-look'
 import { checkerLook } from './checker-look'
 import { faceUp, DIE_SIZE } from './dice-motion'
 import { dieLook } from './die-look'
-import { CHECKER } from './layout'
+import { CHECKER, outer, TABLE } from './layout'
 import type { Studio } from './studio'
-import { pearlTexture } from './textures'
+import { buildTable, type TableParts } from './table'
+import { feltTextures, pearlTexture } from './textures'
 
 const { radius: R, height: H } = CHECKER
 
@@ -42,4 +44,21 @@ export function drawDice(studio: Studio, canvas: HTMLCanvasElement, id: DiceSetI
   })
   studio.shoot(canvas, { objects, look: DIE_SIZE / 2 - 0.04, eye: [0, 8.4, 9.4], zoom: 2.24, shades: [[-0.43, 0.1, 1.5, 1.5], [0.43, -0.1, 1.5, 1.5]] })
   for (const look of looks) look.dispose()
+}
+
+/** Tahtanın küçük resmi: boş masa, oyundaki çapraz bakışla. */
+export function drawBoard(studio: Studio, canvas: HTMLCanvasElement, id: BoardSetId) {
+  const { anisotropy, environment } = studio
+  const cloth = feltTextures(anisotropy)
+  const board = specialBoard(id, { cloth, environment, anisotropy })
+  const objects = (Object.entries(buildTable()) as [keyof TableParts, TableParts[keyof TableParts]][]).map(([name, geometry]) => {
+    const mesh = new Mesh(geometry, board.materials[name])
+    mesh.position.set(-(outer.left + outer.right) / 2, -TABLE.bottom, 0)
+    mesh.castShadow = name === 'walnut'
+    mesh.receiveShadow = true
+    return mesh
+  })
+  studio.shoot(canvas, { objects, look: -0.4, eye: [6.4, 38, 25], zoom: 0.83, shades: [[0, 0.3, 21, 17.5]], reach: 11 })
+  for (const { geometry } of objects) geometry.dispose()
+  for (const resource of [board, cloth.color, cloth.normal]) resource.dispose()
 }

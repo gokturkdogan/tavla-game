@@ -4,7 +4,7 @@ import type { MatchEvent, MatchNews, MatchView, Rematch, Standings } from '@/pla
 import { expectFits, phoneSizes, screenSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
-const plain = { frame: null, effect: null, checkers: null, dice: null } as const
+const plain = { frame: null, effect: null, checkers: null, dice: null, board: null } as const
 const players = { A: { name: 'Işıl', avatar: 'tilki', ...plain }, B: { name: 'Kaptan', avatar: 'kaptan', ...plain } } as const
 const mine: MatchView = {
   id: 'onizleme', revision: 4, seat: 'A', players, ending: null, remainingMs: 60_000,

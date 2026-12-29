@@ -70,6 +70,17 @@ export function glideCamera(camera: PerspectiveCamera, frame: Frame, view: View,
     })
 }
 
+/** Dükkân kutusundaki bakış: alçak bir köşeden masanın çevresini dolanıp yükselir, `progress` 1 iken oyundaki çapraz bakışa oturur. */
+export function circleCamera(camera: PerspectiveCamera, width: number, height: number, progress: number): void {
+  const pad = width * 0.03
+  const frame = { width, height, insets: { top: pad, right: pad, bottom: pad, left: pad } }
+  const goal = anglesOf(frame, 'capraz')
+  placeCamera(camera, frame, { azimuth: MathUtils.lerp(-52, goal.azimuth, progress), elevation: MathUtils.lerp(24, goal.elevation, progress) }, [])
+  // Alçak bakışta keçe uzağa kadar görünür, kesilmez.
+  camera.far = 200
+  camera.updateProjectionMatrix()
+}
+
 /** Bakış ekseninin canvas'taki pikseli ve piksel başına eğim. */
 type Lens = { slope: number; x: number; y: number }
 const lensOf = ({ width, height }: Pick<Frame, 'width' | 'height'>): Lens =>

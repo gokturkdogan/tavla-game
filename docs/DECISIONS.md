@@ -110,9 +110,10 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - İkram rakibe de gönderilebilir. Altını gönderen öder, ikram rakibin önüne iner ve aynı yer kuralına uyar. Menüdeki işaret kutusu her siparişten sonra kapanır. İstemci yeni ikramı masadaki sayıdan değil sipariş sırasından (`ordersOf`) anlar.
 - İkramlar ekrana göre tahtanın önüne ve arkasına veya soluna dizilir. Kadraj ikramları da içine alır. Azaltılmış harekette düşmeden belirir, kazanç yalnız yazıyla bildirilir.
 - Pul ve zar takımı iki rengi birlikte getirir, oyuncu hangi renge düşerse masada o görünür. Takımı iki oyuncu da görür. Açık ve koyu taraf her takımda ayrılır, zar beneği iki renkte de okunur, bunu test korur.
-- Zar izi süstür: zarın önceden bilinen yolundan hesaplanır, durum biriktirmez, atışı geciktirmez ve azaltılmış harekette çizilmez. Dükkândaki canlı atış aynı sahne kodudur, sonucu sabit listeden gelir.
+- Zar izi süstür: zarın önceden bilinen yolundan hesaplanır, durum biriktirmez, atışı geciktirmez ve azaltılmış harekette çizilmez. Dükkândaki canlı atış ve canlı pul hamleleri aynı sahne kodudur, sonucu ve yolu sabit listeden gelir.
 - Pul izi de süstür: takımı olan taraf için uçuşun bilinen yolundan, sürüklerken parmağın son yolundan çizilir. Pulun hızını ve hamle sırasını değiştirmez, sönünce çizim durur, azaltılmış harekette çizilmez. Işık yalnız renge eklenir, tuvalin saydamlığına dokunmaz.
-- Dükkân listesinde yalnız resim durur, canlı çizim yalnız açık zar kutusundadır. Tarayıcının sınırlı 3D bağlamı böylece masaya kalır.
+- Tahta takımı çerçeveyi, zemini ve haneleri değiştirir, ölçü ve oyun aynı kalır. Masada tek tahta çizilir: yalnız bir tarafın özel tahtası varsa iki oyuncu da onu görür, ikisinin de varsa herkes kendininkini, hiçbirinin yoksa varsayılanı görür (`boardSeenBy`, `src/shop.ts`). Haneler ve 8 pul takımı her tahtada parlaklıkla ayrılır, bunu test korur.
+- Dükkân listesinde yalnız resim durur, canlı çizim yalnız açık zar, pul veya tahta kutusundadır. Tahta kutusu oyuncunun kendi pullarıyla bir kez döner ve durur. Tarayıcının sınırlı 3D bağlamı böylece masaya kalır.
 - Çerçeve ve isim efekti CSS'tir, şekilli çerçevenin çizimi `public/frames/` içindedir, kimlikleri yerel katalogdadır. Hareket `prefers-reduced-motion` ile durur, ad her efektte düz yazı olarak okunur.
 
 ## PWA ve telefon

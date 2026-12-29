@@ -6,7 +6,7 @@ import sharp from 'sharp'
 import { avatarIds, avatarSrc, freeAvatarIds, specialAvatarIds, stillAvatarSrc } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
-import { checkerSetIds, diceSetIds, effectIds, frameIds } from '../src/shop.ts'
+import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds } from '../src/shop.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
 import { cerceveKimlikleri } from './marka/cerceveler.mjs'
 import { masaGorseli } from './marka/masa.mjs'
@@ -119,9 +119,9 @@ test('CSS marka renkleri tek kaynakla aynı', () => {
   }
 })
 
-test('her pul ve zar takımının saydam ve hafif bir dükkân görseli var', async () => {
+test('her pul, zar ve tahta takımının saydam ve hafif bir dükkân görseli var', async () => {
   const { klasor, width, height } = takimGorseli
-  const dosyalar = [...checkerSetIds, ...diceSetIds].map(id => id + '.webp')
+  const dosyalar = [...checkerSetIds, ...diceSetIds, ...boardSetIds].map(id => id + '.webp')
   assert.deepEqual(sirala(readdirSync(new URL('../' + klasor, import.meta.url))), sirala(dosyalar))
   for (const dosya of dosyalar) {
     const veri = oku(klasor + '/' + dosya)
