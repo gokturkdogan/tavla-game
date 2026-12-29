@@ -1,7 +1,8 @@
 // Veritabanı isteyen komutlar. Her koşu kendi veritabanını açar ve siler, var olana dokunmaz.
-// Kullanım: node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | olcum | dev
+// Kullanım: node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | olcum | tanitim | dev
 // yerel · Docker'da geçici PostgreSQL ile vitest. neon · Aynı testler, TEST_DATABASE_URL üzerinde.
 // e2e · Üretim derlemesi ve geçici veritabanı ile Playwright. olcum · Aynı ortamda aktarım, kare ve gecikme sayıları.
+// tanitim · Aynı ortamda README'nin hareketli görselleri, docs/media/ altına.
 // dev · Geçici veritabanı ile next dev.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -17,12 +18,13 @@ const jobs: Record<string, () => Promise<number>> = {
   // Testler maçı sunucu işleviyle açar, bu yüzden Playwright süreci de sunucu koşuluyla çalışır.
   e2e: () => playwright('playwright.db.config.ts'),
   olcum: () => playwright('playwright.olcum.config.ts'),
+  tanitim: () => playwright('playwright.tanitim.config.ts'),
   dev: async () => run('next', ['dev', ...rest], await appEnv()),
 }
 
 const job = target && Object.hasOwn(jobs, target) ? jobs[target] : undefined
 if (!job) {
-  console.error('Kullanım · node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | olcum | dev')
+  console.error('Kullanım · node --conditions=react-server scripts/db/test.ts yerel | neon | e2e | olcum | tanitim | dev')
   process.exit(2)
 }
 try {

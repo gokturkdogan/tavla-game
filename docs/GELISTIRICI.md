@@ -1,0 +1,91 @@
+# Tavla · Geliştirici rehberi
+
+Projeyi tanımak isteyen için [README](../README.md). Bu belge kurulum, komutlar ve faz akışı içindir.
+
+Türkçe ve Rusça, mobil öncelikli tavla PWA'sı. Claude Code ile 16 fazda geliştirilir. Güncel ilerleme [STATE](STATE.md) kaydındadır.
+
+## İlk kullanacağın komut
+
+1. ZIP'in içeriğini boş Git reponun köküne aç. `CLAUDE.md` ve `package.json` doğrudan kökte, `.claude/` onların yanında olmalı. macOS Finder'da gizli dosyaları görmek için ⌘ + Shift + . kullanabilirsin. Boş repodaki `.git/` klasörünü koru.
+2. Repo kökünü Claude Code'da yeni oturum olarak aç. İlk kurulum denetimi için **`/tavla-faz 01`** yaz. Bu aşamada Node.js 22+ yeterli. Oturumda tüm fazları ekleme.
+3. Sonucu incele. Uygulama iskeleti için yeni oturumda `/tavla-faz 02` yaz. Bir seferde bir numara ilerle. İlk çalışır iki kişilik yerel el 06'da, çevrimiçi ekran 13'te, yayın 16'da.
+4. Uzun süren işin ortasında `/tavla-devir` ile durumu kaydet. Yeni oturumda yarım kalan aynı fazı çağır. Tamamlanmış fazın kabulünü kontrol etmek için örneğin `/tavla-kontrol 06` yaz.
+
+Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kökten yeniden aç. Gerekirse şu kısa talimatı kullan. Sayıyı istediğin faza göre değiştir.
+
+> CLAUDE.md kurallarına uy. docs/STATE.md dosyasını oku ve node scripts/faz.mjs 01 çalıştır. Sadece çıkan fazı uygula, doğrula, durumu güncelle ve dur.
+
+## Faz dizini
+
+| Komut | Çıktı |
+| --- | --- |
+| [01](phases/01.md) | Repo, ayarlar ve Claude Code doğrulaması |
+| [02](phases/02.md) | Next.js, TypeScript, pnpm ve test altyapısı |
+| [03](phases/03.md) | Logo, favicon, tasarım, TR/RU ve 16 avatar |
+| [04](phases/04.md) | Saf kurallar ve test pozisyonları |
+| [05](phases/05.md) | Çapraz Three.js kamera, tahta, malzeme ve ışık |
+| [06](phases/06.md) | Telefonda oynanabilir yerel el, dokunma ve zar |
+| [07](phases/07.md) | Özgün sesler ve sahne geçişleri |
+| [08](phases/08.md) | Mevcut Neon, Drizzle ve şema |
+| [09](phases/09.md) | Şifresiz e-posta üyeliği, takma ad ve avatar |
+| [10](phases/10.md) | Sunucu kontrollü zar, hamle ve süre |
+| [11](phases/11.md) | Hızlı eşleşme, davet ve rövanş |
+| [12](phases/12.md) | Eşitleme ve bağlantı kurtarma |
+| [13](phases/13.md) | İki cihazda tam maç ve sonuç ekranı |
+| [14](phases/14.md) | PWA kurulumu, önbellek ve telefon uyumu |
+| [15](phases/15.md) | Görsel kalite, performans ve uçtan uca test |
+| [16](phases/16.md) | Tavla adı ve harfsiz logo, üretim doğrulaması, tanıtım README'si |
+
+## Bağlam ve token kullanımı
+
+- Kısa `CLAUDE.md` yüklenir. Fazların, kararların ve README'nin tamamı otomatik içe aktarılmaz. İlerleme için [STATE](STATE.md), ürün varsayımları için [DECISIONS](DECISIONS.md) kullanılır.
+- Altı `paths` kuralı ilgili dosyalarla çalışırken devreye girer. Üç manuel skill çağrılana kadar görev metnini bağlama eklemez. Aynı talimatları her oturumda yeniden yapıştırman gerekmez.
+- Proje ayarları otomatik belleği ve hazır Git bağlamını bu repoda kapatır. Bu nedenle kısa Git durumu gerektiğinde alınır. Başarılı uzun kabuk çıktılarında desteklenen sürümler için 6.000 karakter sınırı seçildi. Ayar eski sürümde tanınmıyorsa 01'de uyarlanır. Hatalarda yalnız ilgili satırları incele.
+- Bu repoda claude.ai bağlayıcıları, ilgisiz skill'ler ve kullanılmayan araçlar kapalıdır. Bir bağlayıcı gerekirse `.claude/settings.json` içindeki `disableClaudeAiConnectors` alanını kaldır. Bağlam 200.000 token'a yaklaşınca otomatik özetlenir.
+- `/tavla-faz` durum, kısa Git özeti ve faz metnini tek adımda getirir. Ekran görüntülerini `gorsel-kontrol` ajanı ayrı bağlamda inceler. Faz sonunda commit önerilir, onayın olmadan atılmaz.
+- Bağlam büyüdüğünde görevi devret ve yeni oturum aç. Gerçek kullanımı Claude Code'da `/context` ve `/usage` ile izle. Karakter sayısı token sayısı değildir. Model ve global kullanıcı ayarları değiştirilmez.
+
+## Neon ve diğer servisler
+
+01–07 için hiçbir bağlantı bilgisi gerekmez. Paylaşılmış eski parolayı [Neon'da yenile](https://neon.com/docs/security/security-overview). Yeni değerleri sohbete veya takip edilen dosyalara yazma. 08'de `.env.example` dosyasının yerel kopyasını `.env.local` olarak oluştur. Vercel'de ilgili ortamların gizli değişkenlerini ayrıca tanımla.
+
+| Değişken | Kullanım |
+| --- | --- |
+| `DATABASE_URL` | Neon Connect ekranındaki havuzlu çalışma URI'si |
+| `PREVIEW_DATABASE_URL` | Yalnız Vercel Preview. Ayrı Neon dalının havuzlu URI'si |
+| `DATABASE_URL_DIRECT` | Havuz kapalıyken alınan doğrudan URI, yalnız migration işinde |
+| `TEST_DATABASE_URL` | Teste ayrılmış bağımsız veritabanı |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | 09'da güvenli oturum sırrı ve uygulama adresi |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | 09'da kodları gönderen Gmail hesabı ve uygulama şifresi |
+| `ABLY_API_KEY` | 12'de isteğe bağlı bildirim sağlayıcısı. Boşsa HTTP ile sürüm sorgulanır. Kurulum `docs/CANLI.md` |
+
+DB alanlarına yalnız bağlantı URI'si girilir. `psql` komutunu ve etrafındaki kabuk tırnaklarını ekleme. Bu paketi açmak veya repo testlerini çalıştırmak dış servise bağlanmaz.
+
+## Yerel komutlar
+
+pnpm 10 kurulu olsun. İlk kurulumda pnpm, projeye özel Node 26 LTS sürümünü kendisi indirir. Makinedeki varsayılan Node değişmez. Sır veya hesap gerekmez.
+
+```sh
+pnpm install
+pnpm exec playwright install chromium webkit   # yalnız ilk E2E öncesi
+pnpm dev                                       # http://localhost:3000
+```
+
+| Komut | İş |
+| --- | --- |
+| `pnpm check` | Repo denetimi, betik testleri, lint, tür ve birim testleri |
+| `pnpm lint` · `pnpm typecheck` · `pnpm test` | Tek tek kalite kontrolleri |
+| `pnpm build` · `pnpm start` | Üretim derlemesi ve yerelde sunma |
+| `pnpm test:e2e` | Üretim derlemesiyle mobil Chromium ve WebKit. Tek tarayıcı için `--project=mobil-chromium` |
+| `pnpm olcum` | Aktarım, kare süresi ve gecikme sayıları. Docker ister, iki dakika sürer. [Kalite kaydı](QA.md) |
+| `pnpm test:repo` · `pnpm repo:check` | Betik ve marka varlığı testleri, depo düzeni |
+| `pnpm tanitim` | README'deki hareketli görselleri üretim derlemesinden çeker. Docker ister, bir dakika sürer. `CI=1` derlemeyi atlar |
+| `pnpm marka` | Simge, amblem, avatar ve README afişini ana çizimden yeniden üretir. [Kaynak ve lisanslar](VARLIKLAR.md) |
+| `pnpm shots` | Ekranları boyut ve dile göre tek karede toplar. Örnek: `pnpm shots --yol /onizleme/marka --boyut 390x844 --dil ru --ad marka --tam`. İki oyuncunun aynı andaki ekranı için `--cift`, yollar dillerle sırayla eşlenir |
+| `pnpm phase 03` | Tek fazın metni |
+
+Telefona kurulum, çevrimdışı ekran, sürüm yenileme ve gerçek telefonda bakılacaklar [PWA](PWA.md) belgesindedir.
+
+Kalite komutları `scripts/ozet.mjs` üzerinden çalışır. Başarıda kısa özet, hatada ilk anlamlı bölüm görünür. Tüm çıktı `.artifacts/log/` altında, E2E raporu `.artifacts/playwright-report/` altındadır.
+
+`node scripts/repo-check.mjs` ve `node scripts/faz.mjs 01` paket kurmadan da çalışır.

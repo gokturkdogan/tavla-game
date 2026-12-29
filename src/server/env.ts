@@ -2,10 +2,10 @@ import 'server-only'
 import type { ClientConfig } from 'pg'
 
 /**
- * `DATABASE_URL` havuzlu çalışma bağlantısıdır. `DATABASE_URL_DIRECT` yalnız migration ve yönetim,
+ * `DATABASE_URL` havuzlu çalışma bağlantısıdır, Vercel Preview onun yerine `PREVIEW_DATABASE_URL` okur. `DATABASE_URL_DIRECT` yalnız migration ve yönetim,
  * `TEST_DATABASE_URL` yalnız bağımsız test içindir. Son ikisini uygulama kodu okumaz, `scripts/db` okur.
  */
-export type ConnectionName = 'DATABASE_URL' | 'DATABASE_URL_DIRECT' | 'TEST_DATABASE_URL'
+export type ConnectionName = 'DATABASE_URL' | 'PREVIEW_DATABASE_URL' | 'DATABASE_URL_DIRECT' | 'TEST_DATABASE_URL'
 
 export type Connection = Required<Pick<ClientConfig, 'host' | 'port' | 'user' | 'password' | 'database'>> &
   Pick<ClientConfig, 'ssl' | 'enableChannelBinding'>
@@ -39,8 +39,9 @@ export function readConnection(name: ConnectionName, env: Readonly<Record<string
   if (!SAFE_SSL_MODES.has(url.searchParams.get('sslmode'))) throw new EnvError(name, 'sslmode TLS doğrulamasını kapatamaz')
   if (NEON.test(url.hostname)) {
     const pooled = POOLER.test(url.hostname)
-    if (name === 'DATABASE_URL' && !pooled) throw new EnvError(name, 'havuzlu (-pooler) adres olmalı')
-    if (name !== 'DATABASE_URL' && pooled) throw new EnvError(name, 'doğrudan adres olmalı, -pooler içeremez')
+    const runtime = name === 'DATABASE_URL' || name === 'PREVIEW_DATABASE_URL'
+    if (runtime && !pooled) throw new EnvError(name, 'havuzlu (-pooler) adres olmalı')
+    if (!runtime && pooled) throw new EnvError(name, 'doğrudan adres olmalı, -pooler içeremez')
   }
   return {
     ...target,
@@ -49,6 +50,17 @@ export function readConnection(name: ConnectionName, env: Readonly<Record<string
     // Sunucu destekliyorsa SCRAM-SHA-256-PLUS seçilir. Desteği gizleyen bir aracıyı SCRAM'in kendisi yakalar.
     enableChannelBinding: url.searchParams.get('channel_binding') !== 'disable',
   }
+}
+
+/**
+ * Uygulamanın çalışma bağlantısı. Preview canlı veritabanını hiçbir koşulda açmaz: `DATABASE_URL` yanlışlıkla
+ * bütün ortamlara girilmişse yok sayılır, iki anahtar aynı yeri gösteriyorsa bağlantı kurulmaz.
+ */
+export function readRuntimeConnection(env: Readonly<Record<string, string | undefined>> = process.env): Connection {
+  if (env.VERCEL_ENV !== 'preview') return readConnection('DATABASE_URL', env)
+  const preview = readConnection('PREVIEW_DATABASE_URL', env)
+  if (env.DATABASE_URL?.trim() && sameTarget(preview, readConnection('DATABASE_URL', env))) throw new EnvError('PREVIEW_DATABASE_URL', 'canlı veritabanını gösteriyor')
+  return preview
 }
 
 /** İki bağlantı aynı veritabanına mı gidiyor? Neon'da havuzlu ve doğrudan adres yalnız `-pooler` ile ayrılır. */

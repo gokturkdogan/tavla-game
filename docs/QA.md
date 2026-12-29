@@ -42,7 +42,10 @@ Yavaş cihazda çözünürlük ve gölge, hareket bitince ölçülen kare süres
 | --- | --- |
 | Orta sınıf fiziksel telefonda 30 FPS | Ölçülmedi, telefon yok |
 | Gerçek iOS Safari ve Android Chrome | Denenmedi, telefon yok |
-| Aynı bölgede p50/p95 güncelleme gecikmesi | Ölçülmedi, Vercel yayını ve Neon ile gerçek maç gerekir |
+| Aynı bölgede p50/p95 güncelleme gecikmesi | Ölçülmedi, canlı adres ve iki gerçek hesap gerekir. Bölgeler eşlendi: Neon `eu-central-1`, fonksiyon `fra1` |
+| Tavla adı ve harfsiz logo | Geçti. Metinler testle, amblem 16–512 pikselde ayrı görsel denetimle |
+| Preview'ın canlı veritabanından ayrılması | Geçti (yerel). `PREVIEW_DATABASE_URL` yokken giriş 503, logda yalnız anahtar adı |
+| Canlı sitede iki cihazla maç | Denenmedi, adres verilmedi |
 | Gerçek Ably ve gerçek kod e-postası | Denenmedi, hesap ve gönderim gerekir |
 | Neon'da yedekten dönüş | Denenmedi, yalnız yerel sunucuda yapıldı |
 | `repo:check` ve bir `test:repo` testi | Başarısız, `.claude/settings.json` içinde `.env` okuma yasağı yok. CI bu yüzden geçmez |

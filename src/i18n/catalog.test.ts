@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { avatarNames } from './avatar-names'
 import { defineCatalog, format, formatDate, type Catalog, type Message } from './catalog'
 import { locales, type Locale } from './locale'
+import { ortak } from './messages/ortak'
 
 const files = readdirSync(new URL('./messages/', import.meta.url)).map(file => file.replace(/\.ts$/, ''))
 const catalogs = await Promise.all(files.map(async file => {
@@ -36,6 +37,11 @@ describe('kataloglar', () => {
   it('iki dilde aynı anahtar, alan ve çoğul biçimlerini taşır', () => {
     expect(files).toEqual(['davet', 'eposta', 'gecmis', 'giris', 'hata', 'kurallar', 'lobi', 'mac', 'ortak', 'profil', 'pwa', 'sayfa'])
     expect(all.flatMap(([name, catalog]) => mismatches(name, catalog))).toEqual([])
+  })
+
+  it('oyunun adı iki dilde Tavla, eski ad hiçbir metinde yok', () => {
+    expect(locales.map(locale => ortak[locale].baslik)).toEqual(['Tavla', 'Tavla · Короткие нарды'])
+    expect(locales.flatMap(locale => texts(locale).filter(({ text }) => /sedef|седеф/i.test(text)).map(({ where }) => where))).toEqual([])
   })
 
   it('denetim eksik, fazla ve uyumsuz anahtarı yakalar', () => {

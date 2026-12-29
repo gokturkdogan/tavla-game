@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { databaseErrorOf } from '@/server/db/errors'
-import { readConnection, sameTarget, type ConnectionName } from '@/server/env'
+import { readConnection, readRuntimeConnection, sameTarget, type ConnectionName } from '@/server/env'
 
 const SECRET = 'cok-gizli-parola'
 const HOST = 'ep-ornek-123456'
@@ -19,6 +19,14 @@ describe('ortam doğrulaması', () => {
   test('sslmode yazılmasa da uzak sunucuda sertifika doğrulanır, yerelde TLS aranmaz', () => {
     expect(read('DATABASE_URL_DIRECT', `postgres://rol:${SECRET}@db.example.com/veri`).ssl).toEqual({ rejectUnauthorized: true })
     expect(read('TEST_DATABASE_URL', `postgres://rol:${SECRET}@127.0.0.1:5433/veri`)).toMatchObject({ ssl: false, port: 5433 })
+  })
+
+  test('Vercel Preview canlı veritabanını hiçbir ayarla açmaz', () => {
+    const own = pooled.replace(HOST, 'ep-onizleme-111')
+    expect(readRuntimeConnection({ VERCEL_ENV: 'production', DATABASE_URL: pooled, PREVIEW_DATABASE_URL: own }).host).toContain(HOST)
+    expect(readRuntimeConnection({ VERCEL_ENV: 'preview', DATABASE_URL: pooled, PREVIEW_DATABASE_URL: own }).host).toContain('ep-onizleme-111')
+    expect(() => readRuntimeConnection({ VERCEL_ENV: 'preview', DATABASE_URL: pooled })).toThrow('PREVIEW_DATABASE_URL · tanımlı değil')
+    expect(() => readRuntimeConnection({ VERCEL_ENV: 'preview', DATABASE_URL: pooled, PREVIEW_DATABASE_URL: pooled })).toThrow('PREVIEW_DATABASE_URL · canlı veritabanını gösteriyor')
   })
 
   test('kaçışlı kullanıcı ve parola çözülür', () => {

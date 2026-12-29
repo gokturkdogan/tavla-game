@@ -1,87 +1,211 @@
-# Sedef · 3D tavla
+<p align="center">
+  <img src="docs/media/banner.svg" alt="Tavla: 3D backgammon for two phones, in Turkish and Russian. Two dice roll in, a checker moves and hits a blot" width="100%">
+</p>
 
-Türkçe ve Rusça, mobil öncelikli tavla PWA'sı. Claude Code ile 16 fazda geliştirilir. Güncel ilerleme [STATE](docs/STATE.md) kaydındadır.
+<p align="center">
+  <img alt="Next.js 16.5" src="https://img.shields.io/badge/Next.js-16.5-000000?style=for-the-badge&logo=nextdotjs&logoColor=white">
+  <img alt="React 19.3" src="https://img.shields.io/badge/React-19.3-149ECA?style=for-the-badge&logo=react&logoColor=white">
+  <img alt="Three.js r188" src="https://img.shields.io/badge/Three.js-r188-000000?style=for-the-badge&logo=threedotjs&logoColor=white">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
+  <img alt="Neon Postgres" src="https://img.shields.io/badge/Neon-Postgres%2018-00E599?style=for-the-badge&logo=postgresql&logoColor=white">
+  <img alt="Vercel" src="https://img.shields.io/badge/Vercel-fra1-000000?style=for-the-badge&logo=vercel&logoColor=white">
+  <br>
+  <img alt="Installable PWA" src="https://img.shields.io/badge/PWA-installable-CAA76A?style=for-the-badge">
+  <img alt="Languages: Turkish and Russian" src="https://img.shields.io/badge/languages-TR%20%C2%B7%20RU-A65038?style=for-the-badge">
+  <a href="#-built-with-claude"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?style=for-the-badge&logo=claude&logoColor=white"></a>
+</p>
 
-## İlk kullanacağın komut
+<p align="center">
+  <b>One walnut board. Two phones. No app store.</b><br>
+  Tavla is the backgammon played in Turkish coffee houses, rebuilt as a real 3D table in the browser.<br>
+  Sign in with an e-mail code, send a friend a link, roll.
+</p>
 
-1. ZIP'in içeriğini boş Git reponun köküne aç. `CLAUDE.md` ve `package.json` doğrudan kökte, `.claude/` onların yanında olmalı. macOS Finder'da gizli dosyaları görmek için ⌘ + Shift + . kullanabilirsin. Boş repodaki `.git/` klasörünü koru.
-2. Repo kökünü Claude Code'da yeni oturum olarak aç. İlk kurulum denetimi için **`/tavla-faz 01`** yaz. Bu aşamada Node.js 22+ yeterli. Oturumda tüm fazları ekleme.
-3. Sonucu incele. Uygulama iskeleti için yeni oturumda `/tavla-faz 02` yaz. Bir seferde bir numara ilerle. İlk çalışır iki kişilik yerel el 06'da, çevrimiçi ekran 13'te, yayın 16'da.
-4. Uzun süren işin ortasında `/tavla-devir` ile durumu kaydet. Yeni oturumda yarım kalan aynı fazı çağır. Tamamlanmış fazın kabulünü kontrol etmek için örneğin `/tavla-kontrol 06` yaz.
+---
 
-Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kökten yeniden aç. Gerekirse şu kısa talimatı kullan. Sayıyı istediğin faza göre değiştir.
+## 🎲 One match, two phones
 
-> CLAUDE.md kurallarına uy. docs/STATE.md dosyasını oku ve node scripts/faz.mjs 01 çalıştır. Sadece çıkan fazı uygula, doğrula, durumu güncelle ve dur.
+<table>
+<tr>
+<td width="480" valign="top" align="center">
+  <img src="docs/media/two-phones.webp" alt="The same match on two phones. Ali plays in Turkish, Vera sees the move arrive on her Russian screen, rolls and answers" width="460">
+  <br><sub>Two separate sessions on the production build, in real time</sub>
+</td>
+<td valign="top">
 
-## Faz dizini
+**What you are looking at**
 
-| Komut | Çıktı |
-| --- | --- |
-| [01](docs/phases/01.md) | Repo, ayarlar ve Claude Code doğrulaması |
-| [02](docs/phases/02.md) | Next.js, TypeScript, pnpm ve test altyapısı |
-| [03](docs/phases/03.md) | Logo, favicon, tasarım, TR/RU ve 16 avatar |
-| [04](docs/phases/04.md) | Saf kurallar ve test pozisyonları |
-| [05](docs/phases/05.md) | Çapraz Three.js kamera, tahta, malzeme ve ışık |
-| [06](docs/phases/06.md) | Telefonda oynanabilir yerel el, dokunma ve zar |
-| [07](docs/phases/07.md) | Özgün sesler ve sahne geçişleri |
-| [08](docs/phases/08.md) | Mevcut Neon, Drizzle ve şema |
-| [09](docs/phases/09.md) | Şifresiz e-posta üyeliği, takma ad ve avatar |
-| [10](docs/phases/10.md) | Sunucu kontrollü zar, hamle ve süre |
-| [11](docs/phases/11.md) | Hızlı eşleşme, davet ve rövanş |
-| [12](docs/phases/12.md) | Eşitleme ve bağlantı kurtarma |
-| [13](docs/phases/13.md) | İki cihazda tam maç ve sonuç ekranı |
-| [14](docs/phases/14.md) | PWA kurulumu, önbellek ve telefon uyumu |
-| [15](docs/phases/15.md) | Görsel kalite, performans ve uçtan uca test |
-| [16](docs/phases/16.md) | Tavla adı ve harfsiz logo, üretim doğrulaması, tanıtım README'si |
+1. 🇹🇷 The left phone plays in Turkish, the right one in Russian.
+2. 🤝 Each player sees the board from their own side. Home is always near your right hand.
+3. ✋ A move is a private draft until you confirm it. Your opponent never sees you hesitate.
+4. 🎲 The server rolls the dice, checks the move and keeps the clock: 90 seconds per turn.
+5. 🔁 Reload, lose signal or switch tabs. The match picks up where it was.
 
-## Bağlam ve token kullanımı
+</td>
+</tr>
+</table>
 
-- Kısa `CLAUDE.md` yüklenir. Fazların, kararların ve README'nin tamamı otomatik içe aktarılmaz. İlerleme için [STATE](docs/STATE.md), ürün varsayımları için [DECISIONS](docs/DECISIONS.md) kullanılır.
-- Altı `paths` kuralı ilgili dosyalarla çalışırken devreye girer. Üç manuel skill çağrılana kadar görev metnini bağlama eklemez. Aynı talimatları her oturumda yeniden yapıştırman gerekmez.
-- Proje ayarları otomatik belleği ve hazır Git bağlamını bu repoda kapatır. Bu nedenle kısa Git durumu gerektiğinde alınır. Başarılı uzun kabuk çıktılarında desteklenen sürümler için 6.000 karakter sınırı seçildi. Ayar eski sürümde tanınmıyorsa 01'de uyarlanır. Hatalarda yalnız ilgili satırları incele.
-- Bu repoda claude.ai bağlayıcıları, ilgisiz skill'ler ve kullanılmayan araçlar kapalıdır. Bir bağlayıcı gerekirse `.claude/settings.json` içindeki `disableClaudeAiConnectors` alanını kaldır. Bağlam 200.000 token'a yaklaşınca otomatik özetlenir.
-- `/tavla-faz` durum, kısa Git özeti ve faz metnini tek adımda getirir. Ekran görüntülerini `gorsel-kontrol` ajanı ayrı bağlamda inceler. Faz sonunda commit önerilir, onayın olmadan atılmaz.
-- Bağlam büyüdüğünde görevi devret ve yeni oturum aç. Gerçek kullanımı Claude Code'da `/context` ve `/usage` ile izle. Karakter sayısı token sayısı değildir. Model ve global kullanıcı ayarları değiştirilmez.
+## 🎬 In motion
 
-## Neon ve diğer servisler
+| The opening roll | A hit |
+| :---: | :---: |
+| <img src="docs/media/opening.webp" alt="The opponent card appears, the board opens and one die per player decides who starts" width="430"> | <img src="docs/media/hit.webp" alt="A dark checker lands on a single light checker and sends it to the bar" width="430"> |
+| One die each. The higher one starts. | A lone checker is sent to the bar, on the Russian screen. |
 
-01–07 için hiçbir bağlantı bilgisi gerekmez. Paylaşılmış eski parolayı [Neon'da yenile](https://neon.com/docs/security/security-overview). Yeni değerleri sohbete veya takip edilen dosyalara yazma. 08'de `.env.example` dosyasının yerel kopyasını `.env.local` olarak oluştur. Vercel'de ilgili ortamların gizli değişkenlerini ayrıca tanımla.
+| Bearing off a gammon | Turkish ⇄ Russian |
+| :---: | :---: |
+| <img src="docs/media/gammon.webp" alt="The last two light checkers are borne off and the screen announces a gammon worth two points" width="430"> | <img src="docs/media/languages.webp" alt="The lobby switches from Turkish to Russian and back without reloading" width="140"> |
+| The last two checkers leave. *Mars*, two points. | Switches in place, without a reload. |
 
-| Değişken | Kullanım |
-| --- | --- |
-| `DATABASE_URL` | Neon Connect ekranındaki havuzlu çalışma URI'si |
-| `DATABASE_URL_DIRECT` | Havuz kapalıyken alınan doğrudan URI, yalnız migration işinde |
-| `TEST_DATABASE_URL` | Teste ayrılmış bağımsız veritabanı |
-| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | 09'da güvenli oturum sırrı ve uygulama adresi |
-| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | 09'da kodları gönderen Gmail hesabı ve uygulama şifresi |
-| `ABLY_API_KEY` | 12'de isteğe bağlı bildirim sağlayıcısı. Boşsa HTTP ile sürüm sorgulanır. Kurulum `docs/CANLI.md` |
+<sub>Recorded with `pnpm tanitim` from the production build. The recorder sets up each starting position, the game does the rest. The players are sample accounts.</sub>
 
-DB alanlarına yalnız bağlantı URI'si girilir. `psql` komutunu ve etrafındaki kabuk tırnaklarını ekleme. Bu paketi açmak veya repo testlerini çalıştırmak dış servise bağlanmaz.
+## ✨ Highlights
 
-## Yerel komutlar
+- 🪵 **A real 3D table.** Walnut, felt, brass and mother-of-pearl, generated in code. No model or texture files to download.
+- 🔊 **Sounds without files.** Wood and dice are synthesized with Web Audio, triggered by contact in the scene.
+- ⚖️ **The server is the referee.** Dice, clock, moves and results are decided in one locked transaction. A repeated request never plays twice.
+- 📱 **Built for thumbs.** From 320 px wide, portrait and landscape, with targets of at least 44 px.
+- ♿ **Playable without 3D or a pointer.** Keyboard and screen reader controls, reduced motion, and a flat board when WebGL is missing.
+- 🔋 **Quiet when idle.** Nothing is drawn while nothing moves. On slow devices, resolution and shadows step down by measured frame time.
+- 📴 **Installable.** Works as a PWA. Match data and private responses are never cached.
 
-pnpm 10 kurulu olsun. İlk kurulumda pnpm, projeye özel Node 26 LTS sürümünü kendisi indirir. Makinedeki varsayılan Node değişmez. Sır veya hesap gerekmez.
+---
 
-```sh
-pnpm install
-pnpm exec playwright install chromium webkit   # yalnız ilk E2E öncesi
-pnpm dev                                       # http://localhost:3000
+## 🧭 How a turn travels
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as 📱 Ali
+    participant S as ⚖️ Server
+    participant D as 🐘 Postgres
+    participant V as 📱 Vera
+    A->>S: roll (command id, revision)
+    S->>D: lock match, roll dice, append event
+    D-->>S: committed
+    S-->>A: dice
+    Note over A: moves stay a local draft
+    A->>S: confirm turn
+    S->>D: replay rules, append event, start Vera's clock
+    S-->>V: "there is something new"
+    V->>S: read the match with her own session
+    S-->>V: events since her revision
+    Note over V: the same dice and checkers move
 ```
 
-| Komut | İş |
+The notification carries no board, only the hint that something changed. A lost, late or repeated one can never show a wrong position. Without a notification provider the screens simply ask the server.
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph PH["📱 Phone"]
+        direction TB
+        UI["🖥️ Next.js · React<br/>TR · RU"]
+        GL["🎲 Three.js table<br/>loaded only for a match"]
+        SW["📴 Service worker<br/>public files only"]
+    end
+    subgraph VC["▲ Vercel · fra1"]
+        direction TB
+        API["⚖️ Match · lobby · account<br/>routes"]
+        ENG["♟️ Rules engine<br/>pure TypeScript"]
+    end
+    DB[("🐘 Neon<br/>Postgres")]
+    AB["📡 Ably<br/>optional"]
+    GM["✉️ Gmail SMTP<br/>sign-in codes"]
+    UI ==>|"HTTPS · session cookie"| API
+    UI --- GL
+    UI -.- SW
+    API --> ENG
+    API ==>|"transactions"| DB
+    API -.->|"after commit"| AB
+    AB -.->|"something new"| UI
+    API --> GM
+    classDef node fill:#F4E9D1,stroke:#45291F,stroke-width:2px,color:#102E30;
+    classDef data fill:#CAA76A,stroke:#45291F,stroke-width:2px,color:#24140E;
+    class UI,GL,SW,API,ENG node; class DB,AB,GM data;
+    linkStyle default stroke:#CAA76A,stroke-width:2px
+    style PH fill:#102E30,stroke:#CAA76A,color:#F4E9D1
+    style VC fill:#45291F,stroke:#CAA76A,color:#F4E9D1
+```
+
+The same rules engine runs in the browser for the draft and on the server for the verdict. It has no clock, no randomness and no I/O, so every match can be replayed from its events.
+
+## 🧰 Tech stack
+
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,pnpm,postgres,vercel,docker,githubactions&perline=10" alt="Next.js, React, TypeScript, Three.js, Node.js, pnpm, PostgreSQL, Vercel, Docker, GitHub Actions">
+</p>
+
+| Layer | Technology |
 | --- | --- |
-| `pnpm check` | Repo denetimi, betik testleri, lint, tür ve birim testleri |
-| `pnpm lint` · `pnpm typecheck` · `pnpm test` | Tek tek kalite kontrolleri |
-| `pnpm build` · `pnpm start` | Üretim derlemesi ve yerelde sunma |
-| `pnpm test:e2e` | Üretim derlemesiyle mobil Chromium ve WebKit. Tek tarayıcı için `--project=mobil-chromium` |
-| `pnpm olcum` | Aktarım, kare süresi ve gecikme sayıları. Docker ister, iki dakika sürer. [Kalite kaydı](docs/QA.md) |
-| `pnpm test:repo` · `pnpm repo:check` | Betik ve marka varlığı testleri, depo düzeni |
-| `pnpm marka` | Simge, amblem ve avatarları ana çizimden yeniden üretir. [Kaynak ve lisanslar](docs/VARLIKLAR.md) |
-| `pnpm shots` | Ekranları boyut ve dile göre tek karede toplar. Örnek: `pnpm shots --yol /onizleme/marka --boyut 390x844 --dil ru --ad marka --tam`. İki oyuncunun aynı andaki ekranı için `--cift`, yollar dillerle sırayla eşlenir |
-| `pnpm phase 03` | Tek fazın metni |
+| **App** | Next.js 16.5 App Router, React 19.3, TypeScript 6.0 in strict mode, CSS Modules |
+| **3D** | Three.js 0.188 without a wrapper: procedural geometry, textures and lighting, one canvas |
+| **Sound** | Web Audio, every effect synthesized on the device |
+| **Data** | Neon PostgreSQL 18, Drizzle ORM 0.45, `pg` pool, versioned SQL migrations |
+| **Identity** | Better Auth 1.7, six-digit e-mail codes with Nodemailer 10.6, no passwords |
+| **Live updates** | Adaptive polling by default, Ably 2.30 when a key is present |
+| **Hosting** | Vercel functions in Frankfurt, next to the database |
+| **Security** | Nonce-based Content Security Policy, limited database role, request limits |
+| **Testing** | Vitest 5.1, Playwright 1.66 on Chromium and WebKit, axe 4.14, disposable PostgreSQL in Docker |
+| **Tooling** | Node.js 26, pnpm 10, ESLint 9, Sharp and Fontkit for the brand assets, GitHub Actions |
 
-Telefona kurulum, çevrimdışı ekran, sürüm yenileme ve gerçek telefonda bakılacaklar [PWA](docs/PWA.md) belgesindedir.
+## 📏 Measured, not promised
 
-Kalite komutları `scripts/ozet.mjs` üzerinden çalışır. Başarıda kısa özet, hatada ilk anlamlı bölüm görünür. Tüm çıktı `.artifacts/log/` altında, E2E raporu `.artifacts/playwright-report/` altındadır.
+Production build on an Apple M4 Pro with a local database. Reproduce with `pnpm olcum`.
 
-`node scripts/repo-check.mjs` ve `node scripts/faz.mjs 01` paket kurmadan da çalışır.
+| | Result |
+| --- | --- |
+| Sign-in page, cold load | 361 KB compressed, no Three.js |
+| Table, cold load | 411 KB compressed |
+| Frames drawn while idle | 0 |
+| Frame time on the desktop GPU | p50 16.7 ms, p95 16.8 ms |
+| Ten visits to the table | No growth in canvases, textures, audio nodes or listeners |
+| WCAG 2.2 AA scan with axe | 0 violations in both languages |
+
+Not measured yet: frame rate on physical phones and update delay between the live server and database. The full record, including what has not been tried, is in [docs/QA.md](docs/QA.md) (Turkish).
+
+## 🚀 Run it locally
+
+You need pnpm 10 and Docker. No account or secret is required.
+
+```bash
+pnpm install
+pnpm dev:yerel     # http://localhost:3000 with a disposable database
+```
+
+Sign-in codes appear at `/onizleme/posta`. Open a second browser profile to play against yourself.
+
+## 🗂️ Repository map
+
+```text
+src/game/     Rules engine: board, moves, results
+src/play/     Draft turns, playback, match history
+src/scene/    The 3D table: camera, checkers, dice, materials, quality
+src/audio/    Synthesized sound
+src/server/   Referee, lobby, accounts, mail, database
+src/live/     Polling and notifications
+src/i18n/     Turkish and Russian catalogs
+src/ui/       Screens, dialogs, the flat board
+tests/        Unit, database, browser, measurement and recording suites
+docs/         Decisions, quality record, operations and the phase plan (Turkish)
+```
+
+📘 Setup, commands and the phase workflow: [docs/GELISTIRICI.md](docs/GELISTIRICI.md) (Turkish)
+
+## 👤 Developer
+
+**Göktürk Doğan** · product idea, direction and every release decision · [github.com/gokturkdogan](https://github.com/gokturkdogan)
+
+## 🤖 Built with Claude
+
+Tavla was built in 16 phases together with [Claude Code](https://claude.com/claude-code), under the developer's direction.
+
+- 🧭 **One phase at a time.** Each has its own brief in [docs/phases](docs/phases) and a written acceptance test.
+- 🧾 **Evidence over claims.** A check that was not run is recorded as not run.
+- 🛡️ **Guard rails.** [CLAUDE.md](CLAUDE.md) rules out commits, deployments and live schema changes without permission.
+
+## 📜 Credits
+
+- The logo, avatars, table, textures and sounds were made for this project. Sources are listed in [docs/VARLIKLAR.md](docs/VARLIKLAR.md).
+- Fonts: Cormorant and Onest, both under the SIL Open Font License 1.1.

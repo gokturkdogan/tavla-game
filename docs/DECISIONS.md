@@ -10,7 +10,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 ## Başlangıç varsayımları
 
-- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. Eski Sedef adı ve S amblemi faz 16'da kalkar, `sedef` ile başlayan teknik adlar kalır. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
+- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, jeton, ödeme, sohbet, bot ve genel sıralama ilk kapsamın dışında.
 - Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
 - Şifresiz e-posta kodu, Better Auth, gönderim Gmail SMTP ile. Takma ad ve 16 yerel avatar.
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
@@ -23,7 +23,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Dil URL'de değil, `sedef-dil` çerezinde. Seçim yoksa tarayıcı dili, o da yoksa TR. Dil değişince sayfa yenilenmez. Çerez yalnız açık seçimde yazılır, girişten sonra da profil dilinden önce gelir ve profile yazılır.
 - Metinler `src/i18n/messages/` altında ekran bazlı kataloglarda. Ayrı i18n paketi yok, çoğul, sayı ve tarih `Intl` ile. Ekran yalnız kendi kataloğunu `useText` ile alır, hata metin değil anahtar olarak tutulur.
 - Maç dışı ekranlar `src/ui/screen.tsx` iskeletini kullanır. Çalışmayan eylem yayına çıkmaz, önizlemede kalır. Masa görseli `pnpm marka:masa` ile gerçek 3D sahneden çekilir, elle çizilmez.
-- Marka adı ve ana renkler `src/brand.ts`, avatar kimlikleri `src/avatars.ts`. Simge ve avatarlar elle değil `pnpm marka` ile değişir.
+- Marka adı ve ana renkler `src/brand.ts`, avatar kimlikleri `src/avatars.ts`. Simge, avatar ve README afişi elle değil `pnpm marka` ile, README kayıtları `pnpm tanitim` ile değişir.
 - Başlık Cormorant 600, gövde Onest. `page.dev.tsx` önizlemeleri yalnız `next dev`'de açılır.
 - Sunucu modülleri `server-only` ve lint sınırıyla istemciden ayrı. `src/game` React, Next ve Three içe aktaramaz, saat ve rastgelelik kullanamaz.
 - Motor `@/game` üzerinden kullanılır. Kaydedilen eylemler açılış, zar ve turdur. Pas ayrı eylem değildir, hamlesiz zardan türer. Tarayıcıdaki taslak ve sunucudaki karar aynı `playSteps` işlevinden geçer.
@@ -104,6 +104,11 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Çıkış, sekmedeki bütün oyuncu kayıtlarını siler ve sayfayı baştan yükler. Yeni sekme deposu `createTabStore` ile açılır, böylece bu silmeye kendiliğinden girer.
 - Varsayılan masa 3D'dir. 3D açılamayan cihaz aynı taslak, düğme ve sunucu akışıyla sade tahtada oynar.
 - Ayrıntı, sürüm akışı ve gerçek telefon listesi `docs/PWA.md`.
+
+## Yayın
+
+- Vercel Preview yalnız `PREVIEW_DATABASE_URL` açar. `DATABASE_URL` bütün ortamlara girilmiş olsa bile canlı veritabanı Preview'dan görülmez.
+- Fonksiyon bölgesi `vercel.json` içinde `fra1`, çünkü Neon `eu-central-1` bölgesinde. Migration derlemede veya açılışta çalışmaz. Adımlar `docs/DEPLOY.md`.
 
 ## Güvenlik ve başarım
 

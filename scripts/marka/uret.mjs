@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { create } from 'fontkit'
 import sharp from 'sharp'
 import { brand } from '../../src/brand.ts'
+import { afis } from './afis.mjs'
 import { amblemler } from './amblem.mjs'
 import { avatarKimlikleri, avatarSvg } from './avatarlar.mjs'
 
@@ -33,6 +34,7 @@ export function svgDosyalari() {
     'public/brand/amblem-koyu.svg': amblemler.koyu,
     'public/brand/amblem-acik.svg': amblemler.acik,
     'public/brand/amblem-tek-renk.svg': amblemler.tekRenk,
+    'docs/media/banner.svg': afis,
     'public/brand/marka-yazisi-koyu.svg': markaYazisi(brand.colors.sedef),
     'public/brand/marka-yazisi-acik.svg': markaYazisi(brand.colors.petrol),
     ...Object.fromEntries(avatarKimlikleri.map(id => [`public/avatars/${id}.svg`, avatarSvg(id)])),

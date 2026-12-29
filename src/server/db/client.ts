@@ -3,7 +3,7 @@ import { attachDatabasePool } from '@vercel/functions'
 import { sql } from 'drizzle-orm'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
-import { readConnection, type Connection } from '@/server/env'
+import { readRuntimeConnection, type Connection } from '@/server/env'
 import { databaseErrorOf } from './errors'
 import * as schema from './schema'
 
@@ -22,7 +22,7 @@ const shared = globalThis as typeof globalThis & { sedefDatabase?: Database }
 /** Bağlantı ilk kullanımda açılır, derleme sırasında ortam değişkeni gerekmez. */
 export function getDatabase(): Database {
   if (!shared.sedefDatabase) {
-    const pool = openPool(readConnection('DATABASE_URL'))
+    const pool = openPool(readRuntimeConnection())
     // Vercel örneği dondurmadan önce boştaki bağlantıları kapatır.
     attachDatabasePool(pool)
     shared.sedefDatabase = drizzle({ client: pool, schema })

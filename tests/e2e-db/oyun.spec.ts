@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { eq, sql } from 'drizzle-orm'
 import { applyAction, legalTurns, type Action, type Color, type GameState, type Step } from '@/game'
-import type { MatchEvent } from '@/play/match-view'
+import type { MatchEvent, MatchView } from '@/play/match-view'
 import { createLimiter } from '@/server/account/limits'
 import { getDatabase, transact } from '@/server/db/client'
 import { matches } from '@/server/db/schema'
@@ -58,7 +58,8 @@ test('biri Türkçe, diğeri Rusça iki oyuncu maçı açılıştan sonuca kadar
   const people = await newPair(ali, vera)
   const pages = { A: ali, B: vera } as const
   const id = await seatAt([ali, vera], people, [{ type: 'opening', dice: { A: 6, B: 4 } }])
-  const revisionOf = async () => (await readMatch(ali, id)).match.revision
+  // Sayfanın içinden sorulmaz. Yazılım çizicide yük altındaki sayfa saniyelerce yanıt veremez, sunucu ise hazırdır.
+  const revisionOf = async () => (await (await ali.request.get(`/api/matches/${id}`)).json() as { match: MatchView }).match.revision
   await expect(status(ali)).toContainText('Büyük zar senin, sen başla')
   await expect(status(vera)).toContainText('У соперника больше, он начинает')
   await expect(vera.getByRole('button', { name: table.ru.roll })).toBeDisabled()

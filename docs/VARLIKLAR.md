@@ -3,6 +3,8 @@
 | Varlık | Kaynak | Lisans |
 | --- | --- | --- |
 | Amblem, uygulama simgeleri, favicon | Bu proje için çizildi · `scripts/marka/amblem.mjs` | Projeye ait |
+| README afişi · `docs/media/banner.svg` | Bu proje için çizildi, yazılar harf çizgisidir · `scripts/marka/afis.mjs` | Projeye ait, harfler SIL OFL 1.1 |
+| README kayıtları · `docs/media/*.webp` | Üretim derlemesinden, örnek hesaplarla çekilir · `pnpm tanitim` | Projeye ait |
 | 16 avatar · `public/avatars/` | Bu proje için çizildi · `scripts/marka/avatarlar.mjs` | Projeye ait |
 | Masa görseli · `public/brand/masa.webp` | Projenin 3D sahnesinden çekilir · `pnpm marka:masa` | Projeye ait |
 | Ahşap, keçe ve sedef dokuları | Çalışırken üretilir, dosyası yoktur · `src/scene/textures.ts` | Projeye ait |
