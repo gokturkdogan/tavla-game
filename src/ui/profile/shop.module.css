@@ -12,6 +12,27 @@
   font-size: 1.375rem;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filters button {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-surface);
+  border-radius: 999px;
+  background: rgb(4 14 15 / 0.3);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 .items {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
@@ -64,6 +85,11 @@
   white-space: nowrap;
 }
 
+.sample > img {
+  max-width: 100%;
+  height: auto;
+}
+
 .name {
   font-weight: 600;
   line-height: 1.25;
@@ -90,6 +116,15 @@
   display: none;
 }
 
+/* Ürünün denemesi ve alma kararı. Dikeyde alt alta, yatay telefonda yan yana durur. */
+.box,
+.trial,
+.deal {
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+}
+
 /* Çerçevenin ışıması kutunun kenarında kesilmez. */
 .fitting {
   display: grid;
@@ -101,11 +136,64 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-height: 30rem) {
+/* Görselin sol yarısı açık, sağ yarısı koyu takımdır, yazılar altlarına düşer. */
+.faces {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+
+.faces img {
+  width: min(100%, 17.5rem);
+  height: auto;
+}
+
+.faces figcaption {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: min(100%, 15rem);
+  margin-top: -0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  width: min(100%, 22rem);
+  margin-inline: auto;
+}
+
+.stage > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.stage canvas {
+  border-radius: var(--radius-control);
+  visibility: hidden;
+}
+
+.stage[data-canli='true'] canvas {
+  visibility: visible;
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .box {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+
+  .stage {
+    width: min(100%, 18rem);
+  }
+
   .fitting {
-    grid-auto-flow: column;
-    align-items: center;
-    justify-content: center;
-    padding-block: 0.75rem;
+    padding-block: 1rem var(--space-2);
   }
 }

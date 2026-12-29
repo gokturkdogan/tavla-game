@@ -5,7 +5,10 @@ export const freeAvatarIds = [
 ] as const
 
 /** Altınla alınan hareketli avatarlar. Fiyatları `src/shop.ts` içindedir. */
-export const specialAvatarIds = ['hayalet', 'nazar', 'robot', 'sanskedisi', 'ahtapot', 'astronot', 'anka', 'ejder'] as const
+export const specialAvatarIds = [
+  'hayalet', 'nazar', 'robot', 'sanskedisi', 'ahtapot', 'astronot', 'anka', 'ejder',
+  'panda', 'korsan', 'buyucu', 'aslan',
+] as const
 
 export const avatarIds = [...freeAvatarIds, ...specialAvatarIds] as const
 

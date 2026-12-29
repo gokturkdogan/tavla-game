@@ -97,7 +97,7 @@ for (const { locale, name, note } of [
         const label = `${size.width}×${size.height}`
         const problems = await board(page, name).evaluate(element => {
           const frame = element.getBoundingClientRect()
-          const panel = document.querySelector('main section')!.getBoundingClientRect()
+          const panel = document.querySelector('main section:not(dialog *)')!.getBoundingClientRect()
           const apart = frame.bottom <= panel.top + 1 || frame.right <= panel.left + 1
           const spilled = [...element.querySelectorAll('button')].filter(cell => {
             const box = cell.getBoundingClientRect()

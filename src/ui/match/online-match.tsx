@@ -7,7 +7,7 @@ import { mac } from '@/i18n/messages/mac'
 import type { Health } from '@/live/feed'
 import { livePolicy } from '@/live/policy'
 import { createTurnClock } from '@/live/turn-clock'
-import type { MatchNews, MatchView, Rematch, Serving, Standings, Treat } from '@/play/match-view'
+import { ordersOf, type MatchNews, type MatchView, type Rematch, type Serving, type Standings, type Treat } from '@/play/match-view'
 import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
 import type { TreatId } from '@/shop'
 import { call, newId, signedOut, unanswered, useFailureText, type Failure } from '../api'
@@ -49,7 +49,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
   const [treats, setTreats] = useState(initial.treats)
   const [gold, setGold] = useState(initialGold)
   /** Yanıtı gelmeyen sipariş aynı kimlikle yinelenir, altın iki kez alınmaz. */
-  const unsure = useRef<{ item: TreatId; commandId: string } | null>(null)
+  const unsure = useRef<{ item: TreatId; gift: boolean; commandId: string } | null>(null)
   const [announce] = useState(initial.last?.type === 'opening' && !initial.ending)
   const path = `/api/matches/${initial.id}` as const
 
@@ -60,7 +60,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
   const asking = over && wanted && !rivalGone
 
   /** İkram kaldırılmaz. Daha azını taşıyan yanıt gecikmiştir. */
-  const takeTreats = (next: readonly Treat[]) => setTreats(now => (next.length > now.length ? next : now))
+  const takeTreats = (next: readonly Treat[]) => setTreats(now => (ordersOf(next) > ordersOf(now) ? next : now))
 
   /** Giriş aynı adreste biter, oyuncu maçına kaldığı yerden döner. */
   function leaveForLogin() {
@@ -98,7 +98,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       // İstek yalnız bu ekran açıkken tazelenir. Masadan kalkan oyuncu yeni maça alınmaz.
       const { data, failure } = asking
         ? await call<MatchNews>('POST', `${path}/rematch`, { accept: true }, TIMEOUT_MS)
-        : await call<MatchNews>('GET', `${path}?after=${known.revision}&ikram=${treats.length}`, undefined, TIMEOUT_MS)
+        : await call<MatchNews>('GET', `${path}?after=${known.revision}&ikram=${ordersOf(treats)}`, undefined, TIMEOUT_MS)
       return unanswered(failure) ? null : { ...data, failure }
     },
     apply: (news, resumed) => {
@@ -154,10 +154,10 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
     else feed.expect(RENEW_VOTE_MS)
   }
 
-  async function order(item: TreatId): Promise<Failure | null> {
-    const commandId = unsure.current?.item === item ? unsure.current.commandId : newId()
-    unsure.current = { item, commandId }
-    const { data, failure } = await call<Serving>('POST', `${path}/treats`, { commandId, item }, TIMEOUT_MS)
+  async function order(item: TreatId, gift: boolean): Promise<Failure | null> {
+    const commandId = unsure.current?.item === item && unsure.current.gift === gift ? unsure.current.commandId : newId()
+    unsure.current = { item, gift, commandId }
+    const { data, failure } = await call<Serving>('POST', `${path}/treats`, { commandId, item, to: gift ? 'rival' : 'me' }, TIMEOUT_MS)
     if (signedOut(failure)) leaveForLogin()
     if (unanswered(failure)) return failure
     unsure.current = null
@@ -211,7 +211,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       }}
       menu={(
         <>
-          {!over && <TreatMenu gold={gold} served={treats.filter(({ seat }) => seat === known.seat).length} locked={health === 'lost'} order={order} />}
+          {!over && <TreatMenu gold={gold} treats={treats} seat={known.seat} locked={health === 'lost'} order={order} />}
           <MatchMenu
             over={over}
             mars={known.state.board.off[known.seat] === 0}

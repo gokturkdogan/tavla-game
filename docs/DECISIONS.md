@@ -105,9 +105,14 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Masada adın yanında genel puan yazar, bu maçın puanı değil. Sunucu maçtan önceki puanı `base` olarak verir, ekran maçta kazanılanı `totalPoints` ile ekler. Sekiz olaya kadar biten maçta yalnız `base` kalır. Maç sonu satırı bu maçın kazancını ayrıca söyler.
 - Masada avatara dokununca iki oyuncunun profili yan yana açılır, maç arkada sürer. Sıra, maç, galibiyet ve son beş sonuç `GET /api/matches/{id}/players` ile yalnız o maçın oyuncularına gelir. Süren maç sayılmaz, en yeni sonuç soldadır.
 - Fiyatlar `src/shop.ts` içindedir, istek yalnız ürünü söyler. Altın tek koşullu yazmayla düşer, bakiye eksiye inmez. Alınan ürün kalıcıdır, yinelenen istek ikinci kez altın düşmez. Takılacak ürünün alınmış olduğunu veritabanı da denetler.
-- İkram yalnız o maçın masasında durur. Kişi başı üç yer vardır, `commandId` aynı siparişi bir kez işler. İkram maçın olayı değildir, zarı, sırayı ve süreyi etkilemez.
+- İkram yalnız o maçın masasında durur, `commandId` aynı siparişi bir kez işler. İkram maçın olayı değildir, zarı, sırayı ve süreyi etkilemez.
+- Her oyuncunun önünde üç ikram yeri ve ayrı bir nargile yeri vardır. Yer dolunca en eski ikramın yerine yenisi gelir, nargile yalnız nargilenin yerine geçer. Kalkacak ikramı menü siparişten önce söyler.
+- İkram rakibe de gönderilebilir. Altını gönderen öder, ikram rakibin önüne iner ve aynı yer kuralına uyar. Menüdeki işaret kutusu her siparişten sonra kapanır. İstemci yeni ikramı masadaki sayıdan değil sipariş sırasından (`ordersOf`) anlar.
 - İkramlar ekrana göre tahtanın önüne ve arkasına veya soluna dizilir. Kadraj ikramları da içine alır. Azaltılmış harekette düşmeden belirir, kazanç yalnız yazıyla bildirilir.
-- Çerçeve ve isim efekti CSS'tir, kimlikleri yerel katalogdadır. Hareket `prefers-reduced-motion` ile durur, ad her efektte düz yazı olarak okunur.
+- Pul ve zar takımı iki rengi birlikte getirir, oyuncu hangi renge düşerse masada o görünür. Takımı iki oyuncu da görür. Açık ve koyu taraf her takımda ayrılır, zar beneği iki renkte de okunur, bunu test korur.
+- Zar izi süstür: zarın önceden bilinen yolundan hesaplanır, durum biriktirmez, atışı geciktirmez ve azaltılmış harekette çizilmez. Dükkândaki canlı atış aynı sahne kodudur, sonucu sabit listeden gelir.
+- Dükkân listesinde yalnız resim durur, canlı çizim yalnız açık zar kutusundadır. Tarayıcının sınırlı 3D bağlamı böylece masaya kalır.
+- Çerçeve ve isim efekti CSS'tir, şekilli çerçevenin çizimi `public/frames/` içindedir, kimlikleri yerel katalogdadır. Hareket `prefers-reduced-motion` ile durur, ad her efektte düz yazı olarak okunur.
 
 ## PWA ve telefon
 

@@ -2,14 +2,13 @@
 
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
-import { isSpecialAvatar } from '@/avatars'
-import type { Player } from '@/play/match-view'
-import { isFrameId, itemPrices, type ItemId, type Rank } from '@/shop'
+import type { SeatedPlayer } from '@/play/match-view'
+import { itemPrices, plainSets, wearKindOf, type ItemId, type Rank } from '@/shop'
 import { MatchHistory } from '@/ui/match-history'
 import { ProfileScreen } from '@/ui/profile-screen'
 import { MyProfile, type ProfileTab } from '@/ui/profile/my-profile'
 
-const start: Player = { name: 'Işıl Щукина', avatar: 'leylek', frame: null, effect: null }
+const start: SeatedPlayer = { name: 'Işıl Щукина', avatar: 'leylek', frame: null, effect: null, ...plainSets }
 const others: readonly Omit<Rank, 'rank' | 'own'>[] = [
   { name: 'Вера Щеглова-Жук', avatar: 'ejder', frame: 'cerceve-alev', effect: 'isim-alev', points: 18_450 },
   { name: 'Çağrı Gümüşoğlu', avatar: 'anka', frame: 'cerceve-gokkusagi', effect: 'isim-gokkusagi', points: 12_990 },
@@ -42,11 +41,11 @@ export default function ProfilePreview() {
           setGold(gold - itemPrices[item])
           setOwned([...owned, item])
         }
-        setPlayer({ ...player, ...(isSpecialAvatar(item) ? { avatar: item } : isFrameId(item) ? { frame: item } : { effect: item }) })
+        setPlayer({ ...player, [wearKindOf(item) ?? 'avatar']: item })
         return null
       }}
-      wear={async (frame, effect) => {
-        setPlayer({ ...player, frame, effect })
+      wear={async (kind, item) => {
+        setPlayer({ ...player, [kind]: item })
         return null
       }}
     />

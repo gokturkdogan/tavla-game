@@ -9,6 +9,7 @@ import { brand } from '../../src/brand.ts'
 import { afis } from './afis.mjs'
 import { amblemler } from './amblem.mjs'
 import { avatarKimlikleri, avatarSvg } from './avatarlar.mjs'
+import { cerceveKimlikleri, cerceveSvg } from './cerceveler.mjs'
 import { ozelKimlikler, ozelSvg } from './ozel-avatarlar.mjs'
 
 const kok = new URL('../../', import.meta.url)
@@ -39,6 +40,7 @@ export function svgDosyalari() {
     'public/brand/marka-yazisi-koyu.svg': markaYazisi(brand.colors.sedef),
     'public/brand/marka-yazisi-acik.svg': markaYazisi(brand.colors.petrol),
     ...Object.fromEntries(avatarKimlikleri.map(id => [`public/avatars/${id}.svg`, avatarSvg(id)])),
+    ...Object.fromEntries(cerceveKimlikleri.map(id => [`public/frames/${id}.svg`, cerceveSvg(id)])),
     ...Object.fromEntries(ozelKimlikler.flatMap(id => [[`public/avatars/${id}.svg`, ozelSvg(id)], [`public/avatars/${id}-sabit.svg`, ozelSvg(id, false)]])),
   }
 }
@@ -87,7 +89,7 @@ async function uret() {
     await mkdir(new URL('.', hedef), { recursive: true })
     await writeFile(hedef, veri)
   }))
-  console.log(`OK · ${dosyalar.length} marka dosyası · ${avatarKimlikleri.length} avatar`)
+  console.log(`OK · ${dosyalar.length} marka dosyası · ${avatarKimlikleri.length + ozelKimlikler.length} avatar · ${cerceveKimlikleri.length} çerçeve`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await uret()

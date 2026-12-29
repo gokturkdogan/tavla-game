@@ -1,5 +1,5 @@
 import 'server-only'
-import { isEffectId, isFrameId, isItemId, isTreatId } from '@/shop'
+import { isItemId, isTreatId, isWearKind, wearKindOf } from '@/shop'
 import { requirePlayer } from '@/server/account/api'
 import type { Limit } from '@/server/account/limits'
 import type { Services } from '@/server/account/services'
@@ -23,24 +23,25 @@ export async function postItem(services: Services, request: Request): Promise<Re
   return reply(await takeItem(services.database, userId, urun))
 }
 
-/** `PUT /api/dukkan`. Takılı çerçeveyi ve isim efektini yazar, boş metin çıkarır. */
+/** `PUT /api/dukkan`. `yer` çerçeve, isim efekti, pul takımı veya zardır. Alınmış ürünü oraya takar, boş metin çıkarır. */
 export async function putLook(services: Services, request: Request): Promise<Response> {
   requireSameOrigin(request, services.baseUrl)
   const { userId } = await requirePlayer(services, request.headers)
   await services.limiter.take(shopLimit, userId)
-  const { cerceve, efekt } = await readFields(request, ['cerceve', 'efekt'])
-  if (!(cerceve === '' || isFrameId(cerceve)) || !(efekt === '' || isEffectId(efekt))) throw invalid()
-  return reply(await wear(services.database, userId, cerceve || null, efekt || null))
+  const { yer, urun } = await readFields(request, ['yer', 'urun'])
+  const item = urun === '' ? null : urun
+  if (!isWearKind(yer) || (item !== null && (!isItemId(item) || wearKindOf(item) !== yer))) throw invalid()
+  return reply(await wear(services.database, userId, yer, item))
 }
 
-/** `POST /api/matches/{id}/treats`. */
+/** `POST /api/matches/{id}/treats`. `to` ikramın önüne konacağı oyuncudur, altını her zaman isteyen öder. */
 export async function postTreat(services: Services, request: Request, matchId: string): Promise<Response> {
   requireSameOrigin(request, services.baseUrl)
   const { userId } = await requirePlayer(services, request.headers)
   await services.limiter.take(treatLimit, userId)
-  const { commandId, item } = await readFields(request, ['commandId', 'item'])
-  if (!UUID.test(commandId) || !isTreatId(item)) throw invalid()
-  const served = UUID.test(matchId) ? await serveTreat(services.database, matchId.toLowerCase(), userId, commandId, item, services.notify) : null
+  const { commandId, item, to } = await readFields(request, ['commandId', 'item', 'to'])
+  if (!UUID.test(commandId) || !isTreatId(item) || (to !== 'me' && to !== 'rival')) throw invalid()
+  const served = UUID.test(matchId) ? await serveTreat(services.database, matchId.toLowerCase(), userId, commandId, { item, gift: to === 'rival' }, services.notify) : null
   if (!served) throw new RequestError(404, 'macYok')
   return reply(served)
 }

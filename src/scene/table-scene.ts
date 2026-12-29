@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, AmbientLight, CylinderGeometry, DirectionalLight, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  AdditiveBlending, AmbientLight, CylinderGeometry, DirectionalLight, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   NeutralToneMapping, type Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, Scene, ShadowMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
   Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three'
@@ -7,14 +7,17 @@ import { brand } from '@/brand'
 import { opponent, type Board, type Color as Side } from '@/game'
 import { frameCamera, glideCamera, toPixels, type Frame, type PictureBox, type View } from './camera'
 import { CheckerLayer } from './checker-layer'
-import { checkerGeometry } from './checkers'
+import { checkerLook } from './checker-look'
 import type { Contact } from './contact'
-import { DiceLayer, dieGeometry, type Roll } from './dice'
+import { DiceLayer, type Roll } from './dice'
+import { diceSets } from './dice-sets'
+import { dieLook } from './die-look'
 import { studioEnvironment } from './environment'
 import { CHECKER, landing, outer, placeCheckers, spotCenter, TABLE, type Badge, type Spot } from './layout'
 import { MarkLayer, noMarks, type Marks } from './marks'
 import { boardsBetween } from '@/play/path'
 import type { Treat } from '@/play/match-view'
+import { HOOKAH_SLOT, plainSets, type Sets } from '@/shop'
 import type { Gain } from '@/play/rewards'
 import { createPicker } from './picking'
 import { createQuality, levels } from './quality'
@@ -22,7 +25,8 @@ import { coinGeometry } from './reward-models'
 import { RewardLayer } from './rewards'
 import { buildTable } from './table'
 import { badgeTexture, feltTextures, glintTexture, pearlTexture, shadowTexture, steamTexture, woodTextures } from './textures'
-import { finishes, treatMaterials } from './treat-models'
+import { finishes, treatMaterials } from './treat-kit'
+import { TrailLayer } from './trails'
 import { arrangements, treatCorners, TreatLayer, type Arrangement } from './treats'
 
 export type SceneStats = { calls: number; triangles: number; geometries: number; textures: number; frames: number; level: number }
@@ -47,6 +51,8 @@ export type TableScene = {
   setFrame: (frame: Frame, view: View) => void
   /** Masa lobideki görselin yerinden kendi yerine süzülür. Kutu pencereye göredir. */
   enter: (from: PictureBox) => void
+  /** Oyuncuların pul ve zar takımları. İlk `setFrame` öncesinde verilirse gölgelendiricileri açılışta derlenir. */
+  setSets: (sets: Readonly<Record<Side, Sets>>) => void
   /** Tahtanın yanındaki ikramlar. `drop` ise yeni gelenler yukarıdan iner, değilse yerinde belirir. */
   setTreats: (treats: readonly Treat[], viewer: Side, drop: boolean) => void
   /** Kazanılan puan ve altın masanın üstünde bir kez belirir. */
@@ -143,13 +149,11 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   ambientShade.scale.set((outer.right - outer.left) * 1.3, 1, outer.depth * 2 * 1.3)
   ambientShade.position.set((outer.left + outer.right) / 2, TABLE.bottom - 0.005, 0.15)
 
-  const checkers = {
-    A: { palette: { body: '#f6ecd8', ring: '#a98d58', edge: '#f6ecd8' }, material: { map: pearl, roughness: 0.3, clearcoat: 0.55, clearcoatRoughness: 0.22, iridescence: 0.35, iridescenceIOR: 1.5 } },
-    B: { palette: { body: '#171413', ring: '#8d7142', edge: '#b3925a' }, material: { roughness: 0.62, specularIntensity: 0.45, clearcoat: 0.18, clearcoatRoughness: 0.4 } },
-  }
+  const looks = { A: checkerLook('A', null, { pearl, anisotropy }), B: checkerLook('B', null, { pearl, anisotropy }) }
+  const skins = { A: dieLook('A', null, anisotropy), B: dieLook('B', null, anisotropy) }
+  const worn: Record<Side, Sets> = { A: plainSets, B: plainSets }
   const checkerMesh = (side: Side) => {
-    const { palette, material } = checkers[side]
-    const mesh = own(new InstancedMesh(own(checkerGeometry(palette)), own(new MeshPhysicalMaterial({ ...material, vertexColors: true })), CHECKERS))
+    const mesh = own(new InstancedMesh(looks[side].geometry, looks[side].material, CHECKERS))
     mesh.castShadow = mesh.receiveShadow = true
     scene.add(mesh)
     return mesh
@@ -158,7 +162,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   // Cebin dibindeki küçük kakma, hangi rengin oraya toplandığını boşken de gösterir.
   const inlayDisc = own(new CylinderGeometry(0.34, 0.34, 0.03, 48))
   const markerMaterial = (side: Side) =>
-    own(new MeshStandardMaterial({ color: checkers[side].palette.body, roughness: 0.35 }))
+    own(new MeshStandardMaterial({ color: looks[side].body, roughness: 0.35 }))
   const markerMaterials = { A: markerMaterial('A'), B: markerMaterial('B') }
   const markerRim = own(new MeshStandardMaterial({ color: '#e2c48c', roughness: 0.6 }))
   const markers = ([1, -1] as const).map(side => {
@@ -177,16 +181,13 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
   const pulls = new CheckerLayer(meshes, contacts, onContact)
   const marks = new MarkLayer(scene)
   marks.resources.forEach(own)
-  const dieMaterial = own(new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.2 }))
-  const dice = new DiceLayer(scene, {
-    A: { geometry: own(dieGeometry('#f3e7cf', '#1c1613')), material: dieMaterial },
-    B: { geometry: own(dieGeometry('#2a1f1a', '#f3dfb4')), material: dieMaterial },
-  }, onContact)
+  const steam = own(steamTexture())
+  const trails = own(new TrailLayer(scene, steam))
+  const dice = new DiceLayer(scene, skins, onContact, trails)
   const picker = own(createPicker())
 
   const finish = treatMaterials()
   Object.values(finish).forEach(own)
-  const steam = own(steamTexture())
   const treats = new TreatLayer(scene, {
     materials: finish, steam, own,
     shade: { geometry: floor, material: own(new MeshBasicMaterial({ color: '#01090a', map: contact, transparent: true, opacity: 0.6, depthWrite: false })) },
@@ -281,6 +282,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     }
     if (treats.steaming) treats.steam(now)
     if (rewards.moving) rewards.update(now, camera)
+    if (trails.moving) trails.update(now, camera)
     if (glintStart !== null) {
       const t = Math.min(1, (now - glintStart) / GLINT_MS)
       brass.envMapRotation.y = t === 1 ? 0 : t * t * (3 - 2 * t) * 2 * Math.PI
@@ -290,7 +292,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       sweep.visible = t < 1
       if (t === 1) glintStart = null
     }
-    return entry !== null || glintStart !== null || treats.steaming || rewards.moving
+    return entry !== null || glintStart !== null || treats.steaming || rewards.moving || trails.moving
   }
 
   /** Kadrajı masaya ve yanındaki ikramlara göre kurar. */
@@ -304,9 +306,9 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
     sizeBadges()
   }
 
-  /** Altı yerin tamamı doluyken masayı daha büyük bırakan diziliş. Yalnız ekrana bağlıdır, ikram eklendikçe yer değiştirmez. */
+  /** Yerlerin tamamı doluyken masayı daha büyük bırakan diziliş. Yalnız ekrana bağlıdır, ikram eklendikçe yer değiştirmez. */
   function arrangementOf(next: Frame): Arrangement {
-    const full = (['A', 'B'] as const).flatMap(seat => [0, 1, 2].map(slot => ({ treat: { seat, slot }, weight: 1 })))
+    const full = (['A', 'B'] as const).flatMap(seat => [0, 1, 2, HOOKAH_SLOT].map(slot => ({ treat: { seat, slot }, weight: 1 })))
     const probe = new PerspectiveCamera()
     const [row, column] = arrangements.map(arrangement => frameCamera(probe, next, look, treatCorners(viewer, full, arrangement)))
     return row! <= column! ? 'sira' : 'yan'
@@ -529,6 +531,32 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       render()
     },
 
+    setSets(next) {
+      let changed = false
+      for (const side of ['A', 'B'] as const) {
+        const { checkers, dice: die } = next[side]
+        if (checkers !== worn[side].checkers) {
+          const old = looks[side]
+          looks[side] = checkerLook(side, checkers, { pearl, anisotropy })
+          meshes[side].geometry = looks[side].geometry
+          meshes[side].material = looks[side].material
+          markerMaterials[side].color.set(looks[side].body)
+          old.dispose()
+          changed = true
+        }
+        if (die !== worn[side].dice) {
+          const old = skins[side]
+          skins[side] = dieLook(side, die, anisotropy)
+          dice.wear(side, skins[side])
+          trails.wear(side, die && diceSets[die].trail)
+          old.dispose()
+          changed = true
+        }
+        worn[side] = next[side]
+      }
+      if (changed) change()
+    },
+
     setTreats(next, from, drop) {
       if (next.length === 0 && treats.count === 0) return
       const now = performance.now()
@@ -561,7 +589,7 @@ export function createTableScene(canvas: HTMLCanvasElement, onContact: (contact:
       cancelAnimationFrame(request)
       frame = null
       key.shadow.dispose()
-      for (const resource of new Set(owned)) resource.dispose()
+      for (const resource of new Set([...owned, ...Object.values(looks), ...Object.values(skins)])) resource.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },

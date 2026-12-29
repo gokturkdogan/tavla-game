@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { freeAvatarIds, specialAvatarIds } from '@/avatars'
 import { odul } from '@/i18n/messages/odul'
 import { profil } from '@/i18n/messages/profil'
-import type { Player } from '@/play/match-view'
+import type { SeatedPlayer } from '@/play/match-view'
 import type { ItemId, Ranking, Wallet } from '@/shop'
 import { BackButton } from '../back-button'
 import { useText } from '../locale-provider'
@@ -21,7 +21,7 @@ import { WalletCard } from './wallet-card'
 const tabs = ['dukkan', 'siralama', 'maclar', 'ayarlar'] as const
 export type ProfileTab = (typeof tabs)[number]
 type Props = ProfileActions & ShopActions & {
-  player: Player
+  player: SeatedPlayer
   wallet: Wallet
   owned: readonly ItemId[]
   ranking: Ranking

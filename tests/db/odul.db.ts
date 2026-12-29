@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { legalTurns, type Color, type GameState } from '@/game'
 import type { MatchEvent, MatchNews, MatchView, Standings, Treat } from '@/play/match-view'
@@ -17,7 +17,7 @@ import { getHistory, getMatch, getPlayers } from '@/server/match/api'
 import { createMatch, lockMatch, recordEvents } from '@/server/match/store'
 import { postItem, postTreat, putLook } from '@/server/shop/api'
 import { readRanking, readWallet } from '@/server/shop/store'
-import { itemPrices, treatPrices, type Look } from '@/shop'
+import { itemPrices, plainSets, treatPrices, type Look, type Sets } from '@/shop'
 import { seeded } from '../game/yardimci'
 import { rejection, testDatabase } from './ortam'
 
@@ -28,7 +28,7 @@ let services: Services
 let heard: Change[]
 let count = 0
 
-type Body = Partial<MatchNews & { hata: string; standings: Standings; gold: number; look: Look; treats: Treat[] }>
+type Body = Partial<MatchNews & { hata: string; standings: Standings; gold: number; look: Look & Sets; treats: Treat[] }>
 type Handler = (services: Services, request: Request, id: string) => Promise<Response>
 
 /** Gerçek oturum çerezi taşıyan oyuncu. İstekler rota işleyicilerinden geçer. */
@@ -151,16 +151,27 @@ describe('maç kazancı', () => {
 })
 
 describe('dükkân', () => {
-  const look = async ({ userId }: Person) => (await db.app.select({ avatar: profiles.avatarId, frame: profiles.frameId, effect: profiles.effectId }).from(profiles).where(eq(profiles.userId, userId)))[0]
+  const look = async ({ userId }: Person) => (await db.app.select({ avatar: profiles.avatarId, frame: profiles.frameId, effect: profiles.effectId, checkers: profiles.checkersId, dice: profiles.diceId }).from(profiles).where(eq(profiles.userId, userId)))[0]
 
   test('alınan ürün altını düşer, takılır ve ikinci istekte yeniden ödenmez', async () => {
     await ali.give(1000)
     const first = await ali.call(postItem, { urun: 'ejder' })
-    expect(first).toEqual({ status: 200, body: { look: { avatar: 'ejder', frame: null, effect: null }, gold: 1000 - itemPrices.ejder } })
+    expect(first).toEqual({ status: 200, body: { look: { avatar: 'ejder', frame: null, effect: null, ...plainSets }, gold: 1000 - itemPrices.ejder } })
     expect((await ali.call(postItem, { urun: 'ejder' })).body.gold).toBe(1000 - itemPrices.ejder)
     await ali.call(postItem, { urun: 'cerceve-neon' })
-    expect(await look(ali)).toEqual({ avatar: 'ejder', frame: 'cerceve-neon', effect: null })
-    expect((await view(vera)).players.A).toEqual({ name: ali.name, avatar: 'ejder', frame: 'cerceve-neon', effect: null })
+    expect(await look(ali)).toEqual({ avatar: 'ejder', frame: 'cerceve-neon', effect: null, ...plainSets })
+    expect((await view(vera)).players.A).toEqual({ name: ali.name, avatar: 'ejder', frame: 'cerceve-neon', effect: null, ...plainSets })
+  })
+
+  test('pul takımı ve zar maçta rakibe de görünür, geçmişte ve sıralamada taşınmaz', async () => {
+    await ali.give(1000, 10)
+    await ali.call(postItem, { urun: 'pul-lale' })
+    expect((await ali.call(postItem, { urun: 'zar-neon' })).body.look).toMatchObject({ checkers: 'pul-lale', dice: 'zar-neon' })
+    const { players } = await view(vera)
+    expect([players.A, players.B]).toMatchObject([{ checkers: 'pul-lale', dice: 'zar-neon' }, plainSets])
+    await playThenResign(2)
+    const { body } = await vera.call(getHistory)
+    expect((body as unknown as { matches: { rival: object }[] }).matches[0]!.rival).toEqual({ name: ali.name, avatar: 'tilki', frame: null, effect: null })
   })
 
   test('altın yetmezse ne ürün ne bakiye değişir', async () => {
@@ -168,7 +179,7 @@ describe('dükkân', () => {
     expect(await ali.call(postItem, { urun: 'ejder' })).toMatchObject({ status: 409, body: { hata: 'altinYetmez' } })
     expect((await vera.call(postItem, { urun: 'isim-mavi' })).body.hata).toBe('altinYetmez')
     expect(await db.app.$count(ownedItems, eq(ownedItems.userId, ali.userId))).toBe(0)
-    expect([await goldOf(ali), await look(ali)]).toEqual([itemPrices.ejder - 1, { avatar: 'tilki', frame: null, effect: null }])
+    expect([await goldOf(ali), await look(ali)]).toEqual([itemPrices.ejder - 1, { avatar: 'tilki', frame: null, effect: null, ...plainSets }])
   })
 
   test('eşzamanlı aynı alış bir kez, farklı alışlar altın yettiğince ödenir', async () => {
@@ -184,15 +195,21 @@ describe('dükkân', () => {
   test('alınmamış ürün takılamaz, alınan çıkarılıp yeniden takılır', async () => {
     await ali.give(500)
     await ali.call(postItem, { urun: 'isim-mavi' })
-    const wear = (cerceve: string, efekt: string) => ali.call(putLook, { cerceve, efekt }, { method: 'PUT' })
-    expect((await wear('', '')).body.look).toEqual({ avatar: 'tilki', frame: null, effect: null })
-    expect((await wear('', 'isim-mavi')).body.look?.effect).toBe('isim-mavi')
-    expect(await wear('cerceve-buz', 'isim-mavi')).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
-    expect((await wear('isim-mavi', '')).status).toBe(400)
+    await ali.call(postItem, { urun: 'pul-gul' })
+    const wear = (yer: string, urun: string) => ali.call(putLook, { yer, urun }, { method: 'PUT' })
+    // Bir yeri boşaltmak öbürlerine dokunmaz.
+    expect((await wear('effect', '')).body.look).toEqual({ avatar: 'tilki', frame: null, effect: null, checkers: 'pul-gul', dice: null })
+    expect((await wear('effect', 'isim-mavi')).body.look?.effect).toBe('isim-mavi')
+    expect((await wear('checkers', '')).body.look).toMatchObject({ effect: 'isim-mavi', checkers: null })
+    expect(await wear('frame', 'cerceve-buz')).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
+    expect(await wear('dice', 'zar-buz')).toMatchObject({ status: 403, body: { hata: 'urunSeninDegil' } })
+    for (const [yer, urun] of [['frame', 'isim-mavi'], ['avatar', 'ejder'], ['checkers', 'cay'], ['constructor', '']] as const) expect((await wear(yer, urun)).status).toBe(400)
     await expect(writeProfile(db.app, ali.userId, { ad: ali.name, avatar: 'ejder', dil: 'tr' })).rejects.toMatchObject({ key: 'urunSeninDegil' })
     // Sunucu denetimi atlansa da kısıt tutar.
     expect(await rejection(db.app.update(profiles).set({ frameId: 'cerceve-buz' }).where(eq(profiles.userId, ali.userId)))).toBe('23503 profiles_frame_fkey')
     expect(await rejection(db.app.update(profiles).set({ frameId: 'isim-mavi' as 'cerceve-buz' }).where(eq(profiles.userId, ali.userId)))).toBe('23514 profiles_frame_id_check')
+    expect(await rejection(db.app.update(profiles).set({ checkersId: 'pul-neon' }).where(eq(profiles.userId, ali.userId)))).toBe('23503 profiles_checkers_fkey')
+    expect(await rejection(db.app.update(profiles).set({ diceId: 'zar-buz' }).where(eq(profiles.userId, ali.userId)))).toBe('23503 profiles_dice_fkey')
   })
 
   test('bilinmeyen ürün, istemci fiyatı ve yabancı kök reddedilir', async () => {
@@ -206,13 +223,14 @@ describe('dükkân', () => {
 })
 
 describe('masaya ikram', () => {
-  const order = (person: Person, item: string, commandId: string = randomUUID(), at = id) => person.call(postTreat, { commandId, item }, { id: at })
+  const order = (person: Person, item: string, { commandId = randomUUID() as string, to = 'me' } = {}) => person.call(postTreat, { commandId, item, to }, { id })
+  const table = async () => (await view(vera)).treats.map(({ seat, slot, item, gift, no }) => `${no} ${seat}${slot} ${item}${gift ? ' hediye' : ''}`)
 
   test('altın düşer, iki oyuncu da görür, maç sürümü değişmez', async () => {
     await ali.give(100)
     const before = await view(vera)
     const served = await order(ali, 'cay')
-    expect(served.body).toEqual({ treats: [{ seat: 'A', slot: 0, item: 'cay' }], gold: 100 - treatPrices.cay })
+    expect(served.body).toEqual({ treats: [{ seat: 'A', slot: 0, item: 'cay', gift: false, no: 1 }], gold: 100 - treatPrices.cay })
     expect(heard).toEqual([{ type: 'treat', id }])
     const news = (await vera.call(getMatch, undefined, { id, query: `?after=${before.revision}&ikram=0` })).body
     expect(news).toMatchObject({ revision: before.revision, treats: served.body.treats! })
@@ -221,15 +239,47 @@ describe('masaya ikram', () => {
     expect((await view(vera)).treats).toEqual(served.body.treats)
   })
 
-  test('aynı istek yinelenince ikinci kez ödenmez, taraf dolunca reddedilir', async () => {
+  test('aynı istek yinelenince ikinci kez ödenmez', async () => {
     await ali.give(100)
     const commandId = randomUUID()
-    await Promise.all(Array.from({ length: 4 }, () => order(ali, 'baklava', commandId)))
+    await Promise.all(Array.from({ length: 4 }, () => order(ali, 'baklava', { commandId })))
     expect([await goldOf(ali), await db.app.$count(matchTreats, eq(matchTreats.matchId, id))]).toEqual([100 - treatPrices.baklava, 1])
-    const rest = await Promise.all(Array.from({ length: 3 }, () => order(ali, 'cay')))
-    expect(rest.map(({ status }) => status).sort()).toEqual([200, 200, 409])
-    expect((await order(ali, 'cay')).body.hata).toBe('ikramDolu')
-    expect((await view(ali)).treats.map(({ slot }) => slot).sort()).toEqual([0, 1, 2])
+  })
+
+  test('yerler dolunca yeni ikram en eskisinin yerine gelir, nargile yer tutmaz', async () => {
+    await ali.give(500)
+    for (const item of ['cay', 'nargile-elma', 'simit', 'kahve']) await order(ali, item)
+    expect(await table()).toEqual(['1 A0 cay', '2 A3 nargile-elma', '3 A1 simit', '4 A2 kahve'])
+    await order(ali, 'ayran')
+    await order(ali, 'nargile-gul')
+    expect(await table()).toEqual(['3 A1 simit', '4 A2 kahve', '5 A0 ayran', '6 A3 nargile-gul'])
+    // Ekran kaldırılan ikramı değil sipariş sayısını karşılaştırır: sayı değişmediyse yanıt boştur.
+    const { revision } = await view(vera)
+    const news = async (seen: number) => (await vera.call(getMatch, undefined, { id, query: `?after=${revision}&ikram=${seen}` })).body.treats
+    expect([(await news(4))?.length, await news(6)]).toEqual([4, undefined])
+  })
+
+  test('rakibe gönderilen ikram onun önüne konur, altını gönderen öder', async () => {
+    await ali.give(500)
+    await vera.give(100)
+    for (const item of ['cay', 'simit', 'kahve']) await order(vera, item)
+    const left = await goldOf(vera)
+    expect((await order(ali, 'lokum', { to: 'rival' })).body.gold).toBe(500 - treatPrices.lokum)
+    expect((await order(ali, 'nargile-nane', { to: 'rival' })).body.gold).toBe(500 - treatPrices.lokum - treatPrices['nargile-nane'])
+    expect(await table()).toEqual(['2 B1 simit', '3 B2 kahve', '4 B0 lokum hediye', '5 B3 nargile-nane hediye'])
+    expect(await goldOf(vera)).toBe(left)
+    await order(ali, 'cay')
+    expect(await table()).toContain('6 A0 cay')
+  })
+
+  test('aynı anda gelen siparişler ayrı sıra alır, hiçbiri kaybolmaz', async () => {
+    await ali.give(200)
+    await vera.give(200)
+    const all = await Promise.all([ali, vera, ali, vera, ali].map((person, index) => order(person, 'cay', { to: index % 2 ? 'rival' : 'me' })))
+    expect(all.map(({ status }) => status)).toEqual(Array(5).fill(200))
+    const { treats } = await view(ali)
+    expect(treats.map(({ seat, slot, no }) => `${seat}${slot}${no}`)).toEqual(['A23', 'A04', 'A15'])
+    expect([await goldOf(ali), await goldOf(vera)]).toEqual([200 - 3 * treatPrices.cay, 200 - 2 * treatPrices.cay])
   })
 
   test('altınsız, yabancı, bitmiş ve bilinmeyen isteklerde masa değişmez', async () => {
@@ -238,6 +288,7 @@ describe('masaya ikram', () => {
     await deniz.give(100)
     expect(await order(deniz, 'cay')).toMatchObject({ status: 404, body: { hata: 'macYok' } })
     expect((await order(deniz, 'ejder')).status).toBe(400)
+    expect((await order(deniz, 'cay', { to: 'herkes' })).status).toBe(400)
     await ali.give(100)
     await record(natural)
     await record(() => ({ type: 'resign', player: 'B', kind: 'normal' }))
@@ -245,13 +296,15 @@ describe('masaya ikram', () => {
     expect([await goldOf(ali), await goldOf(deniz), await db.app.$count(matchTreats, eq(matchTreats.matchId, id))]).toEqual([100, 100, 0])
   })
 
-  test('aynı yer iki kez dolmaz, dördüncü yer yoktur', async () => {
-    const put = (slot: number, seat: Color = 'A') => db.app.insert(matchTreats).values({ matchId: id, seat, slot, itemId: 'cay', price: 10, commandId: randomUUID() })
-    await put(0)
-    expect(await rejection(put(0))).toBe('23505 match_treats_pkey')
-    expect(await rejection(put(3))).toBe('23514 match_treats_slot_check')
-    await put(0, 'B')
-    expect(await db.app.$count(matchTreats, and(eq(matchTreats.matchId, id), eq(matchTreats.slot, 0)))).toBe(2)
+  test('nargile yalnız kendi yerine konur, beşinci yer yoktur', async () => {
+    const put = (slot: number, itemId: 'cay' | 'nargile-elma', commandId: string = randomUUID()) => db.app.insert(matchTreats).values({ matchId: id, seat: 'A', slot, itemId, price: 10, commandId })
+    const commandId = randomUUID()
+    await put(0, 'cay', commandId)
+    expect(await rejection(put(1, 'cay', commandId))).toBe('23505 match_treats_command_key')
+    expect(await rejection(put(3, 'cay'))).toBe('23514 match_treats_hookah_check')
+    expect(await rejection(put(0, 'nargile-elma'))).toBe('23514 match_treats_hookah_check')
+    expect(await rejection(put(4, 'cay'))).toBe('23514 match_treats_slot_check')
+    await put(3, 'nargile-elma')
   })
 })
 

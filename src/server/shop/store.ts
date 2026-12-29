@@ -1,8 +1,8 @@
 import 'server-only'
 import { and, eq, gt, gte, sql } from 'drizzle-orm'
 import { isSpecialAvatar } from '@/avatars'
-import { emptyWallet, isFrameId, itemPrices, type EffectId, type FrameId, type ItemId, type Purchase, type Ranking, type Wallet } from '@/shop'
-import { playerColumns } from '@/server/account/look'
+import { emptyWallet, itemPrices, wearKindOf, type ItemId, type Purchase, type Ranking, type Wallet, type WearKind } from '@/shop'
+import { playerColumns, setColumns } from '@/server/account/look'
 import { transact, type Database, type Transaction } from '@/server/db/client'
 import { ownedItems, profiles, wallets } from '@/server/db/schema'
 import { RequestError } from '@/server/http'
@@ -34,7 +34,8 @@ export async function spend(tx: Transaction, userId: string, price: number): Pro
   return row.gold
 }
 
-const lookColumns = { avatar: playerColumns.avatar, frame: playerColumns.frame, effect: playerColumns.effect }
+const lookColumns = { avatar: playerColumns.avatar, frame: playerColumns.frame, effect: playerColumns.effect, ...setColumns }
+const wornIn = { frame: 'frameId', effect: 'effectId', checkers: 'checkersId', dice: 'diceId' } as const satisfies Record<WearKind, keyof typeof profiles.$inferSelect>
 
 /** Ürünü alır ve takar. Zaten alınmış ürünün altını düşmez, yalnız takılır. Yinelenen istek bu yüzden zararsızdır. */
 export async function takeItem(database: Database, userId: string, item: ItemId): Promise<Purchase> {
@@ -42,18 +43,19 @@ export async function takeItem(database: Database, userId: string, item: ItemId)
     const price = itemPrices[item]
     const bought = await tx.insert(ownedItems).values({ userId, itemId: item, price }).onConflictDoNothing().returning({ itemId: ownedItems.itemId })
     const gold = bought.length > 0 ? await spend(tx, userId, price) : await readGold(tx, userId)
-    const change = isSpecialAvatar(item) ? { avatarId: item } : isFrameId(item) ? { frameId: item } : { effectId: item }
+    const kind = wearKindOf(item)
+    const change = isSpecialAvatar(item) ? { avatarId: item } : kind && { [wornIn[kind]]: item }
+    if (!change) throw new Error(`Takılacak yeri olmayan ürün: ${item}`)
     const [look] = await tx.update(profiles).set(change).where(eq(profiles.userId, userId)).returning(lookColumns)
     if (!look) throw new RequestError(403, 'profilEksik')
     return { look, gold }
   })
 }
 
-/** Çerçeveyi ve isim efektini değiştirir, null çıkarır. Alınmamış ürünü veritabanı da reddeder. */
-export async function wear(database: Database, userId: string, frame: FrameId | null, effect: EffectId | null): Promise<Purchase> {
-  const owned = await readOwned(database, userId)
-  if ([frame, effect].some(item => item !== null && !owned.includes(item))) throw new RequestError(403, 'urunSeninDegil')
-  const [look] = await database.update(profiles).set({ frameId: frame, effectId: effect }).where(eq(profiles.userId, userId)).returning(lookColumns)
+/** Alınmış ürünü yerine takar, null o yeri boşaltır. Alınmamış ürünü veritabanı da reddeder. */
+export async function wear(database: Database, userId: string, kind: WearKind, item: ItemId | null): Promise<Purchase> {
+  if (item && !(await readOwned(database, userId)).includes(item)) throw new RequestError(403, 'urunSeninDegil')
+  const [look] = await database.update(profiles).set({ [wornIn[kind]]: item }).where(eq(profiles.userId, userId)).returning(lookColumns)
   if (!look) throw new RequestError(403, 'profilEksik')
   return { look, gold: await readGold(database, userId) }
 }

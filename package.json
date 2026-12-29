@@ -30,6 +30,7 @@
     "marka": "node scripts/marka/uret.mjs",
     "marka:masa": "node scripts/marka/masa.mjs",
     "marka:ikram": "node scripts/marka/ikramlar.mjs",
+    "marka:takim": "node scripts/marka/takimlar.mjs",
     "marka:logo": "node scripts/marka/logo.mjs",
     "tanitim": "node scripts/ozet.mjs tanitim node --conditions=react-server scripts/db/test.ts tanitim",
     "olcum": "node scripts/ozet.mjs olcum node --conditions=react-server scripts/db/test.ts olcum",

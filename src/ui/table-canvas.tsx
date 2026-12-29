@@ -10,6 +10,7 @@ import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
 import type { Marks } from '@/scene/marks'
 import type { TableScene, Waiting } from '@/scene/table-scene'
+import { plainSets, type Sets } from '@/shop'
 import { FlatBoard } from './flat-board'
 import { useText } from './locale-provider'
 import styles from './table-canvas.module.css'
@@ -30,6 +31,8 @@ type Props = {
   rested?: boolean
   /** Tahtanın yanında duran ikramlar. Masa açıkken gelenler yukarıdan iner. */
   treats?: readonly Treat[]
+  /** Oyuncuların pul ve zar takımları. */
+  sets?: Readonly<Record<Color, Sets>>
   /** Zarlar durunca, masa açılamadıysa hemen çağrılır. */
   onRest?: () => void
   /** Son pul inince çağrılır. */
@@ -43,6 +46,7 @@ type Props = {
 }
 
 const noTreats: readonly Treat[] = []
+const ownSets = { A: plainSets, B: plainSets }
 /** Ekran kartı bağlamı bu kadar kez üst üste kaybolursa yeniden kurmak bırakılır. */
 const MAX_LOSSES = 3
 /** Bu kadar ayakta kalan masanın önceki kayıpları unutulur. */
@@ -114,7 +118,7 @@ function useScene(host: RefObject<HTMLDivElement | null>, onContact: (contact: C
  * 3D masa. Üst öğeyi doldurur, üst öğenin iç boşluğu (padding) masanın girmeyeceği alandır.
  * Three.js ilk gösterimde ayrı parça olarak iner. Cihaz 3D açamıyorsa aynı oyun sade tahtada oynanır.
  */
-export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, treats = noTreats, onRest, onArrive, onContact, pointer, onTap, onScene }: Props) {
+export function TableCanvas({ path, instant = false, viewer, view = 'capraz', marks, roll = null, rested = false, treats = noTreats, sets = ownSets, onRest, onArrive, onContact, pointer, onTap, onScene }: Props) {
   const t = useText(mac)
   const host = useRef<HTMLDivElement>(null)
   const { scene, failed } = useScene(host, contact => onContact?.(contact))
@@ -128,6 +132,11 @@ export function TableCanvas({ path, instant = false, viewer, view = 'capraz', ma
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (box) setPicture(box)
   }, [])
+
+  // İlk çizimden önce giyinir, oyun sırasında takım değişmesi beklenmez ama değişirse yerinde yenilenir.
+  useEffect(() => {
+    scene?.setSets(sets)
+  }, [scene, sets])
 
   const arrived = useEffectEvent((board: Board) => onArrive?.(board))
   const place = useEffectEvent((table: TableScene) => table.setPath(path, viewer, () => arrived(path.at(-1)!), instant))

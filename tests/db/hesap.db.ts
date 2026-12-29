@@ -417,7 +417,7 @@ describe('profil', () => {
     expect(await saved(device.userId)).toMatchObject({ displayName: 'Işıl Щукина', avatarId: 'leylek', locale: 'ru' })
     expect(await device.save('IŞIL щукина', 'fok')).toMatchObject({ status: 200 })
     expect(await saved(device.userId)).toMatchObject({ displayName: 'IŞIL щукина', avatarId: 'fok', locale: 'tr' })
-    expect(await api.requirePlayer(services, cookiesOf(device))).toEqual({ userId: device.userId, profile: { name: 'IŞIL щукина', avatar: 'fok', frame: null, effect: null, locale: 'tr' } })
+    expect(await api.requirePlayer(services, cookiesOf(device))).toEqual({ userId: device.userId, profile: { name: 'IŞIL щукина', avatar: 'fok', frame: null, effect: null, checkers: null, dice: null, locale: 'tr' } })
   })
 
   test('aynı veya benzer adı aynı anda isteyenlerden yalnız biri alır', async () => {

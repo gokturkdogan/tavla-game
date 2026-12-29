@@ -5,28 +5,32 @@ const { radius: R, height: H } = CHECKER
 type Tone = 'body' | 'ring' | 'edge'
 type Ring = { r: number; y: number; tone?: Tone }
 
-/** Alt yüzden üst ortaya kesit: yuvarlak kenar, oyuk halka ve hafif çukur göbek. */
-function profile(): Ring[] {
-  const arc = (center: [number, number], radius: number, from: number, to: number, count: number): Ring[] =>
-    Array.from({ length: count + 1 }, (_, i) => {
-      const angle = from + (to - from) * i / count
-      return { r: center[0] + radius * Math.cos(angle), y: center[1] + radius * Math.sin(angle) }
-    })
-  return [
-    { r: 0, y: 0.004 }, { r: R - 0.08, y: 0 },
-    ...arc([R - 0.06, 0.06], 0.06, -Math.PI / 2, 0, 4),
-    // Omuzdaki dar şerit, koyu pulda pirinç kontur olur.
-    ...arc([R - 0.09, H - 0.09], 0.09, 0, Math.PI / 2, 9).map((point, i) => (i >= 3 && i <= 6 ? { ...point, tone: 'edge' as const } : point)),
-    { r: 0.325, y: H },
-    { r: 0.315, y: H - 0.006, tone: 'ring' }, { r: 0.305, y: H - 0.024, tone: 'ring' },
-    { r: 0.28, y: H - 0.024, tone: 'ring' }, { r: 0.27, y: H - 0.008, tone: 'ring' },
-    { r: 0.255, y: H - 0.004 }, { r: 0.2, y: H - 0.007 }, { r: 0.12, y: H - 0.011 }, { r: 0, y: H - 0.013 },
-  ]
-}
+const arc = (center: [number, number], radius: number, from: number, to: number, count: number): Ring[] =>
+  Array.from({ length: count + 1 }, (_, i) => {
+    const angle = from + (to - from) * i / count
+    return { r: center[0] + radius * Math.cos(angle), y: center[1] + radius * Math.sin(angle) }
+  })
+const foot = (): Ring[] => [{ r: 0, y: 0.004 }, { r: R - 0.08, y: 0 }, ...arc([R - 0.06, 0.06], 0.06, -Math.PI / 2, 0, 4)]
 
-/** İki rengin ortak gövdesi. Gövde, halka ve kenar rengi köşelerde, sedef deseni üstten izdüşümde taşınır. */
-export function checkerGeometry(palette: Record<Tone, string>): LatheGeometry {
-  const points = profile()
+/** Alt yüzden üst ortaya kesit: yuvarlak kenar, oyuk halka ve hafif çukur göbek. */
+const plain = (): Ring[] => [
+  ...foot(),
+  // Omuzdaki dar şerit, koyu pulda pirinç kontur olur.
+  ...arc([R - 0.09, H - 0.09], 0.09, 0, Math.PI / 2, 9).map((point, i) => (i >= 3 && i <= 6 ? { ...point, tone: 'edge' as const } : point)),
+  { r: 0.325, y: H },
+  { r: 0.315, y: H - 0.006, tone: 'ring' }, { r: 0.305, y: H - 0.024, tone: 'ring' },
+  { r: 0.28, y: H - 0.024, tone: 'ring' }, { r: 0.27, y: H - 0.008, tone: 'ring' },
+  { r: 0.255, y: H - 0.004 }, { r: 0.2, y: H - 0.007 }, { r: 0.12, y: H - 0.011 }, { r: 0, y: H - 0.013 },
+]
+/** Oymalı pul: dar bir kenarın içinde düz göbek. Desen göbeğe ve kenara dokuyla işlenir. */
+const medallion = (): Ring[] => [
+  ...foot(),
+  ...arc([R - 0.075, H - 0.075], 0.075, 0, Math.PI / 2, 8),
+  { r: 0.35, y: H }, { r: 0.342, y: H - 0.004 }, { r: 0.336, y: H - 0.018 }, { r: 0.328, y: H - 0.022 }, { r: 0.16, y: H - 0.022 }, { r: 0, y: H - 0.022 },
+]
+
+/** Gövde, halka ve kenar rengi köşelerde, desen üstten izdüşümde taşınır. */
+function turned(points: readonly Ring[], palette: Record<Tone, string>): LatheGeometry {
   const geometry = new LatheGeometry(points.map(({ r, y }) => new Vector2(r, y)), 56)
   const { position } = geometry.attributes
   const uv = geometry.attributes.uv as BufferAttribute
@@ -39,6 +43,9 @@ export function checkerGeometry(palette: Record<Tone, string>): LatheGeometry {
   geometry.setAttribute('color', new BufferAttribute(colors, 3))
   return geometry
 }
+
+export const checkerGeometry = (palette: Record<Tone, string>) => turned(plain(), palette)
+export const carvedGeometry = () => turned(medallion(), { body: '#fff', ring: '#fff', edge: '#fff' })
 
 const axis = { y: new Vector3(0, 1, 0), x: new Vector3(1, 0, 0) }
 const one = new Vector3(1, 1, 1)

@@ -154,11 +154,11 @@ test.describe('Türkçe', () => {
     expect((await page.context().cookies()).map(cookie => cookie.name).filter(cookie => cookie.includes('session'))).toEqual([])
   })
 
-  test('altınla alınan çerçeve takılır, yenilenen sayfada ve lobide durur', async ({ page }) => {
+  test('altınla alınan çerçeve ve pul takımı takılır, yenilenen sayfada durur, çıkarılınca kalkar', async ({ page }) => {
     const [email, name] = [newEmail(), newName('Usta ')]
     await join(page, email, name)
     const [{ id }] = await getDatabase().select({ id: user.id }).from(user).where(eq(user.email, email)) as [{ id: string }]
-    await getDatabase().insert(wallets).values({ userId: id, gold: 400, points: 1_250 })
+    await getDatabase().insert(wallets).values({ userId: id, gold: 600, points: 1_250 })
     await page.goto('/profil')
     const card = page.getByRole('region', { name: 'Birikimin' })
     await expect(card).toContainText('1.250')
@@ -166,9 +166,20 @@ test.describe('Türkçe', () => {
     const box = page.getByRole('dialog', { name: 'Neon halka' })
     await box.getByRole('button', { name: /karşılığında al$/ }).click()
     await expect(box.getByRole('status')).toHaveText('Senin oldu ve takıldı.')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: `Gül oyma, ${itemPrices['pul-gul']} altın` }).click()
+    const set = page.getByRole('dialog', { name: 'Gül oyma' })
+    await set.getByRole('button', { name: /karşılığında al$/ }).click()
+    await expect(set.getByRole('status')).toHaveText('Senin oldu ve takıldı.')
     await page.reload()
     await expect(page.getByRole('button', { name: 'Neon halka, takılı' })).toBeVisible()
-    await expect(card).toContainText(String(400 - itemPrices['cerceve-neon']))
+    await expect(card).toContainText(String(600 - itemPrices['cerceve-neon'] - itemPrices['pul-gul']))
+    await page.getByRole('button', { name: 'Gül oyma, takılı' }).click()
+    await set.getByRole('button', { name: 'Çıkar' }).click()
+    await expect(set).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Gül oyma, senin' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Neon halka, takılı' })).toBeVisible()
     await page.getByRole('tab', { name: 'Sıralama' }).click()
     await expect(page.getByRole('tabpanel').getByRole('listitem').filter({ hasText: name })).toContainText('1.250')
     await page.goto('/')

@@ -2,13 +2,13 @@
 
 import { opponent, type Color } from '@/game'
 import { mac } from '@/i18n/messages/mac'
-import type { Player } from '@/play/match-view'
+import type { SeatedPlayer } from '@/play/match-view'
 import { Avatar } from '../avatar'
 import { useText } from '../locale-provider'
 import { PlayerName } from '../player-name'
 import styles from './match-intro.module.css'
 
-export type Players = Readonly<Record<Color, Player>>
+export type Players = Readonly<Record<Color, SeatedPlayer>>
 
 /** Eşleşme anı: iki oyuncu karşı karşıya gelir, altlarında hangi renkle oynadıkları yazar. */
 export function MatchIntro({ players, viewer }: { players: Players; viewer: Color }) {

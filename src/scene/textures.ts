@@ -29,7 +29,7 @@ function texture(width: number, height: number, anisotropy: number, color: boole
 }
 
 /** Yükseklik alanından teğet uzayında normal haritası. Kenarlar döşemeye uygun sarılır. */
-function normals(width: number, height: number, anisotropy: number, field: Float32Array, strength: number): DataTexture {
+export function normals(width: number, height: number, anisotropy: number, field: Float32Array, strength: number): DataTexture {
   const at = (x: number, y: number) => field[((y + height) % height) * width + ((x + width) % width)]!
   return texture(width, height, anisotropy, false, (x, y) => {
     const dx = (at(x - 1, y) - at(x + 1, y)) * strength

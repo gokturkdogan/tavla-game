@@ -7,7 +7,7 @@ import { mac } from '@/i18n/messages/mac'
 import { odul } from '@/i18n/messages/odul'
 import type { TurnClock } from '@/live/turn-clock'
 import { emptyDraft, reduceDraft, viewDraft, type Draft, type DraftEvent, type From, type To, type Turn } from '@/play/draft'
-import type { MatchView, Treat } from '@/play/match-view'
+import { ordersOf, type MatchView, type Treat } from '@/play/match-view'
 import { MIN_EVENTS, totalPoints, type Gain, type Points, type Scores } from '@/play/rewards'
 import type { Roll } from '@/scene/dice'
 import type { Spot } from '@/scene/layout'
@@ -164,7 +164,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
   const [arrived, setArrived] = useState<Board | null>(null)
   const [greeted, setGreeted] = useState(!announce)
   const [tally, setTally] = useState({ revision, scores })
-  const [servedCount, setServedCount] = useState(treats?.length ?? 0)
+  const [servedCount, setServedCount] = useState(ordersOf(treats ?? []))
   const [news, setNews] = useState<News | null>(null)
   const [profiled, setProfiled] = useState(false)
   useSoundReady()
@@ -225,8 +225,8 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
     setTally({ revision, scores })
     if (!still && gains && gains.length > 0) setNews({ gains })
   }
-  if (treats && treats.length > servedCount) {
-    setServedCount(treats.length)
+  if (treats && ordersOf(treats) > servedCount) {
+    setServedCount(ordersOf(treats))
     setNews({ treat: treats.at(-1)! })
   }
   useEffect(() => {
@@ -323,6 +323,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         roll={waiting ? { waiting: acting ? [acting, acting] : ['A', 'B'] } : introduced ? roll : null}
         rested={!rolling}
         treats={treats}
+        {...(players && { sets: players })}
         onRest={() => { if (roll && introduced) setRestedRoll(roll.id) }}
         onArrive={setArrived}
         onContact={hear}

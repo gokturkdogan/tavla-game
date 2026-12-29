@@ -6,9 +6,12 @@ import sharp from 'sharp'
 import { avatarIds, avatarSrc, freeAvatarIds, specialAvatarIds, stillAvatarSrc } from '../src/avatars.ts'
 import { brand } from '../src/brand.ts'
 import { avatarNames } from '../src/i18n/avatar-names.ts'
+import { checkerSetIds, diceSetIds, effectIds, frameIds } from '../src/shop.ts'
 import { avatarKimlikleri } from './marka/avatarlar.mjs'
+import { cerceveKimlikleri } from './marka/cerceveler.mjs'
 import { masaGorseli } from './marka/masa.mjs'
 import { ozelKimlikler } from './marka/ozel-avatarlar.mjs'
+import { takimGorseli } from './marka/takimlar.mjs'
 import { icoBoyutlari, pngDosyalari, svgDosyalari } from './marka/uret.mjs'
 
 const oku = yol => readFileSync(new URL('../' + yol, import.meta.url))
@@ -22,16 +25,32 @@ test('SVG dosyaları ana çizimle aynı ve bağımsız', () => {
   }
 })
 
-test('24 avatarın kimliği, dosyası ve iki dilde benzersiz adı eşleşir', () => {
-  assert.equal(avatarIds.length, 24)
+test('28 avatarın kimliği, dosyası ve iki dilde benzersiz adı eşleşir', () => {
+  assert.equal(avatarIds.length, 28)
   assert.deepEqual(sirala(avatarKimlikleri), sirala(freeAvatarIds))
   assert.deepEqual(sirala(ozelKimlikler), sirala(specialAvatarIds))
   const dosyalar = [...avatarIds.map(avatarSrc), ...specialAvatarIds.map(stillAvatarSrc)].map(yol => yol.replace('/avatars/', ''))
   assert.deepEqual(sirala(readdirSync(new URL('../public/avatars/', import.meta.url))), sirala(dosyalar))
   for (const [dil, adlar] of Object.entries(avatarNames)) {
     assert.deepEqual(sirala(Object.keys(adlar)), sirala(avatarIds), dil)
-    assert.equal(new Set(Object.values(adlar)).size, 24, dil)
+    assert.equal(new Set(Object.values(adlar)).size, 28, dil)
   }
+})
+
+test('şekilli çerçeve katalogdadır, durağandır ve biçim kuralında aynı adla takılır', () => {
+  const kurallar = oku('src/ui/avatar.module.css').toString('utf8')
+  assert.deepEqual(sirala(readdirSync(new URL('../public/frames/', import.meta.url))), sirala(cerceveKimlikleri.map(id => id + '.svg')))
+  for (const id of cerceveKimlikleri) {
+    assert.ok(frameIds.includes(id), id)
+    assert.ok(kurallar.includes(`url('/frames/${id}.svg')`), id)
+    const cizim = oku(`public/frames/${id}.svg`).toString('utf8')
+    assert.doesNotMatch(cizim, /<animate/, id)
+    assert.ok(cizim.length < 16_000, id + ' ' + cizim.length + ' bayt')
+  }
+  // Halkayla çizilenler ve şekilliler birlikte kataloğu doldurur: biçimi olmayan çerçeve satılmaz.
+  for (const id of frameIds) assert.ok(kurallar.includes(`data-cerceve='${id}'`), id)
+  const efektler = oku('src/ui/player-name.module.css').toString('utf8')
+  for (const id of effectIds) assert.ok(efektler.includes(`data-efekt='${id}'`), id)
 })
 
 test('yalnız altınla alınan avatar oynar, azaltılmış hareketteki eşi durur', () => {
@@ -97,5 +116,17 @@ test('CSS marka renkleri tek kaynakla aynı', () => {
   const css = oku('src/app/globals.css').toString('utf8')
   for (const [ad, renk] of Object.entries(brand.colors)) {
     assert.match(css, new RegExp(`--brand-${ad}: ${renk};`, 'i'))
+  }
+})
+
+test('her pul ve zar takımının saydam ve hafif bir dükkân görseli var', async () => {
+  const { klasor, width, height } = takimGorseli
+  const dosyalar = [...checkerSetIds, ...diceSetIds].map(id => id + '.webp')
+  assert.deepEqual(sirala(readdirSync(new URL('../' + klasor, import.meta.url))), sirala(dosyalar))
+  for (const dosya of dosyalar) {
+    const veri = oku(klasor + '/' + dosya)
+    const bilgi = await sharp(veri).metadata()
+    assert.deepEqual([bilgi.format, bilgi.width, bilgi.height, bilgi.hasAlpha], ['webp', width, height, true], dosya)
+    assert.ok(veri.length < 60_000, dosya)
   }
 })

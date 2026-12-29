@@ -1,9 +1,9 @@
 import 'server-only'
 import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm'
 import { colors } from '@/game'
-import type { MatchEvent, MatchView, Player, Treat } from '@/play/match-view'
+import type { MatchEvent, MatchView, SeatedPlayer, Treat } from '@/play/match-view'
 import { MIN_EVENTS, noScores, type Points, type Scores } from '@/play/rewards'
-import { playerColumns } from '@/server/account/look'
+import { playerColumns, setColumns } from '@/server/account/look'
 import type { Database, Transaction } from '@/server/db/client'
 import { matchEvents, matches, matchPlayers, matchScores, matchTreats, profiles, wallets } from '@/server/db/schema'
 import { parseEvent } from './events'
@@ -13,13 +13,13 @@ export type Seating = Pick<MatchView, 'seat' | 'players'>
 
 /** Kullanıcının koltuğu ve iki profil. Maç yoksa veya kullanıcı katılımcı değilse null, ikisi dışarıdan ayırt edilmez. */
 export async function readSeating(database: Database | Transaction, matchId: string, userId: string): Promise<Seating | null> {
-  const rows = await database.select({ seat: matchPlayers.seat, userId: matchPlayers.userId, ...playerColumns })
+  const rows = await database.select({ seat: matchPlayers.seat, userId: matchPlayers.userId, ...playerColumns, ...setColumns })
     .from(matchPlayers).innerJoin(profiles, eq(profiles.userId, matchPlayers.userId)).where(eq(matchPlayers.matchId, matchId))
   const own = rows.find(row => row.userId === userId)
   if (!own) return null
-  const [A, B] = colors.map((color): Player | undefined => {
+  const [A, B] = colors.map((color): SeatedPlayer | undefined => {
     const row = rows.find(({ seat }) => seat === color)
-    return row && { name: row.name, avatar: row.avatar, frame: row.frame, effect: row.effect }
+    return row && { name: row.name, avatar: row.avatar, frame: row.frame, effect: row.effect, checkers: row.checkers, dice: row.dice }
   })
   if (!A || !B) throw new CorruptMatchError('Maçın bir koltuğu boş')
   return { seat: own.seat, players: { A, B } }
@@ -34,19 +34,24 @@ const baseOf = sql<Points>`(select json_object_agg(${matchPlayers.seat}, coalesc
   from ${matchPlayers} left join ${wallets} on ${wallets.userId} = ${matchPlayers.userId}
   left join ${matchScores} on ${matchScores.matchId} = ${matchPlayers.matchId} and ${matchScores.seat} = ${matchPlayers.seat}
   where ${matchPlayers.matchId} = ${matches.id})`
-const treatsOf = sql<Treat[] | null>`(select json_agg(json_build_object('seat', ${matchTreats.seat}, 'slot', ${matchTreats.slot}, 'item', ${matchTreats.itemId}) order by ${matchTreats.createdAt}, ${matchTreats.seat}, ${matchTreats.slot})
-  from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
+/** Her yerde duran son ikram. `no` kaldırılanları da sayan sipariş sırasıdır. */
+const treatsOf = (matchId: typeof matches.id | string) => sql<Treat[] | null>`(select json_agg(json_build_object('seat', seat, 'slot', slot, 'item', item_id, 'gift', gift, 'no', no) order by no)
+  from (select ${matchTreats.seat}, ${matchTreats.slot}, ${matchTreats.itemId}, ${matchTreats.gift},
+      (row_number() over (order by ${matchTreats.id}))::int as no,
+      row_number() over (partition by ${matchTreats.seat}, ${matchTreats.slot} order by ${matchTreats.id} desc) as age
+    from ${matchTreats} where ${matchTreats.matchId} = ${matchId}) as orders
+  where age = 1)`
 const treatCount = sql<number>`(select count(*)::int from ${matchTreats} where ${matchTreats.matchId} = ${matches.id})`
 
-/** Masadaki ikramlar, konma sırasıyla. */
+/** Masada duran ikramlar, sipariş sırasıyla. */
 export async function readTreats(database: Database | Transaction, matchId: string): Promise<readonly Treat[]> {
-  return database.select({ seat: matchTreats.seat, slot: matchTreats.slot, item: matchTreats.itemId }).from(matchTreats)
-    .where(eq(matchTreats.matchId, matchId)).orderBy(asc(matchTreats.createdAt), asc(matchTreats.seat), asc(matchTreats.slot))
+  const [row] = await database.select({ treats: treatsOf(matchId) }).from(matches).where(eq(matches.id, matchId))
+  return row?.treats ?? []
 }
 
 export type Version = Pick<MatchView, 'seat' | 'revision' | 'remainingMs'> & { readonly finished: boolean; readonly treats: number }
 
-/** Düzenli sorgunun tek okuması: üyelik, sürüm, ikram sayısı ve süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
+/** Düzenli sorgunun tek okuması: üyelik, sürüm, sipariş sayısı ve süre birlikte gelir. Maç yoksa veya kullanıcı katılımcı değilse null. */
 export async function readVersion(database: Database, matchId: string, userId: string): Promise<Version | null> {
   const [row] = await database.select({ seat: matchPlayers.seat, revision: matches.revision, status: matches.status, deadlineAt: matches.deadlineAt, treats: treatCount, now: clock })
     .from(matchPlayers).innerJoin(matches, eq(matches.id, matchPlayers.matchId))
@@ -83,7 +88,7 @@ export async function readMatchView(database: Database | Transaction, matchId: s
   const thrown = database.select({ id: matchEvents.revision, payload: matchEvents.payload }).from(matchEvents)
     .where(and(eq(matchEvents.matchId, matches.id), sql`${matchEvents.payload}->>'type' in ('opening', 'roll')`))
     .orderBy(desc(matchEvents.revision)).limit(1).as('atis')
-  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, base: baseOf, scores: scoresOf, treats: treatsOf, now: clock }).from(matches)
+  const [row] = await database.select({ match: matches, last: matchEvents.payload, rollId: thrown.id, roll: thrown.payload, base: baseOf, scores: scoresOf, treats: treatsOf(matches.id), now: clock }).from(matches)
     .leftJoin(matchEvents, and(eq(matchEvents.matchId, matches.id), eq(matchEvents.revision, matches.revision)))
     .leftJoinLateral(thrown, sql`true`)
     .where(eq(matches.id, matchId))

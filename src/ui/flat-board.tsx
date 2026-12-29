@@ -102,7 +102,7 @@ export function FlatBoard({ path, instant, viewer, marks, treats, onTap, onArriv
 
   /** İkramlar söyleyenin tarafında, tahtanın kenarında durur. */
   const served = (seat: Color) => {
-    const own = treats.filter(treat => treat.seat === seat)
+    const own = treats.filter(treat => treat.seat === seat).sort((a, b) => a.slot - b.slot)
     return own.length > 0 && (
       <ul className={styles.treats}>
         {own.map(({ slot, item }) => <li key={slot}><Picture src={`/treats/${item}.webp`} alt={shopNames[locale][item]} width={40} height={40} /></li>)}

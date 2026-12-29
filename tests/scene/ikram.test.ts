@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { frameCamera, toPixels, type Frame } from '@/scene/camera'
 import { outer, slotAxis, slotOf, TABLE } from '@/scene/layout'
 import { gainSpot, labelPose, spread } from '@/scene/rewards'
-import { TREAT_HEIGHT, TREAT_RADIUS } from '@/scene/treat-models'
-import { arrangements, DROP_MS, dropPose, treatCorners, treatSpot } from '@/scene/treats'
+import { finishes } from '@/scene/treat-kit'
+import { TREAT_RADIUS, treatParts } from '@/scene/treat-models'
+import { arrangements, DROP_MS, dropPose, LEAVE_MS, leavePose, treatCorners, treatHeight, treatSpot } from '@/scene/treats'
+import { HOOKAH_SLOT, isHookah, treatIds } from '@/shop'
 
 const viewers = ['A', 'B'] as const
 const seats = ['A', 'B'] as const
-const places = seats.flatMap(seat => [0, 1, 2].map(slot => ({ seat, slot })))
+const places = seats.flatMap(seat => [0, 1, 2, HOOKAH_SLOT].map(slot => ({ seat, slot })))
 
 describe('ikramların yeri', () => {
   it.each(arrangements.flatMap(arrangement => viewers.map(viewer => [arrangement, viewer] as const)))('%s dizilişte %s için tahtaya ve birbirine değmez', (arrangement, viewer) => {
@@ -32,14 +34,14 @@ describe('ikramların yeri', () => {
     ['320×568', { width: 320, height: 568, insets: { ...none, top: 56, bottom: 112 } }],
     ['844×390', { width: 844, height: 390, insets: { top: 8, right: 180, bottom: 21, left: 59 } }],
   ]
-  it.each(frames.flatMap(([name, frame]) => viewers.map(viewer => [name, viewer, frame] as const)))('%s ekranda %s için altı ikram da kadrajdadır', (_, viewer, frame) => {
+  it.each(frames.flatMap(([name, frame]) => viewers.map(viewer => [name, viewer, frame] as const)))('%s ekranda %s için bütün yerler kadrajdadır', (_, viewer, frame) => {
     const full = places.map(treat => ({ treat, weight: 1 }))
     for (const arrangement of arrangements) {
       const camera = new PerspectiveCamera()
       frameCamera(camera, frame, 'capraz', treatCorners(viewer, full, arrangement))
       for (const place of places) {
         const { x, z, scale } = treatSpot(viewer, place, arrangement)
-        for (const up of [0, TREAT_HEIGHT * scale]) {
+        for (const up of [0, treatHeight(place.slot) * scale]) {
           const spot = toPixels(camera, frame, x, TABLE.bottom + up, z)
           expect(spot.x).toBeGreaterThan(frame.insets.left)
           expect(spot.x).toBeLessThan(frame.width - frame.insets.right)
@@ -58,6 +60,25 @@ describe('ikramların yeri', () => {
   })
 })
 
+describe('ikram modelleri', () => {
+  it.each(treatIds)('%s yerine sığar, tablanın altına inmez', id => {
+    const parts = treatParts(id)
+    const boxes = finishes.flatMap(finish => {
+      parts[finish]?.computeBoundingBox()
+      return parts[finish]?.boundingBox ?? []
+    })
+    expect(boxes.length).toBeGreaterThan(0)
+    expect(Math.min(...boxes.map(({ min }) => min.y))).toBeGreaterThan(-0.02)
+    expect(Math.max(...boxes.map(({ max }) => max.y))).toBeLessThanOrEqual(treatHeight(isHookah(id) ? HOOKAH_SLOT : 0) + 0.01)
+    // Köşeler değil gövde dairesel yere sığar.
+    const reach = Math.max(...finishes.flatMap(finish => {
+      const position = parts[finish]?.attributes.position
+      return position ? Array.from({ length: position.count }, (_, i) => Math.hypot(position.getX(i), position.getZ(i))) : []
+    }).reduce<number[]>((most, value) => (value > most[0]! ? [value] : most), [0]))
+    expect(reach).toBeLessThanOrEqual(TREAT_RADIUS + 0.03)
+  })
+})
+
 describe('ikramın inişi', () => {
   it('yukarıdan başlar, tablanın altına geçmez ve düz durur', () => {
     expect(dropPose(0).height).toBeGreaterThan(5)
@@ -69,6 +90,14 @@ describe('ikramın inişi', () => {
 
   it('kareler arasında sıçramaz', () => {
     for (let ms = 0; ms < DROP_MS; ms += 4) expect(Math.abs(dropPose(ms + 4).height - dropPose(ms).height)).toBeLessThan(0.2)
+  })
+})
+
+describe('eski ikramın kaldırılması', () => {
+  it('yerinden başlar, yükselir ve küçülerek kaybolur', () => {
+    expect(leavePose(0)).toEqual({ height: 0, size: 1 })
+    expect(leavePose(LEAVE_MS / 2).height).toBeGreaterThan(0)
+    expect(leavePose(LEAVE_MS).size).toBe(0)
   })
 })
 

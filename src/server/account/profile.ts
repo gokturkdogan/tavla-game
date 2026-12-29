@@ -2,19 +2,19 @@ import 'server-only'
 import { and, eq } from 'drizzle-orm'
 import { isAvatarId, isSpecialAvatar } from '@/avatars'
 import { isLocale, type Locale } from '@/i18n/locale'
-import type { Player } from '@/play/match-view'
+import type { SeatedPlayer } from '@/play/match-view'
 import { cleanName, nameError, nameKey } from '@/profile-name'
 import type { Database } from '@/server/db/client'
 import { isUniqueViolation } from '@/server/db/errors'
 import { ownedItems, profiles, user } from '@/server/db/schema'
 import { RequestError } from '@/server/http'
-import { playerColumns } from './look'
+import { playerColumns, setColumns } from './look'
 
 /** Rakibe de gösterilebilen alanlar. E-posta burada hiçbir zaman bulunmaz. */
-export type Profile = Player & { readonly locale: Locale }
+export type Profile = SeatedPlayer & { readonly locale: Locale }
 
 export async function readProfile(database: Database, userId: string): Promise<Profile | null> {
-  const [row] = await database.select({ ...playerColumns, locale: profiles.locale })
+  const [row] = await database.select({ ...playerColumns, ...setColumns, locale: profiles.locale })
     .from(profiles).where(eq(profiles.userId, userId))
   return row ?? null
 }

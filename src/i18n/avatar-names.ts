@@ -27,6 +27,10 @@ export const avatarNames: Record<Locale, Record<AvatarId, string>> = {
     astronot: 'Uzaydaki astronot',
     anka: 'Kanat çırpan anka',
     ejder: 'Alev püskürten ejder',
+    panda: 'Bambu kemiren panda',
+    korsan: 'Papağanlı korsan',
+    buyucu: 'Yıldız saçan büyücü',
+    aslan: 'Yelesi dalgalanan aslan',
   },
   ru: {
     tilki: 'Лиса в шарфе',
@@ -53,5 +57,9 @@ export const avatarNames: Record<Locale, Record<AvatarId, string>> = {
     astronot: 'Космонавт на орбите',
     anka: 'Феникс с крыльями',
     ejder: 'Огнедышащий дракон',
+    panda: 'Панда с бамбуком',
+    korsan: 'Пират с попугаем',
+    buyucu: 'Звёздный волшебник',
+    aslan: 'Лев с пышной гривой',
   },
 }

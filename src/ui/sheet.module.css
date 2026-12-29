@@ -54,7 +54,25 @@
 /* Yatay telefonda yükseklik azdır, yan yana içerik enine açılır. */
 @media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
   .sheet[data-genis='true'] {
-    width: min(100% - 2 * var(--space-4), 36rem);
+    width: min(100% - 2 * var(--space-4), 40rem);
+  }
+
+  /* Kapatma düğmesi başlığın yanına çıkar, kalan yükseklik içeriğindir. */
+  .sheet[data-genis='true'] .form {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .sheet[data-genis='true'] .content {
+    grid-area: 2 / 1 / 3 / 3;
+    max-height: 100%;
+  }
+
+  .sheet[data-genis='true'] .form > button {
+    grid-area: 1 / 2;
+    min-height: 2.75rem;
+    padding-block: 0;
   }
 }
 

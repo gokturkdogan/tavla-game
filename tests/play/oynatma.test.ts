@@ -21,7 +21,7 @@ function record(seed: number, length: number): { view: (revision: number) => Mat
     events.push(event)
     states.push(result.state)
   }
-  const player = { name: 'x', avatar: 'nazar', frame: null, effect: null } as const
+  const player = { name: 'x', avatar: 'nazar', frame: null, effect: null, checkers: null, dice: null } as const
   const scores = events.reduce<Scores[]>((all, event, index) => [...all, addGains(all[index]!, gainsOf(states[index]!, event, states[index + 1]!, index + 1))], [noScores])
   return {
     view(revision) {

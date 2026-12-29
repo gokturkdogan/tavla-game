@@ -14,12 +14,22 @@
   color: #d5ffe4;
 }
 
-.name:is([data-efekt='isim-mavi'], [data-efekt='isim-pembe'], [data-efekt='isim-yesil']) {
+.name[data-efekt='isim-mor'] {
+  --isik: #9a4dff;
+  color: #ead9ff;
+}
+
+.name[data-efekt='isim-turuncu'] {
+  --isik: #ff7a1a;
+  color: #ffe6cf;
+}
+
+.name:is([data-efekt='isim-mavi'], [data-efekt='isim-pembe'], [data-efekt='isim-yesil'], [data-efekt='isim-mor'], [data-efekt='isim-turuncu']) {
   text-shadow: 0 0 2px var(--isik), 0 0 6px var(--isik), 0 0 14px var(--isik);
 }
 
 /* Boyalı yazı: renk geçişi harflerin içinden akar. */
-.name:is([data-efekt='isim-altin'], [data-efekt='isim-alev'], [data-efekt='isim-gokkusagi']) {
+.name:is([data-efekt='isim-altin'], [data-efekt='isim-alev'], [data-efekt='isim-gokkusagi'], [data-efekt='isim-krom'], [data-efekt='isim-buz'], [data-efekt='isim-deniz'], [data-efekt='isim-yakut'], [data-efekt='isim-galaksi']) {
   background: var(--boya) 0 50% / 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -39,8 +49,39 @@
   --boya: linear-gradient(90deg, #ff9aa2, #ffd48a 17%, #f6f79a 33%, #9df0b4 50%, #97dcff 67%, #d0b3ff 83%, #ff9aa2);
 }
 
+.name[data-efekt='isim-krom'] {
+  --boya: linear-gradient(100deg, #aebccb, #ffffff 14%, #93a4b6 30%, #e6eef6 44%, #ffffff 50%, #9fb0c1 64%, #f4f9ff 82%, #aebccb);
+}
+
+.name[data-efekt='isim-buz'] {
+  --boya: linear-gradient(100deg, #a9e4ff, #ffffff 22%, #7fd0f7 42%, #e4f8ff 56%, #8fd9fb 76%, #a9e4ff);
+  filter: drop-shadow(0 0 3px rgb(127 212 255 / 0.7));
+}
+
+.name[data-efekt='isim-deniz'] {
+  --boya: linear-gradient(100deg, #57d6c4, #6fbdf5 24%, #b9f7ec 42%, #57d6c4 58%, #7cc4ff 80%, #57d6c4);
+}
+
+.name[data-efekt='isim-yakut'] {
+  --boya: linear-gradient(100deg, #ff8a9c, #ffc4cc 20%, #ff7088 40%, #ffeef0 50%, #ff7088 60%, #ffa9b5 82%, #ff8a9c);
+  filter: drop-shadow(0 0 3px rgb(255 58 92 / 0.6));
+}
+
+/* Boyanın üstünde küçük parıltılar da akar: yıldızlar harflerin içinden geçer. */
+.name[data-efekt='isim-galaksi'] {
+  --boya: radial-gradient(circle at 12% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 37% 68%, #fff 0 1px, transparent 2px),
+    radial-gradient(circle at 63% 34%, #fff 0 1px, transparent 2px), radial-gradient(circle at 86% 62%, #fff 0 1px, transparent 2px),
+    linear-gradient(90deg, #ff9be0, #c3a6ff 25%, #8fd8ff 50%, #c3a6ff 75%, #ff9be0);
+  background: var(--boya);
+  background-position: 0 50%;
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 4px rgb(155 107 255 / 0.75));
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .name:is([data-efekt='isim-mavi'], [data-efekt='isim-pembe'], [data-efekt='isim-yesil']) {
+  .name:is([data-efekt='isim-mavi'], [data-efekt='isim-pembe'], [data-efekt='isim-yesil'], [data-efekt='isim-mor'], [data-efekt='isim-turuncu']) {
     animation: neon 4.5s linear infinite;
   }
 
@@ -52,8 +93,16 @@
     animation: ak 1.8s linear infinite;
   }
 
-  .name[data-efekt='isim-gokkusagi'] {
+  .name:is([data-efekt='isim-gokkusagi'], [data-efekt='isim-deniz']) {
     animation: ak 5s linear infinite;
+  }
+
+  .name:is([data-efekt='isim-krom'], [data-efekt='isim-yakut']) {
+    animation: ak 3.6s linear infinite;
+  }
+
+  .name:is([data-efekt='isim-buz'], [data-efekt='isim-galaksi']) {
+    animation: ak 7s linear infinite;
   }
 }
 

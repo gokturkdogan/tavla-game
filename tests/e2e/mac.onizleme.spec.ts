@@ -4,7 +4,8 @@ import type { MatchEvent, MatchNews, MatchView, Rematch, Standings } from '@/pla
 import { expectFits, phoneSizes, screenSizes, setHidden } from './yardimci'
 
 // Sunucunun yanıtını test verir, ekranın ağ kesintisi ve gecikmedeki davranışı ölçülür.
-const players = { A: { name: 'Işıl', avatar: 'tilki', frame: null, effect: null }, B: { name: 'Kaptan', avatar: 'kaptan', frame: null, effect: null } } as const
+const plain = { frame: null, effect: null, checkers: null, dice: null } as const
+const players = { A: { name: 'Işıl', avatar: 'tilki', ...plain }, B: { name: 'Kaptan', avatar: 'kaptan', ...plain } } as const
 const mine: MatchView = {
   id: 'onizleme', revision: 4, seat: 'A', players, ending: null, remainingMs: 60_000,
   state: { phase: 'roll', board: initialBoard, player: 'A' }, last: { type: 'turn', player: 'B', steps: [] }, roll: { id: 3, dice: [5, 3], colors: ['B', 'B'] },
@@ -30,7 +31,7 @@ async function serve(page: Page, routes: { get: () => object; command?: (route: 
 for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
-    for (const query of ['durum=sira', 'durum=pas&koltuk=B', 'durum=toplama&koltuk=B', 'durum=sure&rakip=accepted', 'durum=teslim&rakip=gone', 'durum=sure&rakip=undecided', 'durum=katmerli', 'durum=sira&ikram=6']) {
+    for (const query of ['durum=sira', 'durum=pas&koltuk=B', 'durum=toplama&koltuk=B', 'durum=sure&rakip=accepted', 'durum=teslim&rakip=gone', 'durum=sure&rakip=undecided', 'durum=katmerli', 'durum=sira&ikram=8']) {
       test(`${query} her boyutta sığar`, async ({ page }) => {
         await serve(page, { get: () => ({}) })
         await page.goto(`/onizleme/mac?${query}`)
@@ -400,14 +401,13 @@ test.describe('ikram ve kazanç', () => {
       command: (route, body) => {
         expect(new URL(route.request().url()).pathname).toBe('/api/matches/onizleme/treats')
         sent.push(body)
-        return sent.length === 1 ? route.abort() : route.fulfill({ json: { treats: [{ seat: 'A', slot: 0, item: 'baklava' }], gold: 10 } })
+        return sent.length === 1 ? route.abort() : route.fulfill({ json: { treats: [{ seat: 'A', slot: 0, item: 'baklava', gift: false, no: 1 }], gold: 10 } })
       },
     })
     await page.goto('/onizleme/mac?durum=sira')
     await at(page, 4)
     await openMenu(page)
     await expect(menu(page).getByText('40 altın', { exact: true })).toBeVisible()
-    await expect(menu(page).getByText('Söylenen 0/3')).toBeVisible()
     await menu(page).getByRole('button', { name: 'Baklava, 30 altın' }).click()
     const order = menu(page).getByRole('button', { name: 'Baklava söyle, 30 altın' })
     await order.click()
@@ -416,10 +416,9 @@ test.describe('ikram ve kazanç', () => {
     // Kutu kapanır, masaya inen ikram yazıyla da söylenir.
     await expect(menu(page)).toHaveCount(0)
     await expect(news(page)).toHaveText('Baklava masada')
-    expect(sent).toEqual([{ commandId: expect.any(String), item: 'baklava' }, sent[0]])
+    expect(sent).toEqual([{ commandId: expect.any(String), item: 'baklava', to: 'me' }, sent[0]])
 
     await openMenu(page)
-    await expect(menu(page).getByText('Söylenen 1/3')).toBeVisible()
     await menu(page).getByRole('button', { name: 'Çay, 10 altın' }).click()
     await expect(menu(page).getByRole('button', { name: 'Çay söyle, 10 altın' })).toBeEnabled()
     await menu(page).getByRole('button', { name: 'Semaver, 50 altın' }).click()
@@ -427,34 +426,71 @@ test.describe('ikram ve kazanç', () => {
     await expect(menu(page).getByRole('button', { name: 'Semaver söyle, 50 altın' })).toBeDisabled()
   })
 
-  test('üç ikramdan sonra yeni sipariş kapanır, biten maçta düğme kalkar', async ({ page }) => {
-    await serve(page, { get: quiet })
-    await page.goto('/onizleme/mac?durum=sira&ikram=6&altin=500')
+  test('yer dolunca en eski ikram kalkar, nargile yerini ayrı tutar, biten maçta düğme kalkar', async ({ page }) => {
+    // Üç tabak dolu ve sırası karışık: en eskisi ortadaki yerde duran lokum.
+    const full = [{ slot: 0, item: 'cay', no: 4 }, { slot: 1, item: 'lokum', no: 2 }, { slot: 2, item: 'kahve', no: 3 }].map(treat => ({ ...treat, seat: 'A', gift: false }))
+    await serve(page, {
+      get: () => ({ ...quiet(), treats: full }),
+      command: (route, { item }) => route.fulfill({ json: { treats: [full[0], full[2], { seat: 'A', slot: 1, item, gift: false, no: 5 }], gold: 470 } }),
+    })
+    await page.goto('/onizleme/mac?durum=sira&altin=500')
     await at(page, 4)
+    // Sayfa ikramları ilk sorguda öğrenir.
+    await expect(news(page)).toHaveText(/masada$/, { timeout: 15_000 })
     await openMenu(page)
-    await expect(menu(page).getByRole('status')).toHaveText('Masada kendi tarafın doldu.')
-    await expect(menu(page).getByRole('button', { name: /söyle,/ })).toBeDisabled()
-    await page.goto('/onizleme/mac?durum=sure&ikram=6')
+    await menu(page).getByRole('button', { name: 'Çift elmalı nargile, 60 altın' }).click()
+    await expect(menu(page).getByRole('status')).toHaveText('Nargilenin yeri ayrıdır, öbür ikramlara dokunmaz.')
+    await menu(page).getByRole('button', { name: 'Baklava, 30 altın' }).click()
+    await expect(menu(page).getByRole('status')).toHaveText('Yer dolu. En eski ikram kalkar: Lokum')
+    await menu(page).getByRole('button', { name: 'Baklava söyle, 30 altın' }).click()
+    await expect(menu(page)).toHaveCount(0)
+    await expect(news(page)).toHaveText('Baklava masada')
+    await page.goto('/onizleme/mac?durum=sure&ikram=8')
     await at(page, 40)
     await expect(page.getByRole('button', { name: 'Masaya ikram söyle' })).toHaveCount(0)
   })
 
-  test('rakibin ikramı maç ilerlemeden gelir ve kimin söylediği yazar', async ({ page }) => {
+  test('işaret kutusuyla ikram rakibe gider, sonraki sipariş yeniden kendi önüne iner', async ({ page }) => {
+    const sent: Sent[] = []
+    await serve(page, {
+      get: quiet,
+      command: (route, body) => {
+        sent.push(body)
+        return route.fulfill({ json: { treats: [{ seat: 'B', slot: 0, item: 'cay', gift: true, no: 1 }], gold: 30 } })
+      },
+    })
+    await page.goto('/onizleme/mac?durum=sira')
+    await at(page, 4)
+    await openMenu(page)
+    const box = menu(page).getByRole('checkbox', { name: /^Karşındakine gönder/ })
+    await box.check()
+    await menu(page).getByRole('button', { name: 'Çay, 10 altın' }).click()
+    await menu(page).getByRole('button', { name: 'Çay gönder, 10 altın' }).click()
+    await expect(news(page)).toHaveText('Rakibine gönderdin: Çay')
+    expect(sent).toEqual([{ commandId: expect.any(String), item: 'cay', to: 'rival' }])
+    await openMenu(page)
+    await expect(box).not.toBeChecked()
+  })
+
+  test('rakibin ikramı ve hediyesi maç ilerlemeden gelir, kimden geldiği yazar', async ({ page }) => {
     const asked: (string | null)[] = []
-    let served = false
+    let served: NonNullable<MatchNews['treats']> = []
     await page.route('**/api/matches/onizleme**', route => {
       asked.push(new URL(route.request().url()).searchParams.get('ikram'))
-      return route.fulfill({ json: { ...quiet(), ...(served && { treats: [{ seat: 'B', slot: 0, item: 'kahve' }] }) } satisfies MatchNews })
+      return route.fulfill({ json: { ...quiet(), ...(served.length > 0 && { treats: served }) } satisfies MatchNews })
     })
     await page.goto('/onizleme/mac?durum=rakip')
     await at(page, 4)
-    served = true
+    const own = { seat: 'B', slot: 0, item: 'kahve', gift: false, no: 1 } as const
+    served = [own]
     await expect(news(page)).toHaveText('Rakibin söyledi: Türk kahvesi', { timeout: 15_000 })
     await at(page, 4)
-    // Haber okunduktan sonra kalkar, sonraki sorgu masadaki ikram sayısını taşır.
+    // Haber okunduktan sonra kalkar, sonraki sorgu sipariş sayısını taşır.
     await expect(news(page)).toHaveText('', { timeout: 8_000 })
     expect(asked[0]).toBe('0')
     await expect.poll(() => asked.at(-1), { timeout: 10_000 }).toBe('1')
+    served = [own, { seat: 'A', slot: 3, item: 'nargile-nane', gift: true, no: 2 }]
+    await expect(news(page)).toHaveText(/^Rakibinden sana: /, { timeout: 15_000 })
   })
 
   test('çift zarın puanı zarlar durunca eklenir, kazanan ve kaybeden maç ödülünü okur', async ({ page }) => {

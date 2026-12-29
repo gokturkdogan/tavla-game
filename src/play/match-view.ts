@@ -1,5 +1,5 @@
 import type { Action, Color, Dice, GameState, WinKind } from '@/game'
-import type { Look, TreatId } from '@/shop'
+import type { Look, Sets, TreatId } from '@/shop'
 import type { Points, Score, Scores } from './rewards'
 
 /** Tahta dışı bitiş. `player` kaybeden taraftır, `kind` rakibin kazandığı puanı belirler. */
@@ -9,8 +9,15 @@ export type Ending = { readonly winner: Color; readonly kind: WinKind; readonly 
 
 /** Masada adıyla ve görünüşüyle tanınan oyuncu. */
 export type Player = Look & { readonly name: string }
-/** Masaya konan ikram. `slot` oyuncunun kendi tarafındaki yeridir. */
-export type Treat = { readonly seat: Color; readonly slot: number; readonly item: TreatId }
+/** Maçtaki oyuncu. Pulları ve zarları da masada görünür. */
+export type SeatedPlayer = Player & Sets
+/**
+ * Masada duran ikram. `slot`, `seat` tarafındaki yeridir, aynı yere gelen yeni ikram eskisini kaldırır.
+ * `gift` rakibin gönderdiğidir. `no` siparişin maçtaki sırasıdır, birden başlar.
+ */
+export type Treat = { readonly seat: Color; readonly slot: number; readonly item: TreatId; readonly gift: boolean; readonly no: number }
+/** Şimdiye kadarki sipariş sayısı. Liste sipariş sırasındadır, kaldırılan ikramlar da sayılır. */
+export const ordersOf = (treats: readonly Treat[]): number => treats.at(-1)?.no ?? 0
 
 /** Katılımcının gördüğü maç. Kullanıcı kimliği ve e-posta taşımaz. */
 export type MatchView = {
@@ -26,12 +33,12 @@ export type MatchView = {
   /** Sıradaki oyuncunun kalan süresi. Cihaz saatine güvenmemek için son tarih değil süre gider. */
   readonly remainingMs: number | null
   readonly seat: Color
-  readonly players: Readonly<Record<Color, Player>>
+  readonly players: Readonly<Record<Color, SeatedPlayer>>
   /** Koltukların bu maçın kazancı dışındaki genel puanı. Masada `totalPoints` ile görünür. */
   readonly base: Points
   /** Koltukların bu maçta kazandıkları. */
   readonly scores: Scores
-  /** Konma sırasıyla. Yalnız artar, maçın sürümünü değiştirmez. */
+  /** Her yerin son ikramı, sipariş sırasıyla. Maçın sürümünü değiştirmez. */
   readonly treats: readonly Treat[]
 }
 

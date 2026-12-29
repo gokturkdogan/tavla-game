@@ -1,9 +1,9 @@
-// Altınla alınan 8 hareketli avatar. Hareket SVG'nin içindedir (SMIL), betik ve biçim kuralı gerektirmez.
+// Altınla alınan 12 hareketli avatar. Hareket SVG'nin içindedir (SMIL), betik ve biçim kuralı gerektirmez.
 // Her birinin azaltılmış hareket için aynı çizimden üretilen durağan eşi vardır.
 import { brand } from '../../src/brand.ts'
 import { ayna, buyut, cift, ciftHacim, cizgi, duz, elips, gozler, hacim, MUREKKEP, portre } from './avatarlar.mjs'
 
-const { pirinc, kiremit } = brand.colors
+const { pirinc, kiremit, sedef } = brand.colors
 let hareketli = true
 
 const YUMUSAK = '.45 0 .55 1'
@@ -26,6 +26,11 @@ const kirp = (ic, gecikme = 0) => (hareketli ? sol([0, 0, 0, 0, 0, 0, 0, 0, 1, 0
 const kapak = (dx, y, r, renk) => kirp(duz(elips(48 - dx, y, r) + elips(48 + dx, y, r), renk) + cizgi(`M${48 - dx - r * 0.7} ${y}H${48 - dx + r * 0.7}M${48 + dx - r * 0.7} ${y}H${48 + dx + r * 0.7}`, 2))
 const yildiz = (x, y, r, renk = '#FFF3D0') => duz(`M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`, renk)
 const yildizlar = (yerler, renk) => yerler.map(([x, y, r], i) => sol([0.25, 1, 0.25], 2.2 + (i % 3) * 0.7, yildiz(x, y, r, renk), i * 0.6, 0.85)).join('')
+/** Aslanın yelesi: uçları yuvarlak dilimli halka. */
+const yele = (dis, ic, dilim) => Array.from({ length: dilim }, (_, i) => {
+  const nokta = (r, adim) => `${(48 + r * Math.sin((i + adim) * 2 * Math.PI / dilim)).toFixed(1)} ${(48 - r * Math.cos((i + adim) * 2 * Math.PI / dilim)).toFixed(1)}`
+  return `${i ? '' : `M${nokta(ic, 0)}`}C${nokta(dis * 1.12, 0.12)} ${nokta(dis * 1.12, 0.88)} ${nokta(ic, 1)}`
+}).join('') + 'Z'
 
 const cizimler = {
   hayalet: ['#2B2A4C', () =>
@@ -112,6 +117,68 @@ const cizimler = {
     sol([0, 1, 1, 0.8, 0, 0, 0], 3.4, buyu(['.3 .2', '1 1', '1.1 1.05', '1 1.15', '1.1 1.2', '.3 .2', '.3 .2'], 48, 67, 3.4,
       duz('M40 67C32 74 26 84 30 98H66C70 84 64 74 56 67Q48 72 40 67Z', '#E3522A') + duz('M42 68C37 76 34 84 37 98H59C62 84 59 76 54 68Q48 72 42 68Z', '#FFA033') + duz('M44.5 69C42 77 41 86 43 98H53C55 86 54 77 51.5 69Q48 71 44.5 69Z', '#FFE58A')), 0, 0) +
     cizgi('M40 67Q48 72 56 67', 2.4, '#1F5B44') + duz('M42 68L44 72L46 69.4ZM50 69.4L52 72L54 68Z', '#fff')],
+  panda: ['#5C7F4A', () =>
+    [[10, '#7FA35F', 0], [84, '#8DB36B', 0.8], [22, '#6E9452', 1.5]].map(([x, renk, gecikme], i) =>
+      don([-2, 2, -2], x, 96, 4, cizgi(`M${x} 98V${4 + i * 7}`, 5, renk) + cizgi(`M${x - 2.5} ${34 + i * 9}H${x + 2.5}M${x - 2.5} ${62 + i * 5}H${x + 2.5}`, 1.8, '#3F5C33') +
+        duz(`M${x} ${30 + i * 8}Q${x + 12} ${20 + i * 8} ${x + 15} ${31 + i * 8}Q${x + 7} ${36 + i * 8} ${x} ${30 + i * 8}Z`, renk), gecikme)).join('') +
+    kay(['0 1', '0 -1.5', '0 1'], 3.4,
+      hacim('M16 102C16 82 30 72 48 72C66 72 80 82 80 102Z', '#2F2B33') + duz('M30 102C30 88 38 80 48 80C58 80 66 88 66 102Z', '#F7F3EA') +
+      don([-5, 3, -5], 27, 27, 3.4, hacim(elips(25, 23, 10.5), '#2F2B33') + duz(elips(25.5, 24, 5), '#5A4F5C')) + don([5, -3, 5], 69, 27, 3.4, hacim(elips(71, 23, 10.5), '#2F2B33') + duz(elips(70.5, 24, 5), '#5A4F5C')) +
+      hacim('M18 47C18 28 31 18 48 18C65 18 78 28 78 47C78 65 65 75 48 75C31 75 18 65 18 47Z', '#F7F3EA') +
+      cift('M41 41C42 34 34 32 29 38C24 44 24 54 30 55C36 56 41 49 41 41Z', '#2F2B33') +
+      duz(elips(34.5, 45, 4.2, 4.6) + elips(61.5, 45, 4.2, 4.6), '#fff') + kay(['-.6 0', '1 .6', '1 .6', '-.6 0'], 4.4, duz(elips(35, 45.4, 2.6) + elips(61, 45.4, 2.6), MUREKKEP) + duz(elips(34, 44.3, 0.9) + elips(60, 44.3, 0.9), '#fff')) + kapak(13.5, 45, 5, '#2F2B33') +
+      duz('M43.5 54.5Q48 51.5 52.5 54.5Q51.5 59 48 59.5Q44.5 59 43.5 54.5Z', '#2F2B33') + duz(elips(27, 60, 4, 2.6) + elips(69, 60, 4, 2.6), '#F2B8B0') +
+      buyu(['1 1', '1 .55', '1 1', '1 .7', '1 1'], 48, 62, 1.5, duz('M43 61Q48 65 53 61Q52.5 67.5 48 67.5Q43.5 67.5 43 61Z', '#8A3B3A')) +
+      // Bambu ağza gider gelir, el onu tutar.
+      kay(['0 0', '-1.6 -.8', '0 0', '-1.6 -.8', '0 0'], 1.5,
+        cizgi('M51 64L80 80', 5.6, '#7FA35F') + cizgi('M51 64L80 80', 2, '#A9CB82') + cizgi('M60.5 66.5L58 71M70.5 72L68 76.5', 1.8, '#4B6B3C') + duz('M76 76Q80 64 90 64Q90 74 78 79Z', '#8DB36B') +
+        hacim(elips(67, 79, 9, 8), '#2F2B33')))],
+
+  korsan: ['#1D4A66', () =>
+    duz(elips(48, 40, 38), '#2B6584') +
+    kay(['0 0', '-8 1.5', '0 0'], 4.2, duz('M-12 78Q-4 71 4 78T20 78T36 78T52 78T68 78T84 78T100 78T116 78V110H-12Z', '#123A52')) +
+    don([-3.5, 3.5, -3.5], 48, 100, 4.2,
+      hacim('M10 102C12 84 28 76 48 76C68 76 84 84 86 102Z', '#7E2526') + duz('M38 76L48 92L58 76Z', sedef) + cizgi('M22 86V102M74 86V102', 3, pirinc) +
+      hacim(elips(27, 53, 4.4, 5.4), '#D9A273') + hacim(elips(69, 53, 4.4, 5.4), '#D9A273') +
+      don([-14, 14, -14], 27, 58, 2.1, cizgi('M27 58C22 60 23 67 27 67C31 67 32 60 27 58', 2.2, '#F0CE5E')) +
+      hacim('M28 44H68C69 58 65 70 48 76C31 70 27 58 28 44Z', '#E2AC82') +
+      hacim('M28 57C29 72 38 82 48 86C58 82 67 72 68 57C64 61 60 60 56 60Q48 56 40 60C36 60 32 61 28 57Z', '#4A2A1D') + duz('M41.5 65Q48 69.5 54.5 65Q53 71 48 71Q43 71 41.5 65Z', '#8A2F2A') + duz('M43 65.6Q48 68.6 53 65.6L52.4 67.6Q48 69.4 43.6 67.6Z', '#fff') + duz('M49.6 67.6H52.4L52 69.6H50Z', '#F0CE5E') +
+      cizgi('M48.5 50Q52 56 47 57', 2, '#A8673F') + duz(elips(58, 49, 2.9, 3.2), MUREKKEP) + duz(elips(57, 47.8, 0.9), '#fff') + kirp(duz(elips(58, 49, 4), '#E2AC82') + cizgi('M55 49.5H61', 2)) + cizgi('M53 43.5L62 42.5', 2.8, '#4A2A1D') +
+      cizgi('M27 39L69 46', 2.2, '#241513') + duz('M31 44Q38 42.5 45 45.5Q45 55 38 55.5Q31.5 54 31 44Z', '#241513') +
+      hacim('M12 40C16 22 30 24 34 14C40 10 56 10 62 14C66 24 80 22 84 40C70 33 60 36 48 36C36 36 26 33 12 40Z', '#241B22') + cizgi('M13.5 38.5C26 31.5 36 34.5 48 34.5C60 34.5 70 31.5 82.5 38.5', 2.4, pirinc) +
+      duz(elips(48, 22, 6, 5.4), '#F7F3EA') + duz('M44.6 25H51.4V29.4H44.6Z', '#F7F3EA') + duz(elips(45.6, 22, 1.6, 1.9) + elips(50.4, 22, 1.6, 1.9), '#241B22') + cizgi('M46.9 27V29.4M49.1 27V29.4', 0.9, '#241B22')) +
+    kay(['0 0', '7 -1.5', '0 0'], 4.2, duz('M-20 91Q-12 84 -4 91T12 91T28 91T44 91T60 91T76 91T92 91T108 91V112H-20Z', '#3E8DB0') + cizgi('M-20 91Q-12 84 -4 91T12 91T28 91T44 91T60 91T76 91T92 91T108 91', 2, '#BFE6F2'))],
+
+  buyucu: ['#2A1E4F', () =>
+    yildizlar([[12, 20, 5], [84, 16, 4], [88, 50, 3.4], [8, 54, 3.4], [22, 6, 2.8]], '#E9D7FF') +
+    hacim('M10 102C12 84 28 74 48 74C68 74 84 84 86 102Z', '#5B3AA6') + duz(elips(22, 92, 1.6) + elips(72, 95, 1.6), '#F0CE5E') +
+    hacim('M31 45H65C66 58 60 68 48 68C36 68 30 58 31 45Z', '#EBC09A') +
+    don([-2.5, 2.5, -2.5], 48, 58, 3.6, hacim('M30 53C28 70 32 88 48 100C64 88 68 70 66 53C62 61 57 60 54 59Q48 56 42 59C39 60 34 61 30 53Z', '#EDEAF6') + cizgi('M40 68C40 78 43 86 48 92M56 68C56 78 53 86 48 92', 1.8, '#BFB6DC')) +
+    duz('M44 63.5Q48 66.5 52 63.5Q51 67.5 48 67.5Q45 67.5 44 63.5Z', '#8A3B3A') + hacim(elips(48, 56.6, 3.8, 3.2), '#E0A680') +
+    gozler(8, 51.4, 2.7) + kapak(8, 51.4, 3.8, '#EBC09A') + cizgi('M35.5 47.6Q40 44.4 44 47.6M52 47.6Q56 44.4 60.5 47.6', 2.8, '#EDEAF6') +
+    don([-2, 2.5, -2], 48, 40, 3.6, buyut(0.93,
+      hacim('M30 40C36 26 38 12 52 0C56 -3 64 0 68 8C62 5 58 7 58 12C60 24 63 32 66 40Z', '#6C46C4') + duz('M31.5 36C40 40 56 40 64.6 36L66 40.5C56 44.5 40 44.5 30 40.5Z', '#F0CE5E') +
+      hacim('M14 41C24 36 36 40 48 40C60 40 72 36 82 41C74 49 60 48 48 48C36 48 22 49 14 41Z', '#4E2F93') +
+      sol([0.5, 1, 0.5], 2, yildiz(46, 26, 5.4, '#FFE58A') + yildiz(55, 15, 3.4, '#FFE58A'), 0, 1), 48, -4)) +
+    // Asanın ucundaki taş parlar, kıvılcımlar çevresinde döner.
+    kay(['0 1', '0 -2.5', '0 1'], 2.6,
+      cizgi('M82 100L79 66', 4.4, '#7A5230') + cizgi('M79 68C70 66 70 56 76 53M79 68C88 66 88 56 82 53', 3, '#7A5230') +
+      sol([0.3, 0.75, 0.3], 1.8, duz(elips(79, 57, 13), '#6FF0DC'), 0, 0.45) + duz(elips(79, 57, 6.4), '#9BF7E8') + duz(elips(77, 55, 2.2), '#fff') +
+      don([0, 180, 360], 79, 57, 5.2, yildiz(79, 43.5, 3.2, '#E9FFFA') + yildiz(91, 63.5, 2.6, '#E9FFFA') + yildiz(67, 63.5, 2.6, '#E9FFFA')))],
+
+  aslan: ['#8A3A22', () =>
+    don([-5, 5, -5], 48, 46, 5, duz('M48 46L40 -30H56ZM48 46L110 2L118 16ZM48 46L118 72L110 88ZM48 46L56 130H40ZM48 46L-14 90L-22 76ZM48 46L-22 20L-14 4Z', '#9C4A2C')) +
+    hacim('M20 102C22 86 34 78 48 78C62 78 74 86 76 102Z', '#D9963E') +
+    // Yele iki kattır, zıt yönde hafifçe savrulur.
+    don([-4, 4, -4], 48, 48, 3.8, hacim(yele(40, 34, 13), '#7A3417')) + don([4, -4, 4], 48, 48, 3.8, hacim(yele(34, 28.5, 12), '#B8561F')) +
+    kay(['0 .8', '0 -1.2', '0 .8'], 3.8,
+      ciftHacim(elips(27, 29, 7.4), '#E0A14A') + cift(elips(27.6, 30, 3.8), '#8A4A24') +
+      hacim('M25 45C25 30 35 23 48 23C61 23 71 30 71 45C71 58 63 70 48 70C33 70 25 58 25 45Z', '#EDB45A') +
+      duz('M43 24H53L51 46H45Z', '#F6CF86') +
+      hacim('M33 60C33 53 41 51 48 54C55 51 63 53 63 60C63 67 56 71 48 71C40 71 33 67 33 60Z', '#FBF0DA') + hacim('M41.5 50.5H54.5Q54 57 48 58.5Q42 57 41.5 50.5Z', '#6B2C1C') +
+      cizgi('M48 58.5V62M48 62Q43 66.5 39 63M48 62Q53 66.5 57 63', 2.2) + duz(elips(39, 60, 1) + elips(42, 62.4, 0.9) + elips(57, 60, 1) + elips(54, 62.4, 0.9), '#B08A5A') +
+      duz(elips(37.5, 43, 4.4, 4.8) + elips(58.5, 43, 4.4, 4.8), '#FFF3D0') + duz(elips(38, 43.4, 2.6, 3.4) + elips(58, 43.4, 2.6, 3.4), MUREKKEP) + duz(elips(37, 42, 0.9) + elips(57, 42, 0.9), '#fff') + kapak(10.5, 43, 5, '#EDB45A') + cizgi('M31.5 36.5L42 38.5M64.5 36.5L54 38.5', 3, '#8A4A24') +
+      hacim('M31 23L28 5L38.5 13L48 2L57.5 13L68 5L65 23Q48 17.5 31 23Z', '#F0CE5E') + cizgi('M32 20Q48 14.6 64 20', 1.8, '#B07E22') + duz(elips(48, 12, 2.4), '#C43A22') + duz(elips(37.4, 15, 1.7) + elips(58.6, 15, 1.7), '#3E8DB0') + sol([0.2, 1, 0.2], 2.4, yildiz(57.5, 11, 5, '#fff') + yildiz(29, 6, 3.4, '#fff'), 0, 0.8))],
 }
 
 export const ozelKimlikler = Object.keys(cizimler)

@@ -1,11 +1,11 @@
 import { sql, type AnyColumn } from 'drizzle-orm'
 import {
-  boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
+  bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { avatarIds } from '../../../avatars.ts'
 import { locales } from '../../../i18n/locale.ts'
-import { effectIds, frameIds, itemIds, treatIds, TREATS_PER_PLAYER, type ItemId } from '../../../shop.ts'
+import { checkerSetIds, diceSetIds, effectIds, frameIds, HOOKAH_SLOT, hookahIds, itemIds, treatIds, type ItemId } from '../../../shop.ts'
 import { user } from './auth.ts'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
@@ -61,14 +61,20 @@ export const profiles = pgTable('profiles', {
   locale: text('locale', { enum: locales }).notNull(),
   frameId: text('frame_id', { enum: frameIds }),
   effectId: text('effect_id', { enum: effectIds }),
+  checkersId: text('checkers_id', { enum: checkerSetIds }),
+  diceId: text('dice_id', { enum: diceSetIds }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, table => [
-  // Takılan çerçeve ve efekt alınmış olmalıdır.
+  // Takılan her ürün alınmış olmalıdır.
   foreignKey({ name: 'profiles_frame_fkey', columns: [table.userId, table.frameId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
   foreignKey({ name: 'profiles_effect_fkey', columns: [table.userId, table.effectId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
+  foreignKey({ name: 'profiles_checkers_fkey', columns: [table.userId, table.checkersId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
+  foreignKey({ name: 'profiles_dice_fkey', columns: [table.userId, table.diceId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
   check('profiles_frame_id_check', oneOf(table.frameId, frameIds)),
   check('profiles_effect_id_check', oneOf(table.effectId, effectIds)),
+  check('profiles_checkers_id_check', oneOf(table.checkersId, checkerSetIds)),
+  check('profiles_dice_id_check', oneOf(table.diceId, diceSetIds)),
   check('profiles_display_name_check', sql`char_length(${table.displayName}) between 3 and 20 and ${table.displayName} = btrim(${table.displayName})`),
   check('profiles_name_key_check', sql`${table.nameKey} <> ''`),
   check('profiles_avatar_id_check', oneOf(table.avatarId, avatarIds)),
@@ -162,20 +168,27 @@ export const matchScores = pgTable('match_scores', {
   check('match_scores_earnings_check', sql`least(${table.points}, ${table.gold}, ${table.doubles}, ${table.doors}, ${table.hits}, ${table.borneOff}) >= 0`),
 ])
 
-/** Masaya konan ikram. Maç boyunca durur. `command_id` yinelenen isteğin ikinci kez altın almasını engeller. */
+/**
+ * Masaya konan ikramların kaydı. Satır silinmez: aynı yere sonradan gelen ikram öncekini masadan kaldırır.
+ * `seat` ikramın önüne konduğu koltuktur. `gift` ise altını rakibi vermiştir.
+ * `command_id` yinelenen isteğin ikinci kez altın almasını engeller.
+ */
 export const matchTreats = pgTable('match_treats', {
+  /** Maç kilidi altında artar, sipariş sırası budur. */
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
   matchId: uuid('match_id').notNull(),
   seat: text('seat', { enum: seats }).notNull(),
   slot: smallint('slot').notNull(),
   itemId: text('item_id', { enum: treatIds }).notNull(),
   price: integer('price').notNull(),
+  gift: boolean('gift').notNull().default(false),
   commandId: uuid('command_id').notNull(),
   createdAt: createdAt(),
 }, table => [
-  primaryKey({ name: 'match_treats_pkey', columns: [table.matchId, table.seat, table.slot] }),
-  unique('match_treats_command_key').on(table.matchId, table.seat, table.commandId),
+  unique('match_treats_command_key').on(table.matchId, table.commandId),
   foreignKey({ name: 'match_treats_player_fkey', columns: [table.matchId, table.seat], foreignColumns: [matchPlayers.matchId, matchPlayers.seat] }),
-  check('match_treats_slot_check', sql`${table.slot} between 0 and ${sql.raw(String(TREATS_PER_PLAYER - 1))}`),
+  check('match_treats_slot_check', sql`${table.slot} between 0 and ${sql.raw(String(HOOKAH_SLOT))}`),
+  check('match_treats_hookah_check', sql`(${table.slot} = ${sql.raw(String(HOOKAH_SLOT))}) = (${oneOf(table.itemId, hookahIds)})`),
   check('match_treats_item_id_check', oneOf(table.itemId, treatIds)),
   check('match_treats_price_check', sql`${table.price} > 0`),
 ])

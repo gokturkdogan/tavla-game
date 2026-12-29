@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { AvatarId } from '@/avatars'
-import type { Player } from '@/play/match-view'
+import type { SeatedPlayer } from '@/play/match-view'
 import type { ItemId, Purchase, Ranking, Wallet } from '@/shop'
 import { call, send, signedOut } from './api'
 import { MatchHistory } from './match-history'
@@ -36,7 +36,7 @@ export function ProfileEntry({ initial }: { initial: { name: string; avatar: Ava
   return <ProfileScreen initial={initial} {...useProfileActions(() => router.refresh())} />
 }
 
-type Mine = { player: Player; wallet: Wallet; owned: readonly ItemId[]; ranking: Ranking }
+type Mine = { player: SeatedPlayer; wallet: Wallet; owned: readonly ItemId[]; ranking: Ranking }
 
 /** Profilim sayfasını sunucuya bağlar. Altın ve görünüş satın alma yanıtından gelir, sayfa yeniden okunmaz. */
 export function MyProfileEntry({ player: initial, wallet, owned: bought, ranking }: Mine) {
@@ -75,7 +75,7 @@ export function MyProfileEntry({ player: initial, wallet, owned: bought, ranking
         if (!failed) setOwned(now => (now.includes(item) ? now : [...now, item]))
         return failed
       }}
-      wear={(frame, effect) => shop('PUT', { cerceve: frame ?? '', efekt: effect ?? '' })}
+      wear={(kind, item) => shop('PUT', { yer: kind, urun: item ?? '' })}
     />
   )
 }

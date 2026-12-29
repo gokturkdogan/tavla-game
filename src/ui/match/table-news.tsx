@@ -27,7 +27,11 @@ export function TableNews({ news, viewer, onDone }: { news: News | null; viewer:
 
   const text = () => {
     if (!news) return ''
-    if ('treat' in news) return t(news.treat.seat === viewer ? 'ikramGeldi' : 'ikramRakip', { ad: shopNames[locale][news.treat.item] })
+    if ('treat' in news) {
+      const { seat, gift, item } = news.treat
+      const key = seat === viewer ? (gift ? 'ikramHediye' : 'ikramGeldi') : gift ? 'ikramGonderdin' : 'ikramRakip'
+      return t(key, { ad: shopNames[locale][item] })
+    }
     const list = news.gains.map(({ kind, points, gold }) => `${t(kind)} +${points}${gold > 0 ? ` · ${t('altin', { sayi: gold })}` : ''}`).join(' · ')
     return news.gains[0]?.player === viewer ? list : t('rakipKazandi', { liste: list })
   }

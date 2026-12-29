@@ -2,11 +2,12 @@
 
 import { useState } from 'react'
 import { initialState } from '@/game'
+import { plainSets } from '@/shop'
 import { LobbyScreen } from '@/ui/lobby/lobby-screen'
 import { LocalMatch } from '../oyun/local-match'
 
 const nothing = () => {}
-const players = { A: { name: 'Işıl Щукина', avatar: 'tilki', frame: null, effect: null }, B: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: null, effect: null } } as const
+const players = { A: { name: 'Işıl Щукина', avatar: 'tilki', frame: null, effect: null, ...plainSets }, B: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: null, effect: null, ...plainSets } } as const
 
 /** Yalnız geliştirmede açılan lobiden maça geçiş. Gerçek eşleşme aynı iki ekranı sunucuyla bağlar. */
 export default function TransitionPreview() {

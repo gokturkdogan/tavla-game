@@ -13,7 +13,10 @@ for (const locale of ['tr-TR', 'ru-RU']) {
 
     test('ürün kutusu ve kazanç rehberi telefonda sığar', async ({ page }) => {
       await page.goto('/onizleme/profil')
-      for (const open of [card(page).getByRole('button'), page.getByRole('tabpanel').getByRole('listitem').getByRole('button').last()]) {
+      const shelves = page.getByRole('tabpanel').getByRole('region')
+      await expect(shelves).toHaveCount(5)
+      // Her raftan bir ürün: pul, zar, avatar, çerçeve ve isim kutularının içi ayrıdır.
+      for (const open of [card(page).getByRole('button'), ...[0, 1, 2, 3, 4].map(shelf => shelves.nth(shelf).getByRole('listitem').getByRole('button').last())]) {
         await open.click()
         for (const size of phoneSizes) {
           await page.setViewportSize(size)
@@ -49,6 +52,53 @@ test.describe('dükkân', () => {
     await box.getByRole('button', { name: 'Tak', exact: true }).click()
     await expect(item(page, `${name}, takılı`)).toBeVisible()
     await expect(card(page)).toContainText(String(400 - parseInt(price)))
+  })
+
+  test('süzgeç rafları ayırır, benimkilerde yalnız alınanlar durur', async ({ page }) => {
+    await page.goto('/onizleme/profil?altin=400')
+    const shelves = page.getByRole('tabpanel').getByRole('region')
+    const filter = (name: string) => page.getByRole('group', { name: 'Ürünleri süz' }).getByRole('button', { name, exact: true })
+    await expect(filter('Tümü')).toHaveAttribute('aria-pressed', 'true')
+    await filter('Zarlar').click()
+    await expect(shelves).toHaveCount(1)
+    await expect(page.getByRole('region', { name: 'Zarlar' })).toBeVisible()
+    await filter('Benimkiler').click()
+    await expect(shelves.getByRole('listitem')).toHaveCount(2)
+    for (const button of await shelves.getByRole('listitem').getByRole('button').all()) await expect(button).toHaveAccessibleName(/, senin$/)
+  })
+
+  test('pul takımı iki rengiyle görünür, alınınca takılır ve çıkarılır', async ({ page }) => {
+    await page.goto('/onizleme/profil?altin=400')
+    await item(page, 'Gül oyma, 200 altın').click()
+    const box = page.getByRole('dialog', { name: 'Gül oyma' })
+    await expect(box.getByText('Beyaz oynarken')).toBeVisible()
+    await expect(box.getByText('Siyah oynarken')).toBeVisible()
+    await box.getByRole('button', { name: '200 altın karşılığında al' }).click()
+    await expect(box.getByRole('status')).toHaveText('Senin oldu ve takıldı.')
+    await box.getByRole('button', { name: 'Çıkar' }).click()
+    await expect(item(page, 'Gül oyma, senin')).toBeVisible()
+  })
+
+  test('zar kutusu canlı atar, kapanınca çizimi bırakır', async ({ page }) => {
+    await page.goto('/onizleme/profil?altin=400')
+    await item(page, 'Neon, 400 altın').click()
+    const box = page.getByRole('dialog', { name: 'Neon' })
+    const again = box.getByRole('button', { name: 'Yeniden at' })
+    await expect(again).toBeVisible({ timeout: 20_000 })
+    await expect(box.locator('canvas')).toBeVisible()
+    await again.click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('canvas')).toHaveCount(0)
+  })
+
+  test('azaltılmış harekette zar kutusunda yalnız resim durur', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/onizleme/profil?altin=400')
+    await item(page, 'Neon, 400 altın').click()
+    const box = page.getByRole('dialog', { name: 'Neon' })
+    await expect(box.locator('img')).toBeVisible()
+    await expect(box.getByRole('button', { name: '400 altın karşılığında al' })).toBeVisible()
+    await expect(box.getByRole('button', { name: 'Yeniden at' })).toHaveCount(0)
   })
 
   for (const size of phoneSizes) {

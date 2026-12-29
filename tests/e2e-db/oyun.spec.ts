@@ -286,23 +286,27 @@ test('canlı sitede deneme sayfası ve deneme düğmesi yoktur', async ({ reques
   }
 })
 
-test('ikram altınla söylenir, iki masada da maç boyunca durur', async ({ page: ali, browser }) => {
+test('ikram altınla söylenir ve rakibe gönderilir, iki masada da maç boyunca durur', async ({ page: ali, browser }) => {
   const vera = await openVera(browser)
   const people = await newPair(ali, vera)
-  await getDatabase().insert(wallets).values({ userId: people[0].id, gold: 45 })
+  await getDatabase().insert(wallets).values({ userId: people[0].id, gold: 55 })
   const id = await seatAt([ali, vera], people, [{ type: 'opening', dice: { A: 6, B: 4 } }])
-  const order = async (item: string, price: number) => {
+  const order = async (item: string, price: number, gift = false) => {
     await ali.getByRole('button', { name: 'Masaya ikram söyle' }).click()
     const menu = ali.getByRole('dialog', { name: 'Masaya ikram söyle' })
     await menu.getByRole('button', { name: `${item}, ${price} altın` }).click()
-    await menu.getByRole('button', { name: `${item} söyle, ${price} altın` }).click()
+    if (gift) await menu.getByRole('checkbox', { name: /^Karşındakine gönder/ }).check()
+    await menu.getByRole('button', { name: `${item} ${gift ? 'gönder' : 'söyle'}, ${price} altın` }).click()
     await expect(menu).toHaveCount(0)
   }
   await order('Baklava', 30)
   await expect(ali.getByText('Baklava masada')).toBeVisible()
   await expect(vera.getByText('Соперник заказал: Пахлава')).toBeVisible({ timeout: 15_000 })
   await order('Çay', 10)
-  const treats = [{ seat: 'A', slot: 0, item: 'baklava' }, { seat: 'A', slot: 1, item: 'cay' }]
+  await order('Simit', 10, true)
+  await expect(ali.getByText('Rakibine gönderdin: Simit')).toBeVisible()
+  await expect(vera.getByText('Соперник угощает вас: Симит')).toBeVisible({ timeout: 15_000 })
+  const treats = [{ seat: 'A', slot: 0, item: 'baklava', gift: false }, { seat: 'A', slot: 1, item: 'cay', gift: false }, { seat: 'B', slot: 0, item: 'simit', gift: true }]
   for (const page of [ali, vera]) expect((await readMatch(page, id)).match).toMatchObject({ revision: 1, treats })
 
   // Kalan 5 altın hiçbir ikrama yetmez. Yenilenen sayfada masa ve altın aynıdır.
@@ -310,7 +314,6 @@ test('ikram altınla söylenir, iki masada da maç boyunca durur', async ({ page
   await expect(ali.locator('[data-hazir="true"]')).toBeVisible({ timeout: 20_000 })
   await ali.getByRole('button', { name: 'Masaya ikram söyle' }).click()
   const menu = ali.getByRole('dialog', { name: 'Masaya ikram söyle' })
-  await expect(menu.getByText('Söylenen 2/3')).toBeVisible()
   await expect(menu.getByText('5 altın', { exact: true })).toBeVisible()
   await expect(menu.getByRole('button', { name: /söyle,/ })).toBeDisabled()
   expect(await getDatabase().select({ gold: wallets.gold }).from(wallets).where(eq(wallets.userId, people[0].id))).toEqual([{ gold: 5 }])
