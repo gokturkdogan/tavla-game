@@ -117,6 +117,12 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Dükkân listesinde yalnız resim durur, canlı çizim yalnız açık zar, pul veya tahta kutusundadır. Tahta kutusu oyuncunun kendi pullarıyla bir kez döner ve durur. Tarayıcının sınırlı 3D bağlamı böylece masaya kalır.
 - Çerçeve ve isim efekti CSS'tir, şekilli çerçevenin çizimi `public/frames/` içindedir, kimlikleri yerel katalogdadır. Hareket `prefers-reduced-motion` ile durur, ad her efektte düz yazı olarak okunur.
 
+## Günlük sandık
+- Her oyuncu günde bir sandık açar. Gün Türkiye saatiyle gece yarısı değişir, günü ve hediyeyi sunucu belirler (`src/daily.ts`, `src/server/daily`). Yinelenen veya eşzamanlı istek aynı hediyeyi döndürür, gün başına tek satırı birincil anahtar korur.
+- Yedi günlük döngü: 20, 30, 10 ve süs, 40, 10 ve pul ya da zar takımı, 80, 100 ve büyük sürpriz. Ürün yalnız oyuncuda olmayanlardan kurayla çıkar, hepsi varsa yerine 60, 100 veya 200 altın gelir. Kaçan gün seriyi baştan başlatır.
+- Seri, üst çubukta zil ile profil arasındaki alev düğmesindedir. Kutu boştaki lobide günde bir kez kendiliğinden açılır, sonra yalnız düğmeyle. Hatırlatma cihazda tutulur, hak sunucudadır.
+- Sandık sahnesi yalnız kutu açılınca iner ve sonuç üretmez. Hediye adı sahne yerine oturunca yazılır, azaltılmış harekette tek kare çizilir, 3D açılamazsa sandığın resmi kalır.
+
 ## Hazır sözler
 
 - Katalog `src/says.ts` içindedir: 12 söz, 10 hareketli ifade. Sunucu yalnız kimlik alır ve saklar, serbest metin reddedilir. Söz okuyanın dilinde görünür.

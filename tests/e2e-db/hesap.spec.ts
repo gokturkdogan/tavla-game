@@ -211,6 +211,8 @@ test.describe('Rusça', () => {
     const second = await other.newPage()
     await second.goto('/')
     await expect(second.locator('html')).toHaveAttribute('lang', 'ru')
+    // Yeni cihazda günlük sandık kendiliğinden açılır.
+    await second.getByRole('dialog', { name: 'Сундук дня' }).getByRole('button', { name: 'Закрыть' }).click()
     await chooseLanguage(second, 'Türkçe')
     const synced = second.waitForResponse(response => response.url().endsWith('/api/oturum') && response.ok())
     await second.reload()

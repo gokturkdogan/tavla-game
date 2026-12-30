@@ -173,7 +173,7 @@ test.describe('dükkân', () => {
     await page.goto('/onizleme/profil?altin=5')
     await page.getByRole('region', { name: 'İsim efektleri' }).getByRole('button').first().click()
     const box = page.getByRole('dialog')
-    await expect(box.getByRole('status')).toContainText(/^\d+ altın daha gerekiyor\. Altın maç kazanınca gelir\.$/)
+    await expect(box.getByRole('status')).toContainText(/^\d+ altın daha gerekiyor\. Altın galibiyetten ve günlük sandıktan gelir\.$/)
     await expect(box.getByRole('button', { name: /karşılığında al$/ })).toBeDisabled()
   })
 

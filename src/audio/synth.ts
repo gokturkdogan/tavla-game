@@ -1,7 +1,7 @@
 // Tüm sesler burada, süzülmüş gürültü, kısa darbe ve sönümlenen rezonanstan üretilir. Kayıt veya telifli örnek yoktur.
 // Web Audio kullanmaz, sonuç düz örnek dizisidir. Aynı ad ve sıra her cihazda aynı sesi verir.
 
-export const soundNames = ['zar', 'pul', 'kir', 'cep', 'sira', 'kabul', 'eslesme', 'kazanma', 'kayip', 'ortam', 'ikram', 'altin', 'puan', 'balon'] as const
+export const soundNames = ['zar', 'pul', 'kir', 'cep', 'sira', 'kabul', 'eslesme', 'kazanma', 'kayip', 'ortam', 'ikram', 'altin', 'puan', 'balon', 'sandik'] as const
 export type SoundName = (typeof soundNames)[number]
 
 /** Frekans, şiddet ve sesin 1/e'ye indiği süre. */
@@ -196,6 +196,19 @@ export const recipes: Record<SoundName, Recipe> = {
     const hz = s.near(540, 0.08)
     s.glide(0, hz, hz * 2.8, 1, 0.058, 0.014)
     s.glide(0.046, hz * 2.2, hz * 4, 0.2, 0.028, 0.009)
+  } },
+  // Sandık: sıklaşan ahşap takırtı, 0,7. saniyede kilit ve kapak, ardından içinden taşan ışığın yükselen çıngırtısı.
+  sandik: { seconds: 2.6, variants: 1, peak: 0.6, draw(s) {
+    for (const [i, at] of [0, 0.13, 0.245, 0.345, 0.43, 0.505, 0.57].entries()) {
+      const level = 0.6 + 0.08 * i
+      s.burst(at, { low: 300, high: 2600, gain: level, decay: 0.006 })
+      s.ring(at, wood(s.near(210, 0.08), 0.026), 0.55 * level)
+    }
+    s.burst(0.7, { low: 900, high: 7000, gain: 0.9, decay: 0.008 })
+    s.ring(0.7, wood(128, 0.09), 1)
+    s.ring(0.71, brass(690, 0.12), 0.35)
+    s.burst(0.72, { low: 500, high: 5200, gain: 0.32, decay: 0.3, attack: 0.09 })
+    for (const [i, hz] of [587.3, 740, 880, 1174.7, 1480, 1760, 2349.3].entries()) s.ring(0.8 + i * 0.075, brass(hz, 0.34), 0.3 - 0.02 * i)
   } },
 }
 

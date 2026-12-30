@@ -21,7 +21,7 @@ export async function readGold(database: Database | Transaction, userId: string)
   return row?.gold ?? 0
 }
 
-export async function readOwned(database: Database, userId: string): Promise<readonly ItemId[]> {
+export async function readOwned(database: Database | Transaction, userId: string): Promise<readonly ItemId[]> {
   const rows = await database.select({ itemId: ownedItems.itemId }).from(ownedItems).where(eq(ownedItems.userId, userId))
   return rows.map(({ itemId }) => itemId)
 }

@@ -8,7 +8,7 @@ import styles from './page.module.css'
 
 const effects: Record<Effect, string> = {
   zar: 'Zar', pul: 'Pul', kir: 'Kırma', cep: 'Toplama', sira: 'Sıra', kabul: 'Kabul', eslesme: 'Eşleşme', kazanma: 'Kazanma', kayip: 'Kayıp',
-  ikram: 'İkram', altin: 'Altın', puan: 'Puan', balon: 'Balon',
+  ikram: 'İkram', altin: 'Altın', puan: 'Puan', balon: 'Balon', sandik: 'Sandık',
 }
 
 /** Yalnız geliştirmede açılan ses listesi, kulakla onay içindir. */

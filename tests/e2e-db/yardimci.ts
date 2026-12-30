@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
+import { dayOf } from '@/daily'
 import type { SentMail } from '../sahte-gmail.ts'
 
 export const newEmail = () => `oyuncu-${randomBytes(6).toString('hex')}@example.test`
@@ -21,11 +22,15 @@ export const texts = {
 /** Bütün test üyelerinin şifresi. */
 export const password = 'masadaki sedef pul'
 
+/** Günlük sandık lobiye ilk girişte kendiliğinden açılıp düğmeleri örter. Onu denetlemeyen testte bugün açılmış sayılır. */
+const quietChest = (page: Page) => page.evaluate(day => localStorage.setItem('tavla-gunluk', day), dayOf(new Date()))
+
 /** Yeni hesap açar: adres, e-postadaki kod ve şifre. */
-export async function signUp(page: Page, email: string, t = texts.tr, path = '/') {
+export async function signUp(page: Page, email: string, t = texts.tr, path = '/', quiet = true) {
   // Her tarayıcı ayrı ağdan gelir. Yoksa bütün testler aynı IP'nin saatlik kod sınırını paylaşırdı.
   await page.context().setExtraHTTPHeaders({ 'x-real-ip': `10.${[...randomBytes(3)].join('.')}` })
   await page.goto(path)
+  if (quiet) await quietChest(page)
   await page.getByRole('button', { name: t.register }).click()
   await page.getByLabel(t.email).fill(email)
   await page.getByRole('button', { name: t.send }).click()
@@ -37,14 +42,15 @@ export async function signUp(page: Page, email: string, t = texts.tr, path = '/'
 
 /** Üye, açık giriş ekranında şifresiyle girer. Kod istenmez. */
 export async function signIn(page: Page, email: string, t = texts.tr) {
+  await quietChest(page)
   await page.getByLabel(t.email).fill(email)
   await page.getByLabel(t.password, { exact: true }).fill(password)
   await page.getByRole('button', { name: t.signIn, exact: true }).click()
 }
 
 /** Yeni üye olur. Giriş hangi adreste başladıysa orada biter, `path` verilirse sonraki ekranı çağıran denetler. */
-export async function join(page: Page, email: string, name: string, t = texts.tr, path?: string) {
-  await signUp(page, email, t, path)
+export async function join(page: Page, email: string, name: string, t = texts.tr, path?: string, quiet = true) {
+  await signUp(page, email, t, path, quiet)
   await expect(page.getByRole('heading', { name: t.setup })).toBeVisible()
   await page.getByLabel(t.name).fill(name)
   await page.getByRole('button', { name: t.next }).click()

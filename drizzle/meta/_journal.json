@@ -64,6 +64,13 @@
       "when": 1798582631931,
       "tag": "0008_bildirimler",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798607710339,
+      "tag": "0009_gunluk",
+      "breakpoints": true
     }
   ]
 }

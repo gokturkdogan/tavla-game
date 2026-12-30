@@ -1,6 +1,6 @@
 import { sql, type AnyColumn } from 'drizzle-orm'
 import {
-  bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
+  bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { avatarIds } from '../../../avatars.ts'
@@ -50,6 +50,23 @@ export const wallets = pgTable('wallets', {
   index('wallets_points_idx').on(table.points.desc(), table.userId),
   check('wallets_gold_check', sql`${table.gold} >= 0`),
   check('wallets_points_check', sql`${table.points} >= 0`),
+])
+
+/** Açılan günlük sandıklar. Günde tek satır olur, silinmez. `item_id` hediye ürünü, yoksa null. */
+export const dailyClaims = pgTable('daily_claims', {
+  userId: userId(),
+  /** Türkiye günü. Sunucu yazar. */
+  day: date('day', { mode: 'string' }).notNull(),
+  streak: integer('streak').notNull(),
+  gold: integer('gold').notNull(),
+  itemId: text('item_id').$type<ItemId>(),
+  createdAt: createdAt(),
+}, table => [
+  primaryKey({ columns: [table.userId, table.day] }),
+  // Hediye ürün aynı işlemde oyuncunun olur.
+  foreignKey({ name: 'daily_claims_item_fkey', columns: [table.userId, table.itemId], foreignColumns: [ownedItems.userId, ownedItems.itemId] }),
+  check('daily_claims_streak_check', sql`${table.streak} > 0`),
+  check('daily_claims_gold_check', sql`${table.gold} > 0`),
 ])
 
 /** Oyun profili. E-posta yalnız `auth_users` içindedir. */

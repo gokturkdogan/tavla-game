@@ -1,0 +1,221 @@
+/* Üst çubuktaki seri düğmesi. Sayı, profildeki altın gibi alt kenara biner. */
+.streak {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.streak .flame {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.25rem;
+}
+
+.count {
+  position: absolute;
+  bottom: -0.375rem;
+  min-width: 1.375rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: #0a1c1d;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.dot {
+  position: absolute;
+  top: -0.25rem;
+  right: 0;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: #ff6a4d;
+}
+
+.flame {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.outer {
+  fill: #7a9f9e;
+}
+
+.inner {
+  fill: #c4cdbf;
+}
+
+.flame[data-yanik='true'] .outer {
+  fill: #ff7a2b;
+}
+
+.flame[data-yanik='true'] .inner {
+  fill: #ffdc6b;
+}
+
+.box,
+.side {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  /* Kısa ekranda düğme kaydırmadan görünsün. */
+  max-height: max(9rem, 100dvh - 26.75rem);
+  border-radius: var(--radius-control);
+  background: #0c262c;
+  overflow: hidden;
+}
+
+.stage[data-dokunulur='true'] {
+  cursor: pointer;
+}
+
+.stage > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage canvas {
+  visibility: hidden;
+}
+
+.stage[data-canli='true'] canvas {
+  visibility: visible;
+}
+
+.picture {
+  padding: var(--space-4);
+}
+
+.run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.days li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.125rem;
+  padding: 0.25rem 0 0.3125rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.days li > span {
+  color: var(--color-text-muted);
+}
+
+.days li > svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.days li[data-bugun='true'] {
+  border-color: var(--color-accent);
+  background: #2b4f47;
+}
+
+.days li[data-alindi='true'] > svg {
+  opacity: 0.45;
+}
+
+.days li[data-alindi='true'] > b {
+  color: #9be0a8;
+}
+
+.news,
+.failure,
+.note {
+  margin: 0;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.news:focus,
+.failure:focus {
+  outline: none;
+}
+
+.news,
+.failure {
+  display: grid;
+  align-content: center;
+  min-height: 3.15rem;
+}
+
+.news[data-kazandi='true'] {
+  color: #ffd98a;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.action {
+  display: grid;
+  align-items: center;
+  min-height: 3.75rem;
+}
+
+.failure {
+  color: var(--color-error);
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 30rem) {
+  .box {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+
+  .side {
+    gap: var(--space-2);
+  }
+
+  .stage {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 13rem;
+    max-height: none;
+  }
+}

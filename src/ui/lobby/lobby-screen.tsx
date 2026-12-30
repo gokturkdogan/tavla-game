@@ -23,6 +23,8 @@ type Props = {
   account: Account
   /** Bildirim zili. */
   bell: ReactNode
+  /** Günlük sandık ve seri. */
+  daily?: ReactNode
   /** Telefon bildirimi için sunucunun açık anahtarı. Yoksa bildirim önerilmez. */
   pushKey?: string | null
   failure?: Failure | null
@@ -34,7 +36,7 @@ type Props = {
   onOpenProfile: () => void
 }
 
-export function LobbyScreen({ player, gold, account, bell, pushKey = null, failure = null, busy = false, onReturn, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
+export function LobbyScreen({ player, gold, account, bell, daily, pushKey = null, failure = null, busy = false, onReturn, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
   const t = useText(lobi)
   useSoundReady()
   return (
@@ -42,7 +44,7 @@ export function LobbyScreen({ player, gold, account, bell, pushKey = null, failu
       title={t(onReturn ? 'macBaslik' : 'baslik')}
       text={<StatusText failure={failure}>{onReturn ? t('macMetin') : t('kural', { sayi: matchPolicy.turnSeconds })}</StatusText>}
       account={account}
-      profile={<>{bell}<ProfileButton player={player} gold={gold} onClick={onOpenProfile} /></>}
+      profile={<>{bell}{daily}<ProfileButton player={player} gold={gold} onClick={onOpenProfile} /></>}
     >
       {onReturn ? <Button tone="ana" onClick={onReturn}>{t('macaDon')}</Button> : (
         <>

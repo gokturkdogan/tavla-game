@@ -64,6 +64,8 @@ describe('uygulama rolü', () => {
     ['maç kazancı silme', 'delete from match_scores'],
     ['ürün değiştirme', "update owned_items set item_id = 'ejder'"],
     ['ürün silme', 'delete from owned_items'],
+    ['günlük hediye değiştirme', 'update daily_claims set streak = 7'],
+    ['günlük hediye silme', 'delete from daily_claims'],
     ['ikram değiştirme', 'update match_treats set slot = 0'],
     ['ikram silme', 'delete from match_treats'],
     ['söz silme', 'delete from match_says'],
