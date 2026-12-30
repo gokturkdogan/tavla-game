@@ -92,9 +92,14 @@
     grid-row: 1 / -1;
     align-self: center;
     width: 100%;
-    height: calc(100dvh - 6rem - var(--safe-top) - var(--safe-bottom));
+    height: calc(100dvh - 6rem - var(--banner, 0rem) - var(--safe-top) - var(--safe-bottom));
     max-height: 46vw;
     margin: 0;
+  }
+
+  /* Maç daveti veya yeni sürüm duyurusu açıkken masa onun kadar küçülür, eylemler ekranda kalır. */
+  .screen:has(> aside) {
+    --banner: 4.5rem;
   }
 
   /* Artan yükseklik dış satırlara gider, metin ve eylemler esnemeden birlikte ortalanır. */

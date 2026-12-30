@@ -8,12 +8,13 @@
 
 ## Maç sunucusu ve maç ekranı
 - Karar: Maç sunucusu | Maç ekranı
-- Sunucu `src/server/match`, uçlar `src/app/api/matches`. `readStandings` ve `baseOf` buradadır.
-- Ekran `src/ui/match`. Masadaki profil `src/ui/match/player-sheet.tsx`, `src/ui/match/match-profiles.ts`
+- Sunucu `src/server/match`, uçlar `src/app/api/matches`. `readStanding` ve `baseOf` buradadır.
+- Ekran `src/ui/match`. Oyuncu profili kutusu (her ekranda aynısı) `src/ui/match/player-sheet.tsx`, `src/ui/match/player-source.ts`, uç `src/app/api/oyuncular`. Satırdan açan düğme `src/ui/row-opener.tsx`
 - Önizleme `/onizleme/mac?durum=pas&koltuk=A`, `/onizleme/oyun?zar=52`, `/onizleme/masa`
 
 ## Lobi ve eşleşme
 - `src/server/lobby`, `src/ui/lobby`. Önizleme `/onizleme/lobi`
+- Oyuncuya maç daveti `src/server/lobby/rooms.ts`, `src/app/api/lobby/invite`, gelen davet kutusu `src/ui/alerts/invite-banner.tsx`. Önizleme `/onizleme/lobi?cagri=1`, `?ekran=cagrildi`, `?ekran=arkadas`
 
 ## Canlı eşitleme
 - `src/live`, `src/server/live`, belge `docs/CANLI.md`

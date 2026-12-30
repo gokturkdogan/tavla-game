@@ -19,8 +19,8 @@ import { endSession, justSignedIn } from '../session-notes'
 import { Spoken } from '../spoken'
 import { useFeed } from '../use-feed'
 import { MatchMenu } from './match-menu'
-import { matchProfiles } from './match-profiles'
 import { MatchTable } from './match-table'
+import { playerSource } from './player-source'
 import { TalkMenu } from './talk-menu'
 import { TreatMenu } from './treat-menu'
 import { useCommand } from './use-command'
@@ -206,7 +206,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       route={match.path}
       base={match.base}
       scores={match.scores}
-      profiles={matchProfiles(match.id, leaveForLogin)}
+      profiles={name => playerSource(name, leaveForLogin)}
       gains={match.gains}
       treats={treats}
       heard={heard}

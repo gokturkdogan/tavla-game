@@ -4,12 +4,15 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ownAvatars } from '@/avatars'
 import type { FriendBook } from '@/friends'
-import type { SeatedPlayer } from '@/play/match-view'
+import type { Place, Player, SeatedPlayer } from '@/play/match-view'
 import type { ProfileTab } from '@/profile-tabs'
 import type { ItemId, Purchase, Ranking, Wallet } from '@/shop'
 import { AlertBell } from './alerts/alert-bell'
-import { call, signedOut } from './api'
+import { InviteBanner } from './alerts/invite-banner'
+import { call, signedOut, type Failure } from './api'
 import { MatchHistory } from './match-history'
+import { PlayerSheet } from './match/player-sheet'
+import { playerSource } from './match/player-source'
 import type { ProfileStart } from './profile-form'
 import { ProfileScreen } from './profile-screen'
 import { Friends } from './profile/friends'
@@ -33,6 +36,8 @@ export function MyProfileEntry({ player: initial, wallet, owned: bought, ranking
   const [player, setPlayer] = useState(initial)
   const [gold, setGold] = useState(wallet.gold)
   const [owned, setOwned] = useState(bought)
+  /** Listelerden veya zilden profili açılan oyuncu. */
+  const [opened, setOpened] = useState<Player | null>(null)
   const actions = useProfileActions(({ name, avatar }) => {
     setPlayer(now => ({ ...now, name, avatar }))
     router.refresh()
@@ -42,7 +47,18 @@ export function MyProfileEntry({ player: initial, wallet, owned: bought, ranking
     endSession()
     router.refresh()
   }
-  const { take: takeBook, seen, ...friends } = useFriends(book, live, leaveForLogin)
+  const enter = (id: string) => router.push(`/mac/${id}`)
+  const { take: takeBook, seen, answerInvite, ...friends } = useFriends(book, { live, onSignedOut: leaveForLogin, onMatch: enter })
+
+  /** Yanıt lobide beklenir. Karşı tarafın daveti zaten bekliyorsa maç hemen başlar. */
+  async function invite(name: string): Promise<Failure | null> {
+    const { data: { place }, failure } = await call<{ place: Place }>('POST', '/api/lobby/invite', { ad: name })
+    if (signedOut(failure)) leaveForLogin()
+    if (failure || !place) return failure ?? { key: 'beklenmeyen' }
+    if (place.kind === 'match') enter(place.id)
+    else router.push('/')
+    return null
+  }
 
   async function shop(method: 'POST' | 'PUT', body: Record<string, string>) {
     const { data: { look, gold: left }, failure } = await call<Purchase>(method, '/api/dukkan', body)
@@ -54,24 +70,38 @@ export function MyProfileEntry({ player: initial, wallet, owned: bought, ranking
   }
 
   return (
-    <MyProfile
-      account={{ ...actions, player, avatars: ownAvatars(owned) }}
-      player={player}
-      wallet={{ ...wallet, gold }}
-      owned={owned}
-      ranking={ranking}
-      firstTab={firstTab}
-      friends={<Friends {...friends} alerts={<PushSwitch pushKey={pushKey} />} />}
-      requests={friends.book.received.length}
-      bell={openFriends => <AlertBell alerts={friends.book.alerts} accept={friends.accept} remove={friends.remove} seen={seen} onOpenFriends={openFriends} />}
-      history={<MatchHistory player={player} onBook={takeBook} />}
-      onBack={() => router.push('/')}
-      take={async item => {
-        const failed = await shop('POST', { urun: item })
-        if (!failed) setOwned(now => (now.includes(item) ? now : [...now, item]))
-        return failed
-      }}
-      wear={(kind, item) => shop('PUT', { yer: kind, urun: item ?? '' })}
-    />
+    <>
+      <MyProfile
+        account={{ ...actions, player, avatars: ownAvatars(owned) }}
+        player={player}
+        wallet={{ ...wallet, gold }}
+        owned={owned}
+        ranking={ranking}
+        firstTab={firstTab}
+        friends={<Friends {...friends} invite={invite} onOpen={setOpened} alerts={<PushSwitch pushKey={pushKey} />} />}
+        requests={friends.book.received.length}
+        bell={openFriends => <AlertBell alerts={friends.book.alerts} accept={friends.accept} remove={friends.remove} answerInvite={answerInvite} seen={seen} onOpen={setOpened} onOpenFriends={openFriends} />}
+        banner={<InviteBanner alerts={friends.book.alerts} answer={answerInvite} />}
+        onOpen={setOpened}
+        history={<MatchHistory onOpen={setOpened} />}
+        onBack={() => router.push('/')}
+        take={async item => {
+          const failed = await shop('POST', { urun: item })
+          if (!failed) setOwned(now => (now.includes(item) ? now : [...now, item]))
+          return failed
+        }}
+        wear={(kind, item) => shop('PUT', { yer: kind, urun: item ?? '' })}
+      />
+      {opened && (
+        <PlayerSheet
+          key={opened.name}
+          player={opened}
+          own={opened.name === player.name}
+          source={playerSource(opened.name, leaveForLogin, takeBook)}
+          invite={() => invite(opened.name)}
+          onClose={() => setOpened(null)}
+        />
+      )}
+    </>
   )
 }

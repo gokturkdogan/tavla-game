@@ -4,24 +4,33 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { Alert } from '@/friends'
 import { arkadas } from '@/i18n/messages/arkadas'
 import { bildirim } from '@/i18n/messages/bildirim'
+import type { Player } from '@/play/match-view'
 import { useFailureText, type Failure } from '../api'
 import { Avatar } from '../avatar'
 import { Button } from '../button'
 import { IconButton } from '../icon-button'
 import { useLocale, useText } from '../locale-provider'
 import { RowButton } from '../row-button'
+import { RowOpener } from '../row-opener'
 import { closeSheet, Sheet } from '../sheet'
 import { Spoken } from '../spoken'
 import { ago } from './ago'
 import styles from './alerts.module.css'
+import type { AnswerInvite } from './invite-banner'
 
 export type AlertActions = {
   accept: (id: string) => Promise<Failure | null>
   remove: (id: string) => Promise<Failure | null>
+  answerInvite: AnswerInvite
   /** Kabul haberlerini görüldü sayar. */
   seen: () => void
 }
-type Props = AlertActions & { alerts: readonly Alert[]; onOpenFriends: () => void }
+type Props = AlertActions & {
+  alerts: readonly Alert[]
+  /** Satırdaki oyuncunun profilini açar. */
+  onOpen: (player: Player) => void
+  onOpenFriends: () => void
+}
 
 /** Panel açıldığı an. Haber hemen görüldü sayılır, o açılışta yine yeni görünür. */
 type Opening = { readonly at: number; readonly fresh: ReadonlySet<string> }
@@ -30,7 +39,7 @@ const openingOf = (alerts: readonly Alert[]): Opening => ({ at: Date.now(), fres
 function useAlertText() {
   const t = useText(bildirim)
   const f = useText(arkadas)
-  return ({ kind, name }: Alert) => (kind === 'request' ? f('istekGeldi', { ad: name }) : t('kabulEtti', { ad: name }))
+  return ({ kind, name }: Alert) => (kind === 'request' ? f('istekGeldi', { ad: name }) : t(kind === 'invite' ? 'davetEtti' : 'kabulEtti', { ad: name }))
 }
 
 /** Zil ve sağdan kayan bildirim paneli. Sayı simgenin içinde yazar, ekran okuyucu onu düğmenin adından okur. */
@@ -41,7 +50,8 @@ export function AlertBell({ alerts, seen, onOpenFriends, ...actions }: Props) {
   const [open, setOpen] = useState(false)
   const [opening, setOpening] = useState<Opening | null>(null)
   const fresh = alerts.filter(alert => alert.fresh)
-  const newest = fresh.toSorted((a, b) => b.at.localeCompare(a.at))[0]
+  // Gelen daveti ekrandaki davet kutusu duyurur.
+  const newest = fresh.filter(({ kind }) => kind !== 'invite').toSorted((a, b) => b.at.localeCompare(a.at))[0]
   const count = fresh.length
   const unseen = fresh.some(({ kind }) => kind === 'accepted')
 
@@ -83,7 +93,9 @@ export function AlertBell({ alerts, seen, onOpenFriends, ...actions }: Props) {
   )
 }
 
-function AlertList({ alerts, opening, accept, remove, onOpenFriends }: Omit<Props, 'seen'> & { opening: Opening }) {
+type Done = Alert | 'silindi' | 'reddedildi'
+
+function AlertList({ alerts, opening, accept, remove, answerInvite, onOpen, onOpenFriends }: Omit<Props, 'seen'> & { opening: Opening }) {
   const t = useText(bildirim)
   const f = useText(arkadas)
   const textOf = useAlertText()
@@ -91,11 +103,11 @@ function AlertList({ alerts, opening, accept, remove, onOpenFriends }: Omit<Prop
   const { locale } = useLocale()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
-  const [note, setNote] = useState<Alert | 'silindi' | null>(null)
+  const [note, setNote] = useState<Done | null>(null)
   const status = useRef<HTMLParagraphElement>(null)
 
   /** Düğme satırıyla birlikte kaybolur, odak sonucu söyleyen yazıya geçer. */
-  async function change(work: Promise<Failure | null>, done: Alert | 'silindi') {
+  async function change(work: Promise<Failure | null>, done: Done | null) {
     setBusy(true)
     setNote(null)
     setFailure(null)
@@ -109,19 +121,26 @@ function AlertList({ alerts, opening, accept, remove, onOpenFriends }: Omit<Prop
   return (
     <>
       <p ref={status} role="status" tabIndex={-1} className={failure ? styles.failure : styles.note}>
-        {failure ? failureText(failure) : note === 'silindi' ? f('silindi') : note && f('artikArkadas', { ad: note.name })}
+        {failure ? failureText(failure) : note === 'silindi' ? f('silindi') : note === 'reddedildi' ? t('reddedildi') : note && f('artikArkadas', { ad: note.name })}
       </p>
       {alerts.length === 0 ? <p className={styles.note}>{t('bos')}</p> : (
         <ul className={styles.list}>
           {alerts.map(alert => (
             <li key={alert.id} className={styles.row}>
               <Avatar id={alert.avatar} name="" size={40} frame={alert.frame} />
+              <RowOpener name={alert.name} onOpen={() => onOpen(alert)} />
               <div className={styles.text}>
                 <p>{textOf(alert)}</p>
                 <p className={styles.when}>
                   {alert.kind === 'accepted' && (alert.fresh || opening.fresh.has(alert.id)) && <b>{t('yeni')}</b>}
                   <time dateTime={alert.at}>{ago(alert.at, opening.at, locale)}</time>
                 </p>
+                {alert.kind === 'invite' && (
+                  <div className={styles.actions}>
+                    <RowButton strong name={alert.name} busy={busy} onClick={() => change(answerInvite(alert.id, true), null)}>{t('oyna')}</RowButton>
+                    <RowButton name={alert.name} busy={busy} onClick={() => change(answerInvite(alert.id, false), 'reddedildi')}>{t('reddet')}</RowButton>
+                  </div>
+                )}
                 {alert.kind === 'request' && (
                   <div className={styles.actions}>
                     <RowButton strong name={alert.name} busy={busy} onClick={() => change(accept(alert.id), alert)}>{f('kabul')}</RowButton>

@@ -261,11 +261,13 @@ export const matchSays = pgTable('match_says', {
   check('match_says_no_check', sql`${table.no} > 0`),
 ])
 
+/** Rakip bekleyen masa. Ya kodu bilen herkese ya da yalnız adıyla çağrılan oyuncuya (`guest_id`) açıktır. */
 export const rooms = pgTable('rooms', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerId: userId('owner_id'),
   /** Davet kodunun özeti. Kodun kendisi saklanmaz. */
-  codeHash: text('code_hash').notNull(),
+  codeHash: text('code_hash'),
+  guestId: text('guest_id').references(() => user.id, { onDelete: 'restrict' }),
   status: text('status', { enum: waitStatuses }).notNull().default('active'),
   expiresAt: at('expires_at').notNull(),
   matchId: uuid('match_id').unique().references(() => matches.id),
@@ -275,6 +277,9 @@ export const rooms = pgTable('rooms', {
   unique('rooms_slot_key').on(table.id, table.ownerId, table.status),
   uniqueIndex('rooms_active_code_key').on(table.codeHash).where(isActive(table.status)),
   uniqueIndex('rooms_one_active_key').on(table.ownerId).where(isActive(table.status)),
+  index('rooms_guest_idx').on(table.guestId).where(isActive(table.status)),
+  check('rooms_entry_check', sql`num_nonnulls(${table.codeHash}, ${table.guestId}) = 1`),
+  check('rooms_guest_check', sql`${table.guestId} <> ${table.ownerId}`),
   check('rooms_code_hash_check', isSha256(table.codeHash)),
   check('rooms_status_check', oneOf(table.status, waitStatuses)),
   check('rooms_match_check', sql`(${table.status} = 'matched') = (${table.matchId} is not null)`),

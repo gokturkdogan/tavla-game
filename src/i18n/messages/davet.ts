@@ -22,6 +22,9 @@ export const davet = defineCatalog(
     cagriBaslik: 'Masaya davetlisin',
     cagriMetin: 'Davet kodun {kod}. Oturunca oyun hemen başlar.',
     otur: 'Masaya otur',
+    beklemeBaslik: 'Davet gönderildi',
+    beklemeMetin: '{ad} kabul edince oyun hemen başlar. Davet {sure} daha geçerli.',
+    arkadasSec: 'Arkadaşlarından seç',
   },
   {
     baslik: 'Игра с другом',
@@ -43,5 +46,8 @@ export const davet = defineCatalog(
     cagriBaslik: 'Вас зовут за доску',
     cagriMetin: 'Ваш код приглашения {kod}. Игра начнётся сразу.',
     otur: 'Сесть за доску',
+    beklemeBaslik: 'Приглашение отправлено',
+    beklemeMetin: '{ad} примет приглашение, и игра сразу начнётся. Оно действует ещё {sure}.',
+    arkadasSec: 'Выбрать из друзей',
   },
 )

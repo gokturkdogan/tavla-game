@@ -37,7 +37,7 @@ Uygulama kimliği `/` değeridir. Değişirse telefon onu başka bir uygulama sa
 
 ## Oyun kapalıyken bildirim
 
-Arkadaşlık isteği gelince telefona bildirim düşer. Oyuncu bir kez izin verir: lobideki “Bildirimleri aç” bağlantısı veya Arkadaşlarım bölümündeki anahtar.
+Arkadaşlık isteği, maç daveti ve davetin kabulü telefona bildirim olarak düşer. Oyuncu bir kez izin verir: lobideki “Bildirimleri aç” bağlantısı veya Arkadaşlarım bölümündeki anahtar.
 
 | Cihaz | Koşul |
 | --- | --- |
@@ -47,7 +47,7 @@ Arkadaşlık isteği gelince telefona bildirim düşer. Oyuncu bir kez izin veri
 - Anahtar bir kez üretilir ve `VAPID_PRIVATE_KEY` adıyla yalnız sunucunun gizli değişkenlerine girer. Açık anahtar ondan hesaplanır:
   `node -p "crypto.generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey.export({format:'jwk'}).d"`
 - Kayıt oturuma bağlıdır (`push_devices`). Çıkış, süre bitimi veya başka oyuncunun aynı telefonda girişi eski kaydı düşürür. Tarayıcı aboneliği bitirdiyse ilk gönderimde silinir.
-- Bildirim alıcının dilindedir, gönderenin adını taşır ve ona giden yolda şifrelidir. Dokununca Arkadaşlarım açılır, süren maç bölünmez.
+- Bildirim alıcının dilindedir, gönderenin adını taşır ve ona giden yolda şifrelidir. Dokununca istek Arkadaşlarım bölümünü, maç daveti lobiyi, kabul haberi masayı açar. Süren maç bölünmez.
 - Oyuncu başına günde en çok 20 bildirim gider. Oyun ekrandayken bildirim sessiz çıkar.
 - Sunucu yalnız Google, Mozilla, Apple ve Microsoft'un bildirim adreslerine istek atar (`src/server/push/sender.ts`).
 - Kayıtta `Telefon bildirimi gönderilemedi · HTTP 403` anahtarın değiştiğini, `VAPID_PRIVATE_KEY biçimi hatalı` bozuk girildiğini gösterir.

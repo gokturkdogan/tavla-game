@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { Bond, FriendAnswer, Profiles } from '@/friends'
+import type { FriendAnswer } from '@/friends'
 import type { MatchHistory, PastMatch } from '@/play/match-view'
-import { chooseLanguage, expectReachable, phoneSizes } from './yardimci'
+import { chooseLanguage, expectReachable, expectSheetFits, phoneSizes, serveProfiles } from './yardimci'
 
 const match = (id: number, own: Partial<PastMatch> = {}): PastMatch => ({
   id: String(id), finishedAt: new Date(Date.UTC(2026, 10, 20, 18, 30) - id * 86_400_000).toISOString(),
-  seat: 'A', won: id % 2 === 0, kind: 'normal', points: 1, reason: 'board', rival: { name: `Rakip ${id}`, avatar: 'baykus', frame: null, effect: null }, earned: null, ...own,
+  won: id % 2 === 0, kind: 'normal', points: 1, reason: 'board', rival: { name: `Rakip ${id}`, avatar: 'baykus', frame: null, effect: null }, earned: null, ...own,
 })
 const first: MatchHistory = {
   played: 5, won: 3, next: '3',
@@ -82,17 +82,12 @@ test.describe('maç geçmişi', () => {
   })
 })
 
-const profiles = (bond: Bond): Profiles => ({
-  standings: { A: { rank: 12, points: 1_840, played: 41, won: 23, recent: [true, false, true] }, B: { rank: null, points: 7_204, played: 2, won: 0, recent: [false, false] } },
-  bond,
-})
-/** Rakip profilinin iki ucu. Gönderilen gövdeleri döndürür. */
-async function serveProfiles(page: Page, bond: Bond, answer: FriendAnswer | 'kapali' = 'kapali'): Promise<unknown[]> {
+/** Arkadaşlık ucu. Yanıt verilmezse istek sınırı dolmuştur. Gönderilen gövdeleri döndürür. */
+async function serveFriends(page: Page, answer?: FriendAnswer): Promise<unknown[]> {
   const sent: unknown[] = []
-  await page.route('**/api/matches/*/players', route => route.fulfill({ json: profiles(bond) }))
   await page.route('**/api/arkadaslar', route => {
     sent.push(route.request().postDataJSON())
-    return answer === 'kapali' ? route.fulfill({ status: 429, json: { hata: 'cokIstek' }, headers: { 'retry-after': '60' } }) : route.fulfill({ json: answer })
+    return answer ? route.fulfill({ json: answer }) : route.fulfill({ status: 429, json: { hata: 'cokIstek' }, headers: { 'retry-after': '60' } })
   })
   return sent
 }
@@ -101,45 +96,31 @@ for (const locale of ['tr-TR', 'ru-RU']) {
   test(`${locale} geçmişten açılan profil telefonda sığar`, async ({ browser }) => {
     const page = await (await browser.newContext({ locale })).newPage()
     await serve(page, first)
-    await serveProfiles(page, 'received')
+    await serveProfiles(page, () => 'received')
     await page.getByRole('button', { name: /Kaptan Барбаросса/ }).click()
-    const box = page.getByRole('dialog')
-    await expect(box.getByText('41', { exact: true })).toBeVisible()
-    for (const size of phoneSizes) {
-      await page.setViewportSize(size)
-      const over = await box.evaluate(dialog => Math.max(...[dialog, ...dialog.querySelectorAll('li, dl, dl > div, button')].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)))
-      expect(over, JSON.stringify(size)).toBeLessThanOrEqual(0)
-      const buttons = box.getByRole('button')
-      await expect(buttons).toHaveCount(2)
-      for (const button of await buttons.all()) {
-        await button.scrollIntoViewIfNeeded()
-        await expect(button, JSON.stringify(size)).toBeInViewport({ ratio: 1 })
-      }
-    }
+    await expectSheetFits(page, 3)
     await page.context().close()
   })
 }
 
 test.describe('geçmişten profil', () => {
   test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
-  const box = (page: Page) => page.getByRole('dialog', { name: 'Oyuncular' })
-  const row = (page: Page) => page.getByRole('button', { name: 'Oyuncu profillerini aç, Kaptan Барбаросса' })
+  const box = (page: Page) => page.getByRole('dialog', { name: 'Oyuncu profili' })
+  const row = (page: Page) => page.getByRole('button', { name: 'Profili aç, Kaptan Барбаросса' })
 
-  test('satır oyundaki kutuyu açar, koltuk doğru okunur ve istek maçla gider', async ({ page }) => {
-    await serve(page, { ...first, matches: [match(1, { seat: 'B', rival: { name: 'Kaptan Барбаросса', avatar: 'kaptan', frame: null, effect: null } })] })
-    const sent = await serveProfiles(page, 'none', { bond: 'sent', book: { friends: [], received: [], sent: [], alerts: [] } })
+  test('satır yalnız rakibin karnesini açar ve istek adıyla gider', async ({ page }) => {
+    await serve(page, first)
+    const asked = await serveProfiles(page)
+    const sent = await serveFriends(page, { bond: 'sent', book: { friends: [], received: [], sent: [], alerts: [] } })
     await row(page).click()
-    // Oyuncu B koltuğunda oturmuştu, kendi karnesi önce yazar.
-    const [own, rival] = [box(page).getByRole('list').first().locator('> li').nth(0), box(page).getByRole('list').first().locator('> li').nth(1)]
-    // Geçmişin liste kuralları kutuya sızarsa avatar çerçevesinin üstü kesilir.
-    await expect(box(page).getByRole('list').first()).toHaveCSS('padding-top', '14px')
-    await expect(own).toContainText('Işıl Щукина')
-    await expect(own).toContainText('7.204 puan')
-    await expect(rival).toContainText('Kaptan Барбаросса')
-    await expect(rival).toContainText('1.840 puan')
+    await expect(box(page).getByRole('heading', { level: 3 })).toHaveText('Kaptan Барбаросса')
+    await expect(box(page)).toContainText('1.840 puan')
+    await expect(box(page).locator('dl')).toHaveCount(1)
+    await expect(box(page)).not.toContainText('Işıl Щукина')
+    expect(new Set(asked)).toEqual(new Set(['Kaptan Барбаросса']))
     await box(page).getByRole('button', { name: 'Arkadaş ekle' }).click()
     await expect(box(page).getByRole('button', { name: 'İstek gönderildi' })).toBeDisabled()
-    expect(sent).toEqual([{ mac: '1' }])
+    expect(sent).toEqual([{ ad: 'Kaptan Барбаросса' }])
     await page.keyboard.press('Escape')
     await expect(box(page)).toHaveCount(0)
     await expect(row(page)).toBeFocused()
@@ -147,14 +128,17 @@ test.describe('geçmişten profil', () => {
 
   test('istek gitmezse neden yazar ve düğme açık kalır, arkadaşsa kapalıdır', async ({ page }) => {
     await serve(page, first)
-    await serveProfiles(page, 'none')
+    let friends = false
+    await serveProfiles(page, () => (friends ? 'friends' : 'none'))
+    await serveFriends(page)
     await row(page).click()
     await box(page).getByRole('button', { name: 'Arkadaş ekle' }).click()
     await expect(box(page).getByText(/Çok fazla|çok/i)).toBeVisible()
     await expect(box(page).getByRole('button', { name: 'Arkadaş ekle' })).toBeEnabled()
     await box(page).getByRole('button', { name: 'Kapat' }).click()
-    await serveProfiles(page, 'friends')
+    friends = true
     await row(page).click()
     await expect(box(page).getByRole('button', { name: 'Arkadaşsınız' })).toBeDisabled()
+    await expect(box(page).getByRole('button', { name: 'Maça davet et' })).toBeEnabled()
   })
 })

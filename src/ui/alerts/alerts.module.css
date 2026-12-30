@@ -39,6 +39,7 @@
 }
 
 .row {
+  position: relative;
   display: flex;
   /* Esnerse avatarın çerçevesi satır boyunca uzar, yazıyı örter. */
   align-items: flex-start;

@@ -72,7 +72,9 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Davet kodu 18 işaretten 8 hanedir, harfleri Latin ve Kiril'de aynı görünür. 10 dakika geçerli ve tek kullanımlıktır. Yalnız HMAC özeti saklanır, bu yüzden kodu yalnız odayı açan sekme gösterebilir.
 - Davet bağlantısı `/davet#KOD` biçimindedir. Kod sunucuya yalnız katılma isteğinin gövdesinde gider. Sekme deposuna alınıp adresten silinir. Giriş ve profil aynı adreste bittiği için yönlendirme parametresi yoktur.
 - Rövanş isteği 10 sn tazedir ve yalnız sonuç ekranı açıkken yenilenir. İki istek de tazeyse ve iki oyuncu da boştaysa tek maç açılır (`rematch_of` benzersiz), renkler değişir.
-- Bilinen eksik: oda sahibi uygulamayı kapatırsa arkadaşı yine oturabilir ve sahibinin tur süresi işler.
+- Oyuncuya maç daveti de bir odadır (`rooms`): kod yerine çağrılan oyuncuyu (`guest_id`) taşır, ikisinden yalnız biri dolu olur. Arkadaş olmayana da atılır, 5 dakika geçerlidir. Masadaki oyuncu davet edilemez, maç sırasında kutuda davet düğmesi yoktur.
+- Karşılıklı davet kabul sayılır ve maçı başlatır. Ret ile süre sonu davet edene aynı sözle bildirilir. Davet bildirim ve telefon bildirimiyle gider, e-posta gitmez. Sınır 10 dakikada 30 davet, aynı kişiye 5.
+- Bilinen eksik: oda sahibi veya davet eden uygulamayı kapatırsa karşı taraf yine oturabilir ve sahibinin tur süresi işler.
 
 ## Canlı eşitleme
 
@@ -104,7 +106,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Kapı turun sonunda sayılır, tur içinde açılıp kapanan hane puan vermez. Kırma, rakibin tek puluna basmaktır.
 - Kazanç maç bitince cüzdana geçer. Sekiz olaya kadar biten maç (açılış ve ikişer tur) hiçbir şey kazandırmaz, hemen teslim olarak altın toplanamaz. Bu sistemden önceki maçlar sayılmaz, herkes 0 altınla başlar.
 - Masada adın yanında genel puan yazar, bu maçın puanı değil. Sunucu maçtan önceki puanı `base` olarak verir, ekran maçta kazanılanı `totalPoints` ile ekler. Sekiz olaya kadar biten maçta yalnız `base` kalır. Maç sonu satırı bu maçın kazancını ayrıca söyler.
-- Masada avatara dokununca iki oyuncunun profili yan yana açılır, maç arkada sürer. Sıra, maç, galibiyet ve son beş sonuç `GET /api/matches/{id}/players` ile yalnız o maçın oyuncularına gelir. Süren maç sayılmaz, en yeni sonuç soldadır.
+- Oyuncu profili masada, geçmişte, arkadaşlarda, sıralamada ve bildirimlerde aynı kutudur ve yalnız bakılan oyuncuyu gösterir, kendi sayılarımız yanında durmaz. Sıra, maç, galibiyet ve son beş sonuç `GET /api/oyuncular?ad=` ile her üyeye gelir, oyuncu benzersiz adıyla bulunur. Süren maç sayılmaz, en yeni sonuç soldadır.
 - Fiyatlar `src/shop.ts` içindedir, istek yalnız ürünü söyler. Altın tek koşullu yazmayla düşer, bakiye eksiye inmez. Alınan ürün kalıcıdır, yinelenen istek ikinci kez altın düşmez. Takılacak ürünün alınmış olduğunu veritabanı da denetler.
 - İkram yalnız o maçın masasında durur, `commandId` aynı siparişi bir kez işler. İkram maçın olayı değildir, zarı, sırayı ve süreyi etkilemez.
 - Her oyuncunun önünde üç ikram yeri ve ayrı bir nargile yeri vardır. Yer dolunca en eski ikramın yerine yenisi gelir, nargile yalnız nargilenin yerine geçer. Kalkacak ikramı menü siparişten önce söyler.
@@ -136,7 +138,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 ## Arkadaşlık
 
 - İki oyuncu arasında tek satır vardır (`friendships`), yönü isteği gönderendir. Karşılıklı istek kabul sayılır. Ret, geri çekme ve çıkarma satırı siler, karşı tarafa söylenmez.
-- İstek iki yoldan gider: oyuncu adını yazarak veya birlikte oynanan maçtan. Ad aramasında liste veya öneri çıkmaz, yalnız tam ad eşleşir.
+- İstek iki yoldan gider: oyuncu adını yazarak veya oyuncunun profil kutusundan. Ad aramasında liste veya öneri çıkmaz, yalnız tam ad eşleşir.
 - İstemciye arkadaşlığın kimliği gider, kullanıcı kimliği ve e-posta gitmez. Listedekilerin puanı görünür, sıralamada da herkese açıktır.
 - Bildirimler lobide ve Profilim'de sağ üstteki zilden açılan paneldedir, sayı zilin içinde yazar. Ayrı tablo yoktur, liste `friendships` satırlarından çıkar: bekleyen istekler ve son 30 günde kabul edilen isteklerim, en çok 50 satır. İstek yanıtlanana kadar, kabul haberi panel açılana kadar (`seen_at`) sayılır.
 - Sağdan kayan panel `Sheet`'in `side` biçimidir, bildirimler ve ayarlar bunu kullanır. Kapanış `closeSheet` ile olur: panel önce kayar, sonra kapanır, çünkü CSS'in `allow-discrete` geçişi WebKit'te çalışmaz. `Sheet` kendi formunu taşımaz, içine profil formu girer.

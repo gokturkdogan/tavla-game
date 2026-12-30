@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectReachable, phoneSizes, serveProfiles } from './yardimci'
 
 test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
 
@@ -67,3 +68,55 @@ test('dar ekranda sekme satırı yana kayar, seçilen bölüm görünür kalır'
   await expect(last).toBeInViewport({ ratio: 1 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test.describe('profil ve davet', () => {
+  const box = (page: Page) => page.getByRole('dialog', { name: 'Oyuncu profili' })
+
+  for (const [place, path, name] of [['sıralama', '?bolum=siralama', 'Ömer Faruk'], ['arkadaşlar', '?bolum=arkadaslar', 'Şule'], ['gelen istekler', '?bolum=arkadaslar', 'Çağrı Gümüşoğlu'], ['gönderilen istekler', '?bolum=arkadaslar', 'Ömer Faruk']] as const) {
+    test(`${place} satırı oyuncunun profilini açar`, async ({ page }) => {
+      const asked = await serveProfiles(page)
+      await page.goto(`/onizleme/profil${path}`)
+      const row = page.getByRole('tabpanel').getByRole('button', { name: `Profili aç, ${name}` })
+      await row.click()
+      await expect(box(page).getByRole('heading', { level: 3 })).toHaveText(name)
+      await expect(box(page)).toContainText('1.840 puan')
+      expect(new Set(asked)).toEqual(new Set([name]))
+      await page.keyboard.press('Escape')
+      await expect(row).toBeFocused()
+    })
+  }
+
+  test('sıralamadaki oyuncu profilinden davet edilir, maçtaysa nedeni yazar', async ({ page }) => {
+    await serveProfiles(page)
+    await page.goto('/onizleme/profil?bolum=siralama')
+    await page.getByRole('button', { name: 'Profili aç, Деда' }).click()
+    await box(page).getByRole('button', { name: 'Maça davet et' }).click()
+    await expect(box(page).getByRole('status').first()).toContainText('Bu oyuncu şu an maçta.')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Profili aç, Şule' }).click()
+    await box(page).getByRole('button', { name: 'Maça davet et' }).click()
+    await expect(box(page)).toHaveCount(0)
+  })
+
+  test('kendi satırın profilini açar ama davet ve istek sunmaz', async ({ page }) => {
+    await serveProfiles(page, () => null)
+    await page.goto('/onizleme/profil?bolum=siralama')
+    await page.getByRole('tabpanel').getByRole('button', { name: 'Profili aç, Işıl Щукина' }).click()
+    await expect(box(page).getByText('41', { exact: true })).toBeVisible()
+    await expect(box(page).getByRole('button')).toHaveCount(1)
+  })
+})
+
+for (const locale of ['tr-TR', 'ru-RU']) {
+  test.describe(locale, () => {
+    test.use({ locale })
+
+    test('davet düğmeli listeler ve davet kutusu her telefonda sığar', async ({ page }) => {
+      for (const path of ['?bolum=arkadaslar&cagri=1', '?bolum=siralama&cagri=1']) {
+        await page.goto(`/onizleme/profil${path}`)
+        await expect(page.getByRole('complementary')).toBeVisible()
+        for (const size of phoneSizes) await expectReachable(page, size)
+      }
+    })
+  })
+}

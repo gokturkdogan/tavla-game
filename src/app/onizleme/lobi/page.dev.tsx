@@ -5,12 +5,13 @@ import { ownAvatars } from '@/avatars'
 import { dailyGifts, type Daily } from '@/daily'
 import type { Alert } from '@/friends'
 import { AlertBell } from '@/ui/alerts/alert-bell'
+import { InviteBanner } from '@/ui/alerts/invite-banner'
 import { itemIds, type ItemId } from '@/shop'
 import type { Failure } from '@/ui/api'
 import { DailyChest } from '@/ui/daily/daily-chest'
 import { FriendScreen, InviteScreen } from '@/ui/lobby/friend-screens'
 import { LobbyScreen } from '@/ui/lobby/lobby-screen'
-import { OpeningScreen, QueueScreen, RoomScreen } from '@/ui/lobby/wait-screens'
+import { InvitedScreen, OpeningScreen, QueueScreen, RoomScreen } from '@/ui/lobby/wait-screens'
 
 const nothing = () => {}
 const player = { name: 'Işıl Щукина', avatar: 'hayalet', frame: 'cerceve-neon', effect: 'isim-pembe' } as const
@@ -19,8 +20,9 @@ const lobby = { player, account, gold: 12_345, onQuickMatch: nothing, onPlayFrie
 
 const sender = { name: 'Вера Щеглова-Жук', avatar: 'ejder', frame: 'cerceve-alev', effect: null } as const
 const other = { name: 'Çağrı Gümüşoğlu', avatar: 'anka', frame: null, effect: null } as const
-/** Önce bekleyen istekler, sonra kabul haberleri. Haberlerin yalnız ilki görülmemiştir. */
-const sample = (requests: number, accepted: number, now: number): Alert[] => [
+/** Önce maç davetleri, sonra bekleyen istekler ve kabul haberleri. Haberlerin yalnız ilki görülmemiştir. */
+const sample = (invites: number, requests: number, accepted: number, now: number): Alert[] => [
+  ...Array.from({ length: invites }, (_, i): Alert => ({ ...(i % 2 ? other : sender), id: `davet-${i}`, kind: 'invite', at: new Date(now - (i + 1) * 60_000).toISOString(), fresh: true, remainingMs: (4 - i) * 60_000 })),
   ...Array.from({ length: requests }, (_, i): Alert => ({ ...(i % 2 ? other : sender), id: `istek-${i}`, kind: 'request', at: new Date(now - (i + 1) * 7 * 60_000).toISOString(), fresh: true })),
   ...Array.from({ length: accepted }, (_, i): Alert => ({ ...(i % 2 ? sender : other), id: `kabul-${i}`, kind: 'accepted', at: new Date(now - (i * 26 + 3) * 3_600_000).toISOString(), fresh: i === 0 })),
 ]
@@ -46,26 +48,28 @@ function SampleChest({ gun, urun, alindi, kendi, hata }: Record<string, string |
   )
 }
 
-/** Yalnız geliştirmede açılan lobi ekranları, sunucusuz. `gun` ve arkadaşları için bkz. SampleChest. `istek` bekleyen arkadaşlık isteği, `kabul` kabul haberi sayısı, `cihaz` telefon bildiriminin açık anahtarıdır. Örnek: /onizleme/lobi?ekran=oda&hata=baglanti */
+/** Yalnız geliştirmede açılan lobi ekranları, sunucusuz. `gun` ve arkadaşları için bkz. SampleChest. `cagri` gelen maç daveti, `istek` bekleyen arkadaşlık isteği, `kabul` kabul haberi sayısı, `cihaz` telefon bildiriminin açık anahtarıdır. Örnek: /onizleme/lobi?ekran=oda&hata=baglanti */
 export default function LobbyPreview({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { ekran = 'lobi', hata, istek = '0', kabul = '0', cihaz, gun = '4', urun, alindi, kendi } = use(searchParams)
+  const { ekran = 'lobi', hata, cagri = '0', istek = '0', kabul = '0', cihaz, gun = '4', urun, alindi, kendi } = use(searchParams)
   const [failure, setFailure] = useState(hata ? { key: hata } as Failure : null)
-  const [alerts, setAlerts] = useState(() => sample(Number(istek), Number(kabul), Date.now()))
+  const [alerts, setAlerts] = useState(() => sample(Number(cagri), Number(istek), Number(kabul), Date.now()))
   const drop = async (id: string) => {
     if (hata) return { key: hata } as Failure
     setAlerts(now => now.filter(alert => alert.id !== id))
     return null
   }
   const seen = () => setAlerts(now => now.map(alert => (alert.kind === 'accepted' ? { ...alert, fresh: false } : alert)))
-  const bell = <AlertBell alerts={alerts} accept={drop} remove={drop} seen={seen} onOpenFriends={nothing} />
+  const bell = <AlertBell alerts={alerts} accept={drop} remove={drop} answerInvite={drop} seen={seen} onOpen={nothing} onOpenFriends={nothing} />
+  const banner = <InviteBanner alerts={alerts} answer={drop} />
   const daily = <SampleChest gun={gun} urun={urun} alindi={alindi} kendi={kendi} hata={hata} />
   const screens: Record<string, ReactNode> = {
-    lobi: <LobbyScreen {...lobby} bell={bell} daily={daily} pushKey={cihaz ?? null} failure={failure} />,
+    lobi: <LobbyScreen {...lobby} bell={bell} banner={banner} daily={daily} pushKey={cihaz ?? null} failure={failure} />,
     mac: <LobbyScreen {...lobby} bell={bell} daily={daily} failure={failure} onReturn={nothing} />,
-    arama: <QueueScreen waitedMs={72_000} failure={failure} onCancel={nothing} />,
-    oda: <RoomScreen code="K7MX3PAT" remainingMs={600_000} failure={failure} onCancel={nothing} onRenew={nothing} />,
+    arama: <QueueScreen banner={banner} waitedMs={72_000} failure={failure} onCancel={nothing} />,
+    cagrildi: <InvitedScreen guest={sender} remainingMs={287_000} failure={failure} onCancel={nothing} />,
+    oda: <RoomScreen banner={banner} code="K7MX3PAT" remainingMs={600_000} failure={failure} onCancel={nothing} onRenew={nothing} />,
     kodsuz: <RoomScreen code={null} remainingMs={600_000} failure={failure} onCancel={nothing} onRenew={nothing} />,
-    arkadas: <FriendScreen failure={failure} onFailure={setFailure} onCreate={nothing} onJoin={nothing} onBack={nothing} />,
+    arkadas: <FriendScreen failure={failure} onFailure={setFailure} onCreate={nothing} onJoin={nothing} onFriends={nothing} onBack={nothing} />,
     davet: <InviteScreen code="K7MX3PAT" failure={failure} onJoin={nothing} onDecline={nothing} />,
     aciliyor: <OpeningScreen />,
   }

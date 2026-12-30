@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import type { Bond, Profile } from '@/friends'
 
 export const phoneSizes = [
   { width: 320, height: 568 },
@@ -78,4 +79,33 @@ export async function chooseLanguage(page: Page, name: 'Türkçe' | 'Русск�
   await panel.getByRole('button', { name }).click()
   await panel.getByRole('button', { name: /^(Kapat|Закрыть)$/ }).click()
   await expect(panel).toBeHidden()
+}
+
+const plain = { avatar: 'tilki', frame: null, effect: null } as const
+/** Profil kutusunun karne ucu. Sorulan adları sırayla döndürür. Bağ verilmezse oyuncu kendi profilini açmıştır. */
+export async function serveProfiles(page: Page, bondOf: (name: string) => Bond | null = () => 'none', isDown: () => boolean = () => false): Promise<string[]> {
+  const asked: string[] = []
+  await page.route('**/api/oyuncular?**', route => {
+    const name = new URL(route.request().url()).searchParams.get('ad')!
+    asked.push(name)
+    const profile: Profile = { player: { name, ...plain }, standing: { rank: 12, points: 1_840, played: 41, won: 23, recent: [true, false, true] }, bond: bondOf(name) }
+    return isDown() ? route.abort() : route.fulfill({ json: profile })
+  })
+  return asked
+}
+
+/** Profil kutusu dar ve yatay telefonda taşmaz, düğmelerin hepsine ulaşılır. */
+export async function expectSheetFits(page: Page, buttons: number) {
+  const box = page.getByRole('dialog', { name: /^(Oyuncu profili|Профиль игрока)$/ })
+  await expect(box.getByText('41', { exact: true })).toBeVisible()
+  for (const size of phoneSizes) {
+    await page.setViewportSize(size)
+    const over = await box.evaluate(dialog => Math.max(...[dialog, ...dialog.querySelectorAll('div, dl, h3, button')].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)))
+    expect(over, JSON.stringify(size)).toBeLessThanOrEqual(0)
+    await expect(box.getByRole('button')).toHaveCount(buttons)
+    for (const target of [box.locator('ol'), ...await box.getByRole('button').all()]) {
+      await target.scrollIntoViewIfNeeded()
+      await expect(target, JSON.stringify(size)).toBeInViewport({ ratio: 0.99 })
+    }
+  }
 }

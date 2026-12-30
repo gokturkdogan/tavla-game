@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { lobbyPolicy } from '@/lobby-policy'
+import type { LobbyNews } from '@/friends'
 import type { Place } from '@/play/match-view'
 import { codeAlphabet, parseCode } from '@/room-code'
 import { createAuth } from '@/server/account/auth'
@@ -10,13 +11,14 @@ import type { Services } from '@/server/account/services'
 import { transact } from '@/server/db/client'
 import { matches, matchPlayers, playerSlots, queueEntries, rematchVotes, rooms } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
-import { silent } from '@/server/live/notify'
+import { silent, type Change } from '@/server/live/notify'
+import { readAlerts } from '@/server/friends/store'
 import { serve } from '@/server/http'
-import { deletePlace, getLobby, postJoin, postQueue, postRoom } from '@/server/lobby/api'
+import { deleteInvite, deletePlace, getLobby, postInvite, postJoin, postQueue, postRoom, putInvite } from '@/server/lobby/api'
 import { readPlace } from '@/server/lobby/place'
 import { joinQueue, leaveWait, refreshQueue } from '@/server/lobby/queue'
 import { readRematch, voteRematch } from '@/server/lobby/rematch'
-import { joinRoom, openRoom } from '@/server/lobby/rooms'
+import { acceptInvite, declineInvite, invitePlayer, joinRoom, openRoom } from '@/server/lobby/rooms'
 import { postRematch } from '@/server/match/api'
 import { databaseNow, lockMatch, recordEvents } from '@/server/match/store'
 import { addUser, testDatabase } from './ortam'
@@ -238,6 +240,127 @@ describe('özel oda', () => {
   })
 })
 
+describe('oyuncuya davet', () => {
+  let heard: Change[]
+  beforeEach(() => { heard = [] })
+  const hear = (change: Change) => { heard.push(change) }
+  const invite = (owner: string, guest: string) => invitePlayer(db.app, owner, guest, hear)
+  const invitesFor = async (id: string) => (await readAlerts(db.app, id)).filter(alert => alert.kind === 'invite')
+  const roomOf = async (owner: string) => { const found = await place(owner); if (found.kind !== 'room') throw new Error('Davet açık değil'); return found }
+
+  test('kabul edilince ikisi de aynı maça oturur, haberler doğru kişilere gider', async () => {
+    const [owner, guest] = await newPlayers(2) as [string, string]
+    const sent = await invite(owner, guest)
+    expect(sent).toMatchObject({ fresh: true, place: { kind: 'room', guest: { name: expect.stringContaining('Lobi'), avatar: 'tilki' } } })
+    expect(sent.place.kind === 'room' && sent.place.remainingMs).toBeGreaterThan(lobbyPolicy.inviteSeconds * 1000 - 5_000)
+    expect(heard).toEqual([{ type: 'friend', userId: guest }])
+    // Davet edilen kendi yerini korur, yalnız zilinde görür.
+    expect(await place(guest)).toEqual({ kind: 'idle' })
+    const [seen] = await invitesFor(guest)
+    expect(seen).toMatchObject({ id: (await roomOf(owner)).id, fresh: true })
+    expect(await invitesFor(owner)).toEqual([])
+
+    heard = []
+    const accepted = await acceptInvite(db.app, guest, seen!.id, hear)
+    expect(accepted).toMatchObject({ place: { kind: 'match' }, ownerId: owner })
+    expect(await place(owner)).toEqual(accepted.place)
+    expect(heard).toEqual([{ type: 'place', userId: owner }])
+    // Yanıtı kaçıran cihazın tekrarı aynı maçı alır ve yeniden haber vermez.
+    expect(await acceptInvite(db.app, guest, seen!.id, hear)).toEqual({ place: accepted.place, ownerId: null })
+    expect([heard.length, await invitesFor(guest)]).toEqual([1, []])
+    await expectOnePlaceEach()
+  })
+
+  test('aynı kişiye ikinci davet ilkini korur, başkasına davet eskisini kapatır', async () => {
+    const [owner, first, second] = await newPlayers(3) as [string, string, string]
+    await invite(owner, first)
+    const { id } = await roomOf(owner)
+    expect((await invite(owner, first)).fresh).toBe(false)
+    expect((await roomOf(owner)).id).toBe(id)
+    heard = []
+    await invite(owner, second)
+    expect(heard).toEqual(expect.arrayContaining([{ type: 'friend', userId: first }, { type: 'friend', userId: second }]))
+    expect([(await invitesFor(first)).length, (await invitesFor(second)).length]).toEqual([0, 1])
+    await expect(acceptInvite(db.app, first, id)).rejects.toEqual(refusal('davetBitti', 410))
+    await expectOnePlaceEach()
+  })
+
+  test('birbirini davet edenler, aynı anda da olsa, tek maça oturur', async () => {
+    for (let round = 0; round < 8; round++) {
+      const [a, b] = await newPlayers(2) as [string, string]
+      await Promise.all([invite(a, b), invite(b, a)])
+      const [left, right] = [await place(a), await place(b)]
+      expect(left.kind, `tur ${round}`).toBe('match')
+      expect(right).toEqual(left)
+    }
+    await expectOnePlaceEach()
+  })
+
+  test('ret davet edenin bekleyişini bitirir, yinelenen ret hata değildir', async () => {
+    const [owner, guest] = await newPlayers(2) as [string, string]
+    await invite(owner, guest)
+    const { id } = await roomOf(owner)
+    heard = []
+    for (let i = 0; i < 2; i++) await declineInvite(db.app, guest, id, hear)
+    expect(heard).toEqual([{ type: 'place', userId: owner }])
+    expect([await place(owner), await invitesFor(guest)]).toEqual([{ kind: 'idle' }, []])
+    await expect(acceptInvite(db.app, guest, id)).rejects.toEqual(refusal('davetBitti', 410))
+  })
+
+  test('davet eden vazgeçince, kuyruğa girince veya süre dolunca davet düşer', async () => {
+    const [owner, guest] = await newPlayers(2) as [string, string]
+    await invite(owner, guest)
+    heard = []
+    expect(await leaveWait(db.app, owner, hear)).toEqual({ kind: 'idle' })
+    expect([heard, await invitesFor(guest)]).toEqual([[{ type: 'friend', userId: guest }], []])
+
+    await invite(owner, guest)
+    const { id } = await roomOf(owner)
+    await expireWaits(owner)
+    expect([await place(owner), await invitesFor(guest)]).toEqual([{ kind: 'idle' }, []])
+    await expect(acceptInvite(db.app, guest, id)).rejects.toEqual(refusal('davetBitti', 410))
+    expect(await place(guest)).toEqual({ kind: 'idle' })
+  })
+
+  test('davet yalnız çağrılana açıktır, kodla girilen masa davetle açılmaz', async () => {
+    const [owner, guest, stranger] = await newPlayers(3) as [string, string, string]
+    await invite(owner, guest)
+    const { id } = await roomOf(owner)
+    for (const other of [owner, stranger]) {
+      await expect(acceptInvite(db.app, other, id)).rejects.toEqual(refusal('davetBitti', 410))
+      await expect(declineInvite(db.app, other, id)).rejects.toEqual(refusal('davetBitti', 410))
+    }
+    const { place: opened } = await openRoom(db.app, digest, stranger)
+    await expect(acceptInvite(db.app, guest, opened.kind === 'room' ? opened.id : '')).rejects.toEqual(refusal('davetBitti', 410))
+    expect((await roomOf(owner)).id).toBe(id)
+  })
+
+  test('maçtaki oyuncu davet edilemez, maçtaki oyuncu davet edemez, kabul süren maçtan çıkarmaz', async () => {
+    const [owner, busy, rival] = await newPlayers(3) as [string, string, string]
+    await invite(owner, busy)
+    const { id } = await roomOf(owner)
+    await join(rival)
+    expect((await join(busy)).kind).toBe('match')
+    await expect(acceptInvite(db.app, busy, id)).rejects.toEqual(refusal('macVar', 409))
+    await expect(invite(busy, owner)).rejects.toEqual(refusal('macVar', 409))
+    await expect(invite(await newPlayer(), busy)).rejects.toEqual(refusal('oyuncuMacta', 409))
+    await expectOnePlaceEach()
+  })
+
+  test('kabul, davet edenin iptaliyle yarışınca tek sonuç kalır', async () => {
+    for (let round = 0; round < 10; round++) {
+      const [owner, guest] = await newPlayers(2) as [string, string]
+      await invite(owner, guest)
+      const { id } = await roomOf(owner)
+      const [left, accepted] = await Promise.allSettled([leaveWait(db.app, owner), acceptInvite(db.app, guest, id)])
+      const [a, b] = [await place(owner), await place(guest)]
+      if (accepted.status === 'fulfilled') expect([a, b, left], `tur ${round}`).toEqual([accepted.value.place, accepted.value.place, { status: 'fulfilled', value: accepted.value.place }])
+      else expect([a.kind, b.kind], `tur ${round}`).toEqual(['idle', 'idle'])
+    }
+    await expectOnePlaceEach()
+  })
+})
+
 describe('rövanş', () => {
   async function finished() {
     const [a, b] = await newPlayers(2) as [string, string]
@@ -297,8 +420,9 @@ describe('istek denetimi', () => {
     const { auth } = services()
     const otp = await auth.api.createVerificationOTP({ body: { email, type: 'sign-in' } })
     const { headers, response } = await auth.api.signInEmailOTP({ body: { email, otp }, returnHeaders: true })
-    if (profile) await writeProfile(db.app, response.user.id, { ad: 'Oturum ' + [...String(count)].map(digit => 'abcdefghjk'[Number(digit)]).join('x'), avatar: 'fok', dil: 'ru' })
-    return { userId: response.user.id, cookie: headers.getSetCookie().map(line => line.split(';')[0]).join('; ') }
+    const name = 'Oturum ' + [...String(count)].map(digit => 'abcdefghjk'[Number(digit)]).join('x')
+    if (profile) await writeProfile(db.app, response.user.id, { ad: name, avatar: 'fok', dil: 'ru' })
+    return { userId: response.user.id, name, cookie: headers.getSetCookie().map(line => line.split(';')[0]).join('; ') }
   }
   const call = async (handler: typeof postQueue, cookie: string, body?: object, headers: Record<string, string> = {}) => {
     const response = await serve(() => handler(services(), new Request(`${baseUrl}/api/lobby`, { method: 'POST', headers: { cookie, origin: baseUrl, 'content-type': 'application/json', 'x-real-ip': '10.9.9.9', ...headers }, ...(body && { body: JSON.stringify(body) }) })))
@@ -307,7 +431,7 @@ describe('istek denetimi', () => {
 
   test('oturum, profil ve kendi kökü olmadan yer değişmez', async () => {
     const [ready, unfinished] = [await session(), await session(false)]
-    for (const handler of [postQueue, postRoom, postJoin, deletePlace]) {
+    for (const handler of [postQueue, postRoom, postJoin, postInvite, deletePlace]) {
       expect((await call(handler, '', { code: 'AAAAAAAA' })).status).toBe(401)
       expect(await call(handler, unfinished.cookie, { code: 'AAAAAAAA' })).toEqual({ status: 403, body: { hata: 'profilEksik' } })
       expect((await call(handler, ready.cookie, { code: 'AAAAAAAA' }, { origin: 'https://kotu.test' })).status).toBe(403)
@@ -326,6 +450,32 @@ describe('istek denetimi', () => {
     for (let i = 0; i < 9; i++) expect((await call(postJoin, friend.cookie, { code: 'AAAAAAAA' })).status).toBe(404)
     expect(await call(postJoin, friend.cookie, { code: cyrillic })).toMatchObject({ status: 200, body: { place: { kind: 'match' } } })
     expect(await call(postJoin, friend.cookie, { code: 'AAAAAAAA' })).toMatchObject({ status: 429, body: { hata: 'cokIstek' } })
+  })
+
+  test('davet uçları adla çalışır, kimlik sızdırmaz ve yinelenen daveti sınırlar', async () => {
+    const [owner, guest] = [await session(), await session()]
+    const send = (body: object) => call(postInvite, owner.cookie, body)
+    const reply = (handler: typeof putInvite, cookie: string, id: string) => call((own, request) => handler(own, request, id), cookie)
+    for (const body of [{}, { ad: 4 }, { ad: guest.name, id: 'x' }]) expect((await send(body)).status).toBe(400)
+    expect(await send({ ad: 'Kimse Yok' })).toEqual({ status: 404, body: { hata: 'oyuncuYok' } })
+    expect(await send({ ad: owner.name })).toEqual({ status: 400, body: { hata: 'kendinOlmaz' } })
+
+    const sent = await send({ ad: guest.name.toUpperCase() })
+    expect(sent).toMatchObject({ status: 200, body: { place: { kind: 'room', guest: { name: guest.name } } } })
+    const { body } = await call(getLobby, guest.cookie)
+    const [alert] = (body as LobbyNews).alerts
+    expect(alert).toMatchObject({ kind: 'invite', name: owner.name, avatar: 'fok', remainingMs: expect.any(Number) })
+    for (const text of [JSON.stringify(sent.body), JSON.stringify(body)]) {
+      for (const secret of [owner.userId, guest.userId, '@']) expect(text).not.toContain(secret)
+    }
+
+    expect(await reply(putInvite, guest.cookie, 'bozuk')).toEqual({ status: 410, body: { hata: 'davetBitti' } })
+    expect(await reply(deleteInvite, guest.cookie, alert!.id)).toEqual({ status: 200, body: { place: { kind: 'idle' }, alerts: [] } })
+    for (let i = 0; i < 4; i++) expect((await send({ ad: guest.name })).status).toBe(200)
+    expect(await send({ ad: guest.name })).toMatchObject({ status: 429, body: { hata: 'cokIstek' } })
+    // Sınır yalnız yeni daveti durdurur, açık olan kabul edilir.
+    const [open] = ((await call(getLobby, guest.cookie)).body as LobbyNews).alerts
+    expect(await reply(putInvite, guest.cookie, open!.id)).toMatchObject({ status: 200, body: { place: { kind: 'match' }, alerts: [] } })
   })
 
   test('rövanş ucu yalnız katılımcıya ve tam istenen alana açıktır', async () => {

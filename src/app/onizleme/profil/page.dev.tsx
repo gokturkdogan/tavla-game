@@ -4,12 +4,16 @@ import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { ownAvatars } from '@/avatars'
 import type { Alert, Friend, FriendBook } from '@/friends'
-import type { SeatedPlayer } from '@/play/match-view'
+import type { Player, SeatedPlayer } from '@/play/match-view'
 import { nameKey } from '@/profile-name'
 import type { ProfileTab } from '@/profile-tabs'
 import { itemPrices, plainSets, wearKindOf, type ItemId, type Rank } from '@/shop'
 import { AlertBell } from '@/ui/alerts/alert-bell'
+import { InviteBanner } from '@/ui/alerts/invite-banner'
+import type { Failure } from '@/ui/api'
 import { MatchHistory } from '@/ui/match-history'
+import { PlayerSheet } from '@/ui/match/player-sheet'
+import { playerSource } from '@/ui/match/player-source'
 import type { ProfileActions } from '@/ui/profile-form'
 import { ProfileScreen } from '@/ui/profile-screen'
 import { Friends, type FriendActions } from '@/ui/profile/friends'
@@ -34,7 +38,7 @@ const others: readonly Omit<Rank, 'rank' | 'own'>[] = [
   { name: 'Ömer Faruk', avatar: 'kaptan', frame: null, effect: null, points: 12 },
 ]
 
-/** Yalnız geliştirmede açılan profil yerleşimi. Dükkân ve ayarlar sayfanın içinde çalışır, hiçbir şey kaydedilmez. “Alınmış” adı doludur. `?ekran=kur` ilk kurulumdur, `?bolum=` açılan bölümü seçer, `?arkadas=yok` boş listedir, `?cihaz=` telefon bildiriminin açık anahtarıdır. */
+/** Yalnız geliştirmede açılan profil yerleşimi. Dükkân ve ayarlar sayfanın içinde çalışır, hiçbir şey kaydedilmez. “Alınmış” adı doludur. `?ekran=kur` ilk kurulumdur, `?bolum=` açılan bölümü seçer, `?arkadas=yok` boş listedir, `?cihaz=` telefon bildiriminin açık anahtarıdır, `?cagri=1` gelen maç davetidir. Karne `/api/oyuncular` ucundan okunur, “Деда” maçta sayılır. */
 export default function ProfilePreview() {
   const params = useSearchParams()
   const [player, setPlayer] = useState(start)
@@ -43,8 +47,11 @@ export default function ProfilePreview() {
   const [book, setBook] = useState(params.get('arkadas') === 'yok' ? noFriends : startBook)
   const [opened] = useState(() => Date.now())
   const [seen, setSeen] = useState(false)
-  const alertOf = (kind: Alert['kind'], fresh: boolean) => ({ id, name, avatar, frame, effect }: Friend, i: number): Alert => ({ id, name, avatar, frame, effect, kind, fresh, at: new Date(opened - (i + 1) * 3_600_000).toISOString() })
-  const alerts = [...book.received.map(alertOf('request', true)), ...book.friends.filter(({ id }) => id === 'a2').map(alertOf('accepted', !seen))]
+  const [invited, setInvited] = useState(params.get('cagri') === '1')
+  const [shown, setShown] = useState<Player | null>(null)
+  const alertOf = (kind: 'request' | 'accepted', fresh: boolean) => ({ id, name, avatar, frame, effect }: Friend, i: number): Alert => ({ id, name, avatar, frame, effect, kind, fresh, at: new Date(opened - (i + 1) * 3_600_000).toISOString() })
+  const invites: Alert[] = invited ? [{ ...startBook.friends[0]!, id: 'davet', kind: 'invite', at: new Date(opened - 60_000).toISOString(), fresh: true, remainingMs: 240_000 }] : []
+  const alerts = [...invites, ...book.received.map(alertOf('request', true)), ...book.friends.filter(({ id }) => id === 'a2').map(alertOf('accepted', !seen))]
   const without = (id: string): Lists => ({ received: book.received.filter(friend => friend.id !== id), friends: book.friends.filter(friend => friend.id !== id), sent: book.sent.filter(friend => friend.id !== id) })
   const friendActions: FriendActions = {
     ask: async name => {
@@ -62,6 +69,15 @@ export default function ProfilePreview() {
       return null
     },
   }
+  const answerInvite = async () => {
+    setInvited(false)
+    return null
+  }
+  const invite = async (name: string): Promise<Failure | null> => {
+    if (name === 'Деда') return { key: 'oyuncuMacta' }
+    setShown(null)
+    return null
+  }
   const actions: ProfileActions = {
     save: async ({ name, avatar }) => {
       if (nameKey(name) === nameKey('Alınmış')) return { key: 'adAlinmis' }
@@ -72,31 +88,36 @@ export default function ProfilePreview() {
   }
   if (params.get('ekran') === 'kur') return <ProfileScreen initial={{ name: '', avatar: 'leylek' }} {...actions} />
   return (
-    <MyProfile
-      account={{ ...actions, player, avatars: ownAvatars(owned) }}
-      player={player}
-      wallet={{ points: 1_840, gold, doubles: 74, doors: 212, hits: 58, borneOff: 341 }}
-      owned={owned}
-      ranking={{ top: others.map((row, i) => ({ ...row, rank: i + 1, own: false })), own: { ...player, rank: 34, points: 1_840, own: true } }}
-      firstTab={(params.get('bolum') ?? undefined) as ProfileTab | undefined}
-      friends={<Friends book={{ ...book, alerts }} {...friendActions} alerts={<PushSwitch pushKey={params.get('cihaz')} />} />}
-      requests={book.received.length}
-      bell={openFriends => <AlertBell alerts={alerts} accept={friendActions.accept} remove={friendActions.remove} seen={() => setSeen(true)} onOpenFriends={openFriends} />}
-      history={<MatchHistory player={player} />}
-      onBack={() => {}}
-      take={async item => {
-        if (!owned.includes(item)) {
-          if (itemPrices[item] > gold) return { key: 'altinYetmez' }
-          setGold(gold - itemPrices[item])
-          setOwned([...owned, item])
-        }
-        setPlayer({ ...player, [wearKindOf(item) ?? 'avatar']: item })
-        return null
-      }}
-      wear={async (kind, item) => {
-        setPlayer({ ...player, [kind]: item })
-        return null
-      }}
-    />
+    <>
+      <MyProfile
+        account={{ ...actions, player, avatars: ownAvatars(owned) }}
+        player={player}
+        wallet={{ points: 1_840, gold, doubles: 74, doors: 212, hits: 58, borneOff: 341 }}
+        owned={owned}
+        ranking={{ top: others.map((row, i) => ({ ...row, rank: i + 1, own: false })), own: { ...player, rank: 34, points: 1_840, own: true } }}
+        firstTab={(params.get('bolum') ?? undefined) as ProfileTab | undefined}
+        friends={<Friends book={{ ...book, alerts }} {...friendActions} invite={invite} onOpen={setShown} alerts={<PushSwitch pushKey={params.get('cihaz')} />} />}
+        requests={book.received.length}
+        bell={openFriends => <AlertBell alerts={alerts} accept={friendActions.accept} remove={friendActions.remove} answerInvite={answerInvite} onOpen={setShown} seen={() => setSeen(true)} onOpenFriends={openFriends} />}
+        history={<MatchHistory onOpen={setShown} />}
+        banner={<InviteBanner alerts={alerts} answer={answerInvite} />}
+        onOpen={setShown}
+        onBack={() => {}}
+        take={async item => {
+          if (!owned.includes(item)) {
+            if (itemPrices[item] > gold) return { key: 'altinYetmez' }
+            setGold(gold - itemPrices[item])
+            setOwned([...owned, item])
+          }
+          setPlayer({ ...player, [wearKindOf(item) ?? 'avatar']: item })
+          return null
+        }}
+        wear={async (kind, item) => {
+          setPlayer({ ...player, [kind]: item })
+          return null
+        }}
+      />
+      {shown && <PlayerSheet key={shown.name} player={shown} own={shown.name === player.name} source={playerSource(shown.name, () => {})} invite={() => invite(shown.name)} onClose={() => setShown(null)} />}
+    </>
   )
 }

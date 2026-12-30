@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { parseCode } from '@/room-code'
-import { readMatch, seatedAt } from './masa'
+import { getDatabase } from '@/server/db/client'
+import { wallets } from '@/server/db/schema'
+import { newPair, readMatch, seatedAt } from './masa'
 import { join, newEmail, newName, texts } from './yardimci'
 
 test.describe.configure({ timeout: 90_000 })
@@ -87,4 +89,53 @@ test('sahibi kendi davetine oturamaz, iptal edilen davet kapanır, bağlantı ko
   await friend.getByRole('button', { name: 'Masaya otur' }).click()
   await expect(friend.getByLabel('Davet kodu')).toHaveAccessibleDescription('Bu davetin süresi dolmuş veya davet iptal edilmiş.')
   await friend.context().close()
+})
+
+test('sıralamadaki oyuncu ve arkadaş maça davet edilir, ret lobiye döndürür, kabul ikisini aynı masaya oturtur', async ({ page: ali, browser }) => {
+  const vera = await (await browser.newContext({ locale: 'ru-RU' })).newPage()
+  const [a, v] = await newPair(ali, vera)
+  // Sıralamaya yalnız puanı olan girer.
+  await getDatabase().insert(wallets).values({ userId: v.id, points: 1_000_000 })
+    .onConflictDoUpdate({ target: wallets.userId, set: { points: 1_000_000 } })
+
+  // Ali, tanımadığı Vera'nın profilini sıralamadan açar. Kutuda yalnız Vera vardır.
+  await ali.goto('/profil?bolum=siralama')
+  await ali.getByRole('button', { name: `Profili aç, ${v.name}` }).click()
+  const profile = ali.getByRole('dialog', { name: 'Oyuncu profili' })
+  await expect(profile.getByRole('heading', { level: 3 })).toHaveText(v.name)
+  await expect(profile).toContainText('1.000.000 puan')
+  await expect(profile).not.toContainText(a.name)
+  await profile.getByRole('button', { name: 'Arkadaş ekle' }).click()
+  await expect(profile.getByRole('button', { name: 'İstek gönderildi' })).toBeDisabled()
+  await profile.getByRole('button', { name: 'Maça davet et' }).click()
+  await expect(ali.getByRole('heading', { name: 'Davet gönderildi' })).toBeVisible()
+  await expect(ali.getByText(`${v.name} kabul edince oyun hemen başlar.`)).toBeVisible()
+
+  // Vera lobide görür ve reddeder. Ali nedenini okuyup lobiye döner.
+  await vera.goto('/')
+  const invite = vera.getByRole('complementary', { name: 'Приглашение в игру' })
+  await expect(invite.getByRole('alert')).toHaveText(`${a.name} зовёт вас сыграть партию.`)
+  await invite.getByRole('button', { name: `Отклонить, ${a.name}` }).click()
+  await expect(invite).toHaveCount(0)
+  await expect(ali.getByRole('heading', { name: texts.tr.lobby })).toBeVisible({ timeout: 15_000 })
+  await expect(ali.getByText('Davetin kabul edilmedi. Başka birini davet edebilir veya hemen oynayabilirsin.')).toBeVisible()
+
+  // Vera isteği kabul eder, bu kez o arkadaş listesinden davet eder.
+  await vera.goto('/profil?bolum=arkadaslar')
+  await vera.getByRole('button', { name: `Принять, ${a.name}` }).click()
+  await vera.getByRole('button', { name: `Пригласить, ${a.name}` }).click()
+  await expect(vera.getByRole('heading', { name: 'Приглашение отправлено' })).toBeVisible()
+  await ali.goto('/')
+  await ali.getByRole('complementary', { name: 'Maç daveti' }).getByRole('button', { name: `Kabul et, ${v.name}` }).click()
+  const [id, same] = await Promise.all([seatedAt(ali), seatedAt(vera)])
+  expect(same).toBe(id)
+  expect((await readMatch(ali, id)).match.ending).toBeNull()
+
+  // Masada rakibin avatarı yalnız rakibi açar.
+  await ali.getByRole('button', { name: `Profili aç, ${v.name}` }).click()
+  await expect(profile.getByRole('heading', { level: 3 })).toHaveText(v.name)
+  await expect(profile.getByRole('button', { name: 'Arkadaşsınız' })).toBeDisabled()
+  await expect(profile).not.toContainText(a.name)
+  await expect(profile.getByRole('button', { name: 'Maça davet et' })).toHaveCount(0)
+  await vera.context().close()
 })

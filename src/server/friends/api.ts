@@ -1,23 +1,24 @@
 import 'server-only'
-import type { Alerts, Bond, FriendAnswer, FriendBook } from '@/friends'
+import type { Alerts, Bond, FriendAnswer, FriendBook, Profile } from '@/friends'
 import { format } from '@/i18n/catalog'
 import { arkadas } from '@/i18n/messages/arkadas'
-import { cleanName, nameError, nameKey } from '@/profile-name'
 import { requirePlayer } from '@/server/account/api'
 import type { Limit } from '@/server/account/limits'
 import { readAddress } from '@/server/account/profile'
 import type { Services } from '@/server/account/services'
 import type { Database } from '@/server/db/client'
 import { databaseErrorOf } from '@/server/db/errors'
-import { readJson, reply, RequestError, requireSameOrigin } from '@/server/http'
+import { readFields, reply, RequestError, requireSameOrigin } from '@/server/http'
 import { friendRequestMail } from '@/server/mail/friend-request'
 import { UUID } from '@/server/match/command'
+import { readStanding } from '@/server/match/history'
 import { pushTo } from '@/server/push/api'
-import { acceptRequest, befriend, markAlertsSeen, readAlerts, readBook, readPlayerByName, readRival, removeBond } from './store'
+import { acceptRequest, befriend, findOther, findPlayer, markAlertsSeen, readAlerts, readBond, readBook, removeBond } from './store'
 
 const DAY = 24 * 60 * 60
 const limits = {
   change: { name: 'arkadas', max: 60, seconds: 10 * 60 },
+  profile: { name: 'oyuncu', max: 120, seconds: 10 * 60 },
   request: { name: 'arkadas-istek', max: 30, seconds: DAY },
   /** Reddedilen isteğin tekrarını durdurur. */
   requestByPair: { name: 'arkadas-ikili', max: 3, seconds: DAY },
@@ -39,21 +40,14 @@ export const getFriends: Handler = async (services, request) => {
   return reply(await readBook(services.database, userId) satisfies FriendBook)
 }
 
-/** Gövde ya yazılan adı (`ad`) ya da birlikte oynanan maçı (`mac`) taşır. Kullanıcı kimliği istemciden alınmaz. */
-async function readOther(database: Database, request: Request, userId: string): Promise<string> {
-  const [entry, ...rest] = Object.entries(await readJson(request))
-  const [field, value] = entry ?? []
-  if (rest.length > 0 || typeof value !== 'string' || (field !== 'ad' && field !== 'mac')) throw new RequestError(400, 'beklenmeyen')
-  if (field === 'mac') {
-    const rivalId = UUID.test(value) ? await readRival(database, value, userId) : null
-    if (!rivalId) throw new RequestError(404, 'macYok')
-    return rivalId
-  }
-  const name = cleanName(value)
-  const otherId = nameError(name) ? null : await readPlayerByName(database, nameKey(name))
-  if (!otherId) throw new RequestError(404, 'oyuncuYok')
-  if (otherId === userId) throw new RequestError(400, 'kendinOlmaz')
-  return otherId
+/** `GET /api/oyuncular?ad=`. Adı görünen her oyuncunun karnesi, soranın onunla bağıyla birlikte. */
+export const getPlayer: Handler = async (services, request) => {
+  const { userId } = await requirePlayer(services, request.headers)
+  await services.limiter.take(limits.profile, userId)
+  const { database } = services
+  const otherId = await findPlayer(database, new URL(request.url).searchParams.get('ad') ?? '')
+  const [shown, bond] = await Promise.all([readStanding(database, otherId), otherId === userId ? null : readBond(database, userId, otherId)])
+  return reply({ ...shown, bond } satisfies Profile)
 }
 
 /** Sınır dolduysa veya posta gitmezse yalnız e-posta atlanır, istek ve bildirim durur. */
@@ -78,7 +72,7 @@ export const postFriend: Handler = async (services, request) => {
   const { userId, profile } = await requirePlayer(services, request.headers)
   const { database, limiter, notify, later } = services
   await limiter.take(limits.change, userId)
-  const otherId = await readOther(database, request, userId)
+  const otherId = await findOther(database, (await readFields(request, ['ad'])).ad, userId)
   await limiter.take(limits.request, userId)
   await limiter.take(limits.requestByPair, `${userId}:${otherId}`)
   const { bond, changed } = await befriend(database, userId, otherId)

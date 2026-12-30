@@ -28,10 +28,10 @@ import { Clock } from './clock'
 import { contactSound, cueOf } from './cues'
 import { DiceTray } from './dice-tray'
 import { MatchIntro, type Players } from './match-intro'
-import type { ProfileSource } from './match-profiles'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
 import { PlayerSheet } from './player-sheet'
+import type { ProfileSource } from './player-source'
 import { SayBubble } from './say-bubble'
 import { placeOf, spotOf } from './spots'
 import { TableNews, type News } from './table-news'
@@ -50,8 +50,8 @@ type Props = {
   base?: Points
   /** Oyuncuların bu maçta kazandıkları. */
   scores?: Scores
-  /** Oyuncuların karnesini okur. Verilirse avatarlar profil kutusunu açar. */
-  profiles?: ProfileSource
+  /** Adı verilen oyuncunun karnesi. Verilirse her avatar kendi oyuncusunun profilini açar. */
+  profiles?: (name: string) => ProfileSource
   /** Bu sürümün kazandırdıkları. Hareket bitince masada bir kez gösterilir. */
   gains?: readonly Gain[]
   /** Masadaki ikramlar. Yeni gelen yukarıdan iner. */
@@ -174,7 +174,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
   const [tally, setTally] = useState({ revision, scores })
   const [servedCount, setServedCount] = useState(ordersOf(treats ?? []))
   const [news, setNews] = useState<News | null>(null)
-  const [profiled, setProfiled] = useState(false)
+  const [profiled, setProfiled] = useState<Color | null>(null)
   useSoundReady()
   useEffect(() => {
     if (greeted) return
@@ -294,7 +294,6 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
     return [...(points > 0 ? [reward('puan', { sayi: points })] : []), ...(gold > 0 ? [reward('altin', { sayi: gold })] : [])]
   }
   const points = base && tally.scores && totalPoints(base, tally.scores, tally.revision ?? 0, over)
-  const openProfiles = profiles && (() => setProfiled(true))
   const status = () => {
     if (rolling && !problem) return t('zarlarHavada')
     if (result) {
@@ -340,7 +339,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         onScene={connect}
       />
       <header className={styles.top}>
-        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} points={points?.[opponent(viewer)]} onProfile={openProfiles}>
+        <PlayerTag color={opponent(viewer)} board={path.at(-1)!} active={!rolling && acting === opponent(viewer)} won={over && won === opponent(viewer)} players={players} points={points?.[opponent(viewer)]} onProfile={profiles && (() => setProfiled(opponent(viewer)))}>
           {heard && <SayBubble matchId={id} say={heard[opponent(viewer)]} own={false} />}
         </PlayerTag>
         <div className={styles.menu}>{menu}</div>
@@ -350,7 +349,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
         {!introduced && players ? <MatchIntro players={players} viewer={viewer} /> : (
           <>
             <div className={`${styles.row} ${styles.own}`}>
-              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} points={points?.[viewer]} onProfile={openProfiles}>
+              <PlayerTag color={viewer} board={path.at(-1)!} active={!rolling && acting === viewer} won={over && won === viewer} players={players} points={points?.[viewer]} onProfile={profiles && (() => setProfiled(viewer))}>
                 {heard && <SayBubble matchId={id} say={heard[viewer]} own />}
               </PlayerTag>
               <DiceTray
@@ -390,8 +389,8 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
           </>
         )}
       </section>
-      {profiled && players && points && profiles && (
-        <PlayerSheet players={players} viewer={viewer} points={points} source={profiles} onClose={() => setProfiled(false)} />
+      {profiled && players && profiles && (
+        <PlayerSheet player={players[profiled]} own={profiled === viewer} points={points?.[profiled]} source={profiles(players[profiled].name)} onClose={() => setProfiled(null)} />
       )}
       {over && <UpdateNotice floating />}
     </main>

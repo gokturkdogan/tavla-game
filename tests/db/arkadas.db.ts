@@ -1,22 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import type { FriendAnswer, FriendBook, LobbyNews, Profiles } from '@/friends'
+import type { FriendAnswer, FriendBook, LobbyNews, Profile } from '@/friends'
 import { createAuth } from '@/server/account/auth'
 import { createLimiter } from '@/server/account/limits'
 import { writeProfile } from '@/server/account/profile'
 import type { Services } from '@/server/account/services'
-import { transact } from '@/server/db/client'
 import { friendships, rateLimit, wallets } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
-import { deleteFriend, getFriends, postFriend, putAlerts, putFriend } from '@/server/friends/api'
+import { deleteFriend, getFriends, getPlayer, postFriend, putAlerts, putFriend } from '@/server/friends/api'
 import { serve } from '@/server/http'
 import type { Change } from '@/server/live/notify'
 import { getLobby } from '@/server/lobby/api'
 import { friendRequestMail } from '@/server/mail/friend-request'
 import type { Mail } from '@/server/mail/letter'
-import { getPlayers } from '@/server/match/api'
-import { createMatch } from '@/server/match/store'
 import { rejection, testDatabase } from './ortam'
 
 const db = testDatabase()
@@ -30,7 +27,7 @@ let late: Promise<void>[]
 let mailFails = false
 let count = 0
 
-type Body = Partial<FriendAnswer & FriendBook & LobbyNews & Profiles & { hata: string }>
+type Body = Partial<Omit<FriendAnswer, 'bond'> & FriendBook & LobbyNews & Profile & { hata: string }>
 type Handler = (services: Services, request: Request, id: string) => Promise<Response>
 
 /** Gerçek oturum çerezi taşıyan oyuncu. İstekler rota işleyicilerinden geçer. */
@@ -42,8 +39,8 @@ async function signUp(dil: 'tr' | 'ru' = 'tr') {
   const name = 'Şükrü ' + [...String(count)].map(digit => 'abcdefghjk'[Number(digit)]).join('')
   await writeProfile(db.app, userId, { ad: name, avatar: 'tilki', dil })
   const cookie = headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
-  const call = async (handler: Handler, method = 'GET', body?: object, { id = '', origin = baseUrl } = {}): Promise<{ status: number; body: Body; text: string }> => {
-    const request = new Request(`${baseUrl}/api/deneme`, { method, headers: { cookie, origin, 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) })
+  const call = async (handler: Handler, method = 'GET', body?: object, { id = '', query = '', origin = baseUrl } = {}): Promise<{ status: number; body: Body; text: string }> => {
+    const request = new Request(`${baseUrl}/api/deneme${query}`, { method, headers: { cookie, origin, 'content-type': 'application/json' }, ...(body && { body: JSON.stringify(body) }) })
     const result = await serve(() => handler(services, request, id))
     expect(result.headers.get('cache-control')).toBe('no-store')
     const text = await result.text()
@@ -51,6 +48,7 @@ async function signUp(dil: 'tr' | 'ru' = 'tr') {
   }
   return {
     userId, email, name, call,
+    look: (ad: string) => call(getPlayer, 'GET', undefined, { query: `?ad=${encodeURIComponent(ad)}` }),
     ask: (body: object) => call(postFriend, 'POST', body),
     accept: (id: string) => call(putFriend, 'PUT', undefined, { id }),
     remove: (id: string) => call(deleteFriend, 'DELETE', undefined, { id }),
@@ -118,21 +116,18 @@ describe('istek', () => {
     }
   })
 
-  test('maçtan gönderilir, yalnız o maçın oyuncusu gönderebilir ve profil bağı gösterir', async () => {
-    const id = await transact(db.app, tx => createMatch(tx, { A: ali.userId, B: vera.userId }))
-    const stranger = await signUp()
-    for (const [person, mac] of [[stranger, id], [ali, randomUUID()], [ali, 'bozuk']] as const) {
-      expect(await person.ask({ mac })).toMatchObject({ status: 404, body: { hata: 'macYok' } })
-    }
-    expect((await vera.ask({ mac: id })).body).toMatchObject({ bond: 'sent', book: { sent: [{ name: ali.name }] } })
-    const bond = async (person: Person) => (await person.call(getPlayers, 'GET', undefined, { id })).body.bond
-    expect([await bond(vera), await bond(ali)]).toEqual(['sent', 'received'])
-    await ali.ask({ mac: id })
-    expect([await bond(vera), await bond(ali)]).toEqual(['friends', 'friends'])
+  test('profil adla açılır, bağı soranın gözünden gösterir ve kendi profilinde bağ yoktur', async () => {
+    const bond = async (person: Person, other: Person) => (await person.look(other.name)).body.bond
+    expect(await bond(ali, vera)).toBe('none')
+    await vera.ask({ ad: ali.name })
+    expect([await bond(vera, ali), await bond(ali, vera)]).toEqual(['sent', 'received'])
+    await ali.ask({ ad: vera.name })
+    expect([await bond(vera, ali), await bond(ali, vera)]).toEqual(['friends', 'friends'])
+    expect(await bond(ali, ali)).toBeNull()
   })
 
   test('bozuk gövde, bilinmeyen ad ve kendi adı reddedilir', async () => {
-    for (const body of [{}, { ad: 4 }, { ad: vera.name, mac: 'x' }, { userId: vera.userId }]) expect(await ali.ask(body)).toMatchObject({ status: 400, body: { hata: 'beklenmeyen' } })
+    for (const body of [{}, { ad: 4 }, { ad: vera.name, id: 'x' }, { userId: vera.userId }]) expect(await ali.ask(body)).toMatchObject({ status: 400, body: { hata: 'beklenmeyen' } })
     for (const ad of ['', 'Kimse Yok', '<b>', 'x'.repeat(500)]) expect(await ali.ask({ ad })).toMatchObject({ status: 404, body: { hata: 'oyuncuYok' } })
     expect(await ali.ask({ ad: ali.name })).toMatchObject({ status: 400, body: { hata: 'kendinOlmaz' } })
     expect([heard, late]).toEqual([[], []])

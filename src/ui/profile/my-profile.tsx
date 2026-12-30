@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { arkadas } from '@/i18n/messages/arkadas'
 import { odul } from '@/i18n/messages/odul'
 import { profil } from '@/i18n/messages/profil'
-import type { SeatedPlayer } from '@/play/match-view'
+import type { Player, SeatedPlayer } from '@/play/match-view'
 import { profileTabs, type ProfileTab } from '@/profile-tabs'
 import type { ItemId, Ranking, Wallet } from '@/shop'
 import { BackButton } from '../back-button'
@@ -33,10 +33,14 @@ type Props = ShopActions & {
   requests: number
   /** Bildirim zili. Panelden Arkadaşlarım bölümüne geçilir. */
   bell: (openFriends: () => void) => ReactNode
+  /** Gelen maç daveti. */
+  banner?: ReactNode
+  /** Sıralamadaki oyuncunun profilini açar. */
+  onOpen: (player: Player) => void
 }
 
 /** Profilim: üstte görünüş ve birikim, altında dükkân, arkadaşlar, sıralama ve maçlar. Ad ve avatar üstteki ayar panelinde değişir. */
-export function MyProfile({ account, player, wallet, owned, ranking, onBack, firstTab = 'dukkan', history, friends, requests, bell, take, wear }: Props) {
+export function MyProfile({ account, player, wallet, owned, ranking, onBack, firstTab = 'dukkan', history, friends, requests, bell, banner, onOpen, take, wear }: Props) {
   const t = useText(odul)
   const p = useText(profil)
   const f = useText(arkadas)
@@ -45,12 +49,12 @@ export function MyProfile({ account, player, wallet, owned, ranking, onBack, fir
   const badge = requests > 0 ? { count: requests, label: f('rozet', { sayi: requests }) } : undefined
   const rank = (ranking.own ?? ranking.top.find(({ own }) => own))?.rank ?? null
   return (
-    <Screen title={p('duzenleBaslik')} picture={false} back={<BackButton label={p('geri')} onClick={onBack} />} account={account} profile={bell(() => setTab('arkadaslar'))}>
+    <Screen title={p('duzenleBaslik')} picture={false} back={<BackButton label={p('geri')} onClick={onBack} />} account={account} profile={bell(() => setTab('arkadaslar'))} banner={banner}>
       <WalletCard player={player} wallet={wallet} rank={rank} />
       <Tabs label={t('bolumler')} tabs={profileTabs.map(id => ({ id, title: t(id), badge: id === 'arkadaslar' ? badge : undefined }))} open={tab} onOpen={setTab}>
         {tab === 'dukkan' && <Shop player={player} gold={wallet.gold} owned={owned} take={take} wear={wear} />}
         {tab === 'arkadaslar' && friends}
-        {tab === 'siralama' && <RankingList ranking={ranking} />}
+        {tab === 'siralama' && <RankingList ranking={ranking} onOpen={onOpen} />}
         {tab === 'maclar' && history}
       </Tabs>
     </Screen>

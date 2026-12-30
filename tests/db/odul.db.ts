@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { legalTurns, type Color, type GameState } from '@/game'
-import type { MatchEvent, MatchNews, MatchView, Standings, Treat } from '@/play/match-view'
+import type { Profile } from '@/friends'
+import type { MatchEvent, MatchNews, MatchView, Treat } from '@/play/match-view'
 import { addGains, gainsOf, MIN_EVENTS, noScores, totalPoints, winRates, type Scores } from '@/play/rewards'
 import { createAuth } from '@/server/account/auth'
 import { createLimiter } from '@/server/account/limits'
@@ -11,9 +12,10 @@ import type { Services } from '@/server/account/services'
 import { transact } from '@/server/db/client'
 import { matches, matchScores, matchTreats, ownedItems, profiles, wallets } from '@/server/db/schema'
 import { createDigest } from '@/server/digest'
+import { getPlayer } from '@/server/friends/api'
 import { serve } from '@/server/http'
 import type { Change } from '@/server/live/notify'
-import { getHistory, getMatch, getPlayers } from '@/server/match/api'
+import { getHistory, getMatch } from '@/server/match/api'
 import { createMatch, lockMatch, recordEvents } from '@/server/match/store'
 import { postItem, postTreat, putLook } from '@/server/shop/api'
 import { readRanking, readWallet } from '@/server/shop/store'
@@ -28,7 +30,7 @@ let services: Services
 let heard: Change[]
 let count = 0
 
-type Body = Partial<MatchNews & { hata: string; standings: Standings; gold: number; look: Look & Sets; treats: Treat[] }>
+type Body = Partial<MatchNews & Profile & { hata: string; gold: number; look: Look & Sets; treats: Treat[] }>
 type Handler = (services: Services, request: Request, id: string) => Promise<Response>
 
 /** Gerçek oturum çerezi taşıyan oyuncu. İstekler rota işleyicilerinden geçer. */
@@ -311,11 +313,13 @@ describe('masaya ikram', () => {
   })
 })
 
-test('karne iki katılımcıya aynı gelir, son beş maçı yeniden eskiye taşır ve kimlik sızdırmaz', async () => {
-  const read = (person: Person, match = id) => person.call(getPlayers, undefined, { id: match })
+test('karne herkese aynı gelir, son beş maçı yeniden eskiye taşır ve kimlik sızdırmaz', async () => {
+  const read = async (person: Person, { name }: Person) => (await person.call(getPlayer, undefined, { query: `?ad=${encodeURIComponent(name)}` })).body
+  const look = { avatar: 'tilki', frame: null, effect: null }
   await db.app.update(wallets).set({ points: 0 })
   await vera.give(250, 80)
-  expect((await read(ali)).body).toEqual({ standings: { A: { rank: null, points: 0, played: 0, won: 0, recent: [] }, B: { rank: 1, points: 80, played: 0, won: 0, recent: [] } }, bond: 'none' })
+  expect(await read(ali, ali)).toEqual({ player: { name: ali.name, ...look }, standing: { rank: null, points: 0, played: 0, won: 0, recent: [] }, bond: null })
+  expect(await read(ali, vera)).toEqual({ player: { name: vera.name, ...look }, standing: { rank: 1, points: 80, played: 0, won: 0, recent: [] }, bond: 'none' })
 
   // Altı kısa maç biter, kazananı sırayla yazılır. En eskisi son beşin dışında kalır.
   const losers: Color[] = ['A', 'B', 'B', 'A', 'B', 'B']
@@ -327,17 +331,19 @@ test('karne iki katılımcıya aynı gelir, son beş maçı yeniden eskiye taş�
     await record(natural)
   }
   const won = losers.map(loser => loser === 'B')
-  const { body } = await read(ali)
-  // Süren maç sayılmaz.
-  expect(body.standings).toEqual({
-    A: { rank: null, points: 0, played: 6, won: 4, recent: won.toReversed().slice(0, 5) },
-    B: { rank: 1, points: 80, played: 6, won: 2, recent: won.map(value => !value).toReversed().slice(0, 5) },
-  })
-  expect((await read(vera)).body).toEqual(body)
-
+  // Süren maç sayılmaz. Hiç karşılaşmadığı oyuncu da aynı karneyi görür.
   const stranger = await signUp()
-  for (const [person, match] of [[stranger, id], [ali, randomUUID()], [ali, 'bozuk']] as const) {
-    expect(await read(person, match)).toEqual({ status: 404, body: { hata: 'macYok' } })
+  for (const person of [ali, stranger]) {
+    expect((await read(person, vera)).standing).toEqual({ rank: 1, points: 80, played: 6, won: 2, recent: won.map(value => !value).toReversed().slice(0, 5) })
+  }
+  for (const person of [vera, stranger]) {
+    const shown = await read(person, ali)
+    expect(shown.standing).toEqual({ rank: null, points: 0, played: 6, won: 4, recent: won.toReversed().slice(0, 5) })
+    expect(Object.keys(shown).sort()).toEqual(['bond', 'player', 'standing'])
+    expect(JSON.stringify(shown)).not.toContain(ali.userId)
+  }
+  for (const query of ['', '?ad=', '?ad=Kimse%20Yok', `?ad=${ali.userId}`]) {
+    expect(await vera.call(getPlayer, undefined, { query })).toEqual({ status: 404, body: { hata: 'oyuncuYok' } })
   }
 })
 

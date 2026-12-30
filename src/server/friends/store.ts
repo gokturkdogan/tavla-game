@@ -1,31 +1,35 @@
 import 'server-only'
-import { and, desc, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
-import type { Alert, Bond, Friend, FriendBook } from '@/friends'
+import { and, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import type { Alert, Bond, Friend, FriendBook, Invite } from '@/friends'
+import { cleanName, nameError, nameKey } from '@/profile-name'
 import { playerColumns } from '@/server/account/look'
 import { transact, type Database, type Transaction } from '@/server/db/client'
-import { friendships, matchPlayers, profiles, wallets } from '@/server/db/schema'
+import { friendships, profiles, rooms, wallets } from '@/server/db/schema'
 import { RequestError } from '@/server/http'
 import { lockPlayers } from '@/server/lobby/place'
+import { clock } from '@/server/match/store'
 
 const { senderId, receiverId, acceptedAt, seenAt } = friendships
 
 /** Kabul haberi bu kadar gün panelde kalır, panel en çok bu kadar satır gösterir. */
 const NEWS_DAYS = 30
 const MAX_ALERTS = 50
+/** Sıralamadaki oyuncuyu herkes çağırabilir, panel davetle dolmaz. */
+const MAX_INVITES = 5
 
-/** Maçtaki öteki oyuncu. Kullanıcı katılımcı değilse veya maç yoksa null. */
-export async function readRival(database: Database, matchId: string, userId: string): Promise<string | null> {
-  const rival = alias(matchPlayers, 'rakip')
-  const [row] = await database.select({ userId: rival.userId }).from(matchPlayers)
-    .innerJoin(rival, and(eq(rival.matchId, matchPlayers.matchId), ne(rival.seat, matchPlayers.seat)))
-    .where(and(eq(matchPlayers.matchId, matchId), eq(matchPlayers.userId, userId)))
-  return row?.userId ?? null
+/** Adıyla aranan oyuncu. Ad benzersizdir ve herkese görünür, kullanıcı kimliği istemciden alınmaz. */
+export async function findPlayer(database: Database, value: string): Promise<string> {
+  const name = cleanName(value)
+  const [row] = nameError(name) ? [] : await database.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.nameKey, nameKey(name)))
+  if (!row) throw new RequestError(404, 'oyuncuYok')
+  return row.userId
 }
 
-export async function readPlayerByName(database: Database, key: string): Promise<string | null> {
-  const [row] = await database.select({ userId: profiles.userId }).from(profiles).where(eq(profiles.nameKey, key))
-  return row?.userId ?? null
+/** İsteğin veya davetin hedefi, oyuncunun kendisi olamaz. */
+export async function findOther(database: Database, value: string, userId: string): Promise<string> {
+  const otherId = await findPlayer(database, value)
+  if (otherId === userId) throw new RequestError(400, 'kendinOlmaz')
+  return otherId
 }
 
 export async function readBond(database: Database | Transaction, userId: string, otherId: string): Promise<Bond> {
@@ -60,8 +64,24 @@ function readFriendships(database: Database, userId: string) {
     .orderBy(desc(friendships.createdAt), desc(friendships.id))
 }
 
-/** Zilin satırları: gelen istekler ve oyuncunun isteklerine son günlerde gelen kabuller. */
+/** Oyuncuyu bekleyen maç davetleri. */
+async function readInvites(database: Database, userId: string): Promise<Invite[]> {
+  const rows = await database.select({ id: rooms.id, createdAt: rooms.createdAt, expiresAt: rooms.expiresAt, now: clock, player: playerColumns }).from(rooms)
+    .innerJoin(profiles, eq(profiles.userId, rooms.ownerId))
+    .where(and(eq(rooms.guestId, userId), eq(rooms.status, 'active'), gt(rooms.expiresAt, clock)))
+    .orderBy(desc(rooms.createdAt), desc(rooms.id)).limit(MAX_INVITES)
+  return rows.map(({ id, createdAt, expiresAt, now, player }) => ({
+    ...player, id, kind: 'invite', at: createdAt.toISOString(), fresh: true, remainingMs: expiresAt.getTime() - now.getTime(),
+  }))
+}
+
+/** Zilin satırları: maç davetleri, gelen istekler ve oyuncunun isteklerine son günlerde gelen kabuller. */
 export async function readAlerts(database: Database, userId: string): Promise<Alert[]> {
+  const [invites, news] = await Promise.all([readInvites(database, userId), readFriendAlerts(database, userId)])
+  return [...invites, ...news]
+}
+
+async function readFriendAlerts(database: Database, userId: string): Promise<Alert[]> {
   const rows = await database.select({ id: friendships.id, acceptedAt, seenAt, createdAt: friendships.createdAt, ...playerColumns }).from(friendships)
     .innerJoin(profiles, sql`${profiles.userId} = case when ${senderId} = ${userId} then ${receiverId} else ${senderId} end`)
     .where(or(

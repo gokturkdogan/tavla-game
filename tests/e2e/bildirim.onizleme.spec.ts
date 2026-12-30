@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectFits, phoneSizes } from './yardimci'
+import { expectFits, phoneSizes, screenSizes } from './yardimci'
 
 test.use({ locale: 'tr-TR', viewport: { width: 390, height: 844 } })
 
@@ -120,6 +120,32 @@ test('profilde zil ve Arkadaşlarım bölümü aynı isteği gösterir', async (
   await expect(bell(page)).toHaveAccessibleName('Bildirimler')
 })
 
+test.describe('maç daveti', () => {
+  const banner = (page: Page) => page.getByRole('complementary', { name: 'Maç daveti' })
+
+  test('kutudan yanıtlanır, birkaç davetten en yenisi görünür ve hepsi zildedir', async ({ page }) => {
+    await page.goto('/onizleme/lobi?cagri=2&istek=1')
+    await expect(bell(page)).toHaveAccessibleName('Bildirimler, 3 yeni')
+    await expect(banner(page).getByRole('alert')).toHaveText('Вера Щеглова-Жук seni maça davet ediyor.')
+    await banner(page).getByRole('button', { name: 'Reddet, Вера Щеглова-Жук' }).click()
+    await expect(banner(page).getByRole('alert')).toHaveText('Çağrı Gümüşoğlu seni maça davet ediyor.')
+    await bell(page).click()
+    await expect(panel(page).getByRole('listitem')).toHaveCount(2)
+    await expect(panel(page).getByRole('listitem').first()).toContainText('Çağrı Gümüşoğlu seni maça davet ediyor.')
+    await panel(page).getByRole('button', { name: 'Reddet, Çağrı Gümüşoğlu' }).click()
+    await expect(note(page)).toHaveText('Davet reddedildi.')
+    await panel(page).getByRole('button', { name: 'Kapat' }).click()
+    await expect(banner(page)).toHaveCount(0)
+  })
+
+  test('yanıt gitmezse davet durur ve nedeni yazar', async ({ page }) => {
+    await page.goto('/onizleme/lobi?cagri=1&hata=baglanti')
+    await banner(page).getByRole('button', { name: /^Kabul et/ }).click()
+    await expect(banner(page).getByRole('alert')).not.toContainText('davet ediyor')
+    await expect(banner(page).getByRole('button', { name: /^Kabul et/ })).toBeEnabled()
+  })
+})
+
 for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
@@ -127,7 +153,7 @@ for (const locale of ['tr-TR', 'ru-RU']) {
     test('zil ve panel her telefonda sığar', async ({ page }) => {
       for (const viewport of phoneSizes) {
         await page.setViewportSize(viewport)
-        for (const path of ['/onizleme/lobi?istek=12&kabul=3', '/onizleme/profil']) {
+        for (const path of ['/onizleme/lobi?istek=12&kabul=3', '/onizleme/lobi?cagri=2', '/onizleme/profil']) {
           await page.goto(path)
           if (path.includes('lobi')) await expectFits(page, viewport)
           const bar = await page.getByRole('banner').evaluate(header => {
@@ -150,6 +176,13 @@ for (const locale of ['tr-TR', 'ru-RU']) {
           // Kaydırma tam piksele yuvarlanır, düğmenin yirmide bir pikseli dışarıda kalabilir.
           await expect(last).toBeInViewport({ ratio: 0.99 })
         }
+      }
+    })
+
+    test('davet kutusu ve davet bekleme ekranı her boyutta sığar', async ({ page }) => {
+      for (const query of ['?cagri=2', '?ekran=arama&cagri=1', '?ekran=oda&cagri=1', '?ekran=cagrildi', '?ekran=cagrildi&hata=baglanti', '?ekran=arkadas']) {
+        await page.goto(`/onizleme/lobi${query}`)
+        for (const size of screenSizes) await expectFits(page, size)
       }
     })
   })

@@ -2,9 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useState } from 'react'
-import type { FriendBook } from '@/friends'
 import { gecmis } from '@/i18n/messages/gecmis'
-import { mac } from '@/i18n/messages/mac'
 import { odul } from '@/i18n/messages/odul'
 import { appendPage } from '@/play/history'
 import type { MatchHistory as History, PastMatch, Player } from '@/play/match-view'
@@ -13,10 +11,9 @@ import { Avatar } from './avatar'
 import { Button } from './button'
 import { Coin, PointStar } from './coin'
 import { useLocale, useText } from './locale-provider'
-import { matchProfiles } from './match/match-profiles'
-import { PlayerSheet } from './match/player-sheet'
 import styles from './match-history.module.css'
 import { PlayerName } from './player-name'
+import { RowOpener } from './row-opener'
 import { endSession } from './session-notes'
 
 const reasons = { resign: 'teslim', timeout: 'sure' } as const
@@ -24,7 +21,6 @@ const reasons = { resign: 'teslim', timeout: 'sure' } as const
 /** Satırın tamamı rakibin profilini açar. */
 function Row({ match: { finishedAt, won, kind, reason, rival, earned }, onOpen }: { match: PastMatch; onOpen: () => void }) {
   const t = useText(gecmis)
-  const m = useText(mac)
   const o = useText(odul)
   const { locale } = useLocale()
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(finishedAt))
@@ -46,22 +42,21 @@ function Row({ match: { finishedAt, won, kind, reason, rival, earned }, onOpen }
           </span>
         )}
       </span>
-      <button type="button" className={styles.open} aria-haspopup="dialog" aria-label={m('profilAc', { ad: rival.name })} onClick={onOpen} />
+      <RowOpener name={rival.name} onOpen={onOpen} />
     </li>
   )
 }
 
 const page = (after: string | null) => call<History>('GET', `/api/matches${after ? `?after=${after}` : ''}`)
 
-/** Yalnız oyuncunun kendi biten maçları. Sayfalar istendikçe gelir, dil değişince yalnız yazılar değişir. `onBook` rakibe istek gidince yenilenen arkadaş listesini alır. */
-export function MatchHistory({ player, onBook }: { player: Player; onBook?: (book: FriendBook) => void }) {
+/** Yalnız oyuncunun kendi biten maçları. Sayfalar istendikçe gelir, dil değişince yalnız yazılar değişir. */
+export function MatchHistory({ onOpen }: { onOpen: (player: Player) => void }) {
   const t = useText(gecmis)
   const failureText = useFailureText()
   const router = useRouter()
   const [history, setHistory] = useState<History | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(true)
-  const [opened, setOpened] = useState<PastMatch | null>(null)
 
   function leaveForLogin() {
     endSession()
@@ -95,19 +90,11 @@ export function MatchHistory({ player, onBook }: { player: Player; onBook?: (boo
         {history && history.played > 0 && <p>{t('ozet', { sayi: history.played })} · {t('galibiyet', { sayi: history.won })}</p>}
       </header>
       {history && history.matches.length > 0 && <p className={styles.note}>{t('dokun')}</p>}
-      {history && history.matches.length > 0 && <ul>{history.matches.map(match => <Row key={match.id} match={match} onOpen={() => setOpened(match)} />)}</ul>}
+      {history && history.matches.length > 0 && <ul>{history.matches.map(match => <Row key={match.id} match={match} onOpen={() => onOpen(match.rival)} />)}</ul>}
       <p role="status" className={failure ? styles.failure : styles.note}>
         {failure ? failureText(failure) : pending ? t('yukleniyor') : history?.played === 0 ? t('bos') : ''}
       </p>
       {(failure || history?.next) && <Button tone="ikincil" disabled={pending} onClick={more}>{t(failure ? 'tekrarDene' : 'dahaFazla')}</Button>}
-      {opened && (
-        <PlayerSheet
-          players={opened.seat === 'A' ? { A: player, B: opened.rival } : { A: opened.rival, B: player }}
-          viewer={opened.seat}
-          source={matchProfiles(opened.id, leaveForLogin, onBook)}
-          onClose={() => setOpened(null)}
-        />
-      )}
     </section>
   )
 }

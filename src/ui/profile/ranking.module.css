@@ -15,6 +15,7 @@
 }
 
 .row {
+  position: relative;
   display: grid;
   grid-template-columns: 1.75rem auto minmax(0, 1fr) auto;
   gap: var(--space-3);
@@ -49,6 +50,13 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .row:hover .name {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .name small {

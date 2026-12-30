@@ -62,10 +62,12 @@ export async function refreshQueue(database: Database, userId: string): Promise<
 }
 
 /** Kuyruktan veya odadan çıkar. Eşleşme önce davrandıysa iptal edilmez, dönen yer maçtır. */
-export function leaveWait(database: Database, userId: string): Promise<Place> {
-  return transact(database, async tx => {
+export async function leaveWait(database: Database, userId: string, notify: Notify = silent): Promise<Place> {
+  const { place, news } = await transact(database, async tx => {
     await lockPlayers(tx, userId)
-    await closeWaits(tx, userId)
-    return readPlace(tx, userId)
+    const news = await closeWaits(tx, userId)
+    return { place: await readPlace(tx, userId), news }
   })
+  news.forEach(notify)
+  return place
 }

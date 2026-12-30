@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { davet } from '@/i18n/messages/davet'
 import { lobi } from '@/i18n/messages/lobi'
+import type { Player } from '@/play/match-view'
 import { formatCode } from '@/room-code'
 import type { Failure } from '../api'
 import { Button } from '../button'
@@ -20,15 +21,27 @@ export function OpeningScreen() {
   return <Screen title={t('bulundu')} text={<span role="status">{t('aciliyor')}</span>} />
 }
 
-type Waiting = { failure?: Failure | null; busy?: boolean; onCancel: () => void }
+type Waiting = { failure?: Failure | null; busy?: boolean; banner?: ReactNode; onCancel: () => void }
 
-export function QueueScreen({ waitedMs, failure = null, busy = false, onCancel }: Waiting & { waitedMs: number }) {
+export function QueueScreen({ waitedMs, failure = null, busy = false, banner, onCancel }: Waiting & { waitedMs: number }) {
   const t = useText(lobi)
   const elapsed = useRunning(waitedMs, 1)
   useSoundReady()
   return (
-    <Screen title={t('araniyor')} text={<StatusText failure={failure}>{t('aramaMetin')}</StatusText>}>
+    <Screen title={t('araniyor')} text={<StatusText failure={failure}>{t('aramaMetin')}</StatusText>} banner={banner}>
       <p role="timer" className={styles.timer}>{t('gecenSure', { sure: elapsed })}</p>
+      <Button tone="ikincil" disabled={busy} onClick={onCancel}>{t('vazgec')}</Button>
+    </Screen>
+  )
+}
+
+/** Çağrılan oyuncunun yanıtı bekleniyor. Ret ve süre sonu aynı sözle bildirilir, nedeni söylenmez. */
+export function InvitedScreen({ guest, remainingMs, failure = null, busy = false, banner, onCancel }: Waiting & { guest: Player; remainingMs: number }) {
+  const t = useText(davet)
+  const remaining = useRunning(remainingMs, -1)
+  useSoundReady()
+  return (
+    <Screen title={t('beklemeBaslik')} text={<StatusText failure={failure}>{t('beklemeMetin', { ad: guest.name, sure: remaining })}</StatusText>} banner={banner}>
       <Button tone="ikincil" disabled={busy} onClick={onCancel}>{t('vazgec')}</Button>
     </Screen>
   )
@@ -45,7 +58,7 @@ type RoomProps = Waiting & {
 }
 
 /** Açık davet. Kod okunur, bağlantı paylaşılır veya kopyalanır. Kod bağlantıda `#` sonrasında durur, sunucuya hiç gitmez. */
-export function RoomScreen({ code, remainingMs, failure = null, busy = false, onCancel, onRenew }: RoomProps) {
+export function RoomScreen({ code, remainingMs, failure = null, busy = false, banner, onCancel, onRenew }: RoomProps) {
   const t = useText(davet)
   const canShare = useCanShare()
   const remaining = useRunning(remainingMs, -1)
@@ -70,6 +83,7 @@ export function RoomScreen({ code, remainingMs, failure = null, busy = false, on
         <span role="status">{note && t(note)}</span>
         {!note && (code ? t('odaMetin', { sure: remaining }) : t('kodYok'))}
       </StatusText>}
+      banner={banner}
     >
       {code ? (
         <>

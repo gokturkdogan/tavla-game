@@ -142,6 +142,15 @@ describe('bekleme ve yer kaydı', () => {
     expect(await rejection(db.app.update(rooms).set({ status: 'matched' }).where(eq(rooms.id, id)))).toBe('23514 rooms_match_check')
     expect(await rejection(room(vera, 'ABCD2345'))).toBe('23514 rooms_code_hash_check')
   })
+
+  test('masa ya kodla ya davetle açılır, kimse kendini davet edemez', async () => {
+    const seat = (values: Partial<typeof rooms.$inferInsert>) => rejection(db.app.insert(rooms).values({ ownerId: ali, expiresAt: soon(), ...values }).then(() => {}))
+    expect(await seat({})).toBe('23514 rooms_entry_check')
+    expect(await seat({ codeHash: hash('6'), guestId: vera })).toBe('23514 rooms_entry_check')
+    expect(await seat({ guestId: ali })).toBe('23514 rooms_guest_check')
+    await db.app.insert(rooms).values({ ownerId: ali, guestId: vera, expiresAt: soon() })
+    expect(await seat({ guestId: deniz })).toBe('23505 rooms_one_active_key')
+  })
 })
 
 describe('rövanş ve hesap', () => {

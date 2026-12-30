@@ -85,7 +85,7 @@ test('yalnız kendi biten maçları gelir, aynı anda bitenler sayfa sınırınd
   const times = all.matches.map(({ finishedAt }) => finishedAt)
   expect(times).toEqual([...times].sort().reverse())
   expect(second.body).toMatchObject({ next: null, played: HISTORY_PAGE + 6 })
-  expect(all.matches.at(-1)).toEqual({ id: mars, finishedAt: new Date(start + 1000).toISOString(), seat: 'A', won: true, kind: 'mars', points: 2, reason: 'timeout', rival: { name: names[1], avatar: 'tilki', frame: null, effect: null }, earned: null })
+  expect(all.matches.at(-1)).toEqual({ id: mars, finishedAt: new Date(start + 1000).toISOString(), won: true, kind: 'mars', points: 2, reason: 'timeout', rival: { name: names[1], avatar: 'tilki', frame: null, effect: null }, earned: null })
 
   // Galibiyet sayısı listeden değil kayıttan hesaplanır ve iki oyuncuda birbirini tamamlar.
   const [mine, theirs] = [await get(0), await get(1)]
@@ -108,5 +108,5 @@ test('geçmiş, uygulamanın sınırlı rolüyle okunur ve maçın iki koltuğun
   await finished(0, 2, 'A', 401)
   const after = await readHistory(db.app, people[2]!.id, null)
   expect(after.played).toBe(before + 2)
-  expect(after.matches.slice(0, 2).map(({ seat, won, rival }) => [seat, won, rival.name])).toEqual([['B', true, names[0]], ['A', true, names[0]]])
+  expect(after.matches.slice(0, 2).map(({ won, rival }) => [won, rival.name])).toEqual([[true, names[0]], [true, names[0]]])
 })

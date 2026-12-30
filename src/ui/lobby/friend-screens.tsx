@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { davet } from '@/i18n/messages/davet'
 import { formatCode, parseCode } from '@/room-code'
 import type { Failure } from '../api'
@@ -12,14 +12,14 @@ import { useSoundReady } from '../use-sound'
 import styles from './lobby.module.css'
 import { StatusText } from './status-text'
 
-type InviteProps = { code: string; failure?: Failure | null; busy?: boolean; onJoin: () => void; onDecline: () => void }
+type InviteProps = { code: string; failure?: Failure | null; busy?: boolean; banner?: ReactNode; onJoin: () => void; onDecline: () => void }
 
 /** Bağlantıyla gelen davet. Bağlantıyı açmak yetmez, oyuncu oturmayı kendisi seçer. */
-export function InviteScreen({ code, failure = null, busy = false, onJoin, onDecline }: InviteProps) {
+export function InviteScreen({ code, failure = null, busy = false, banner, onJoin, onDecline }: InviteProps) {
   const t = useText(davet)
   useSoundReady()
   return (
-    <Screen title={t('cagriBaslik')} text={<StatusText failure={failure}>{t('cagriMetin', { kod: formatCode(code) })}</StatusText>}>
+    <Screen title={t('cagriBaslik')} text={<StatusText failure={failure}>{t('cagriMetin', { kod: formatCode(code) })}</StatusText>} banner={banner}>
       <Button tone="ana" disabled={busy} onClick={onJoin}>{t('otur')}</Button>
       <Button tone="ikincil" disabled={busy} onClick={onDecline}>{t('vazgec')}</Button>
     </Screen>
@@ -29,14 +29,17 @@ export function InviteScreen({ code, failure = null, busy = false, onJoin, onDec
 type FriendProps = {
   failure?: Failure | null
   busy?: boolean
+  banner?: ReactNode
   onFailure: (failure: Failure | null) => void
   onCreate: () => void
   onJoin: (code: string) => void
+  /** Arkadaş listesine geçer, oradan doğrudan davet edilir. */
+  onFriends: () => void
   onBack: () => void
 }
 
-/** Davet oluşturma ve kodla katılma. Kodla ilgili hata kod alanında, diğerleri başlığın altında görünür. */
-export function FriendScreen({ failure = null, busy = false, onFailure, onCreate, onJoin, onBack }: FriendProps) {
+/** Davet oluşturma, listeden çağırma ve kodla katılma. Kodla ilgili hata kod alanında, diğerleri başlığın altında görünür. */
+export function FriendScreen({ failure = null, busy = false, banner, onFailure, onCreate, onJoin, onFriends, onBack }: FriendProps) {
   const t = useText(davet)
   const [text, setText] = useState('')
   const wrongCode = failure?.key.startsWith('davet') ? failure : null
@@ -51,7 +54,7 @@ export function FriendScreen({ failure = null, busy = false, onFailure, onCreate
   }
 
   return (
-    <Screen title={t('baslik')} text={<StatusText failure={wrongCode ? null : failure}>{t('aciklama')}</StatusText>}>
+    <Screen title={t('baslik')} text={<StatusText failure={wrongCode ? null : failure}>{t('aciklama')}</StatusText>} banner={banner}>
       <Button tone="ana" disabled={busy} onClick={onCreate}>{t('olustur')}</Button>
       <form method="post" className={styles.join} onSubmit={submit} noValidate>
         <Field
@@ -72,7 +75,10 @@ export function FriendScreen({ failure = null, busy = false, onFailure, onCreate
         />
         <Button tone="ikincil" type="submit" disabled={busy}>{t('katil')}</Button>
       </form>
-      <Button tone="ikincil" disabled={busy} onClick={onBack}>{t('geri')}</Button>
+      <div className={styles.pair}>
+        <Button tone="ikincil" disabled={busy} onClick={onFriends}>{t('arkadasSec')}</Button>
+        <Button tone="ikincil" disabled={busy} onClick={onBack}>{t('geri')}</Button>
+      </div>
     </Screen>
   )
 }

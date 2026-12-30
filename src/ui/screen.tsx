@@ -17,12 +17,14 @@ type Props = {
   profile?: ReactNode
   /** Verilirse ad, avatar ve çıkış da ayar panelinde durur. */
   account?: Account
+  /** Üst çubuğun altındaki maç daveti. */
+  banner?: ReactNode
   picture?: boolean
   children?: ReactNode
 }
 
 /** Maç dışındaki ekranların iskeleti: üstte varsa geri düğmesi, amblem, ayarlar ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
-export function Screen({ title, text, back, profile, account, picture = true, children }: Props) {
+export function Screen({ title, text, back, profile, account, banner, picture = true, children }: Props) {
   const t = useText(ortak)
   const table = useRef<HTMLImageElement>(null)
   // Ekran kapanırken masanın yeri maça kalır.
@@ -41,6 +43,7 @@ export function Screen({ title, text, back, profile, account, picture = true, ch
         {profile}
       </header>
       <UpdateNotice />
+      {banner}
       <main className={picture ? styles.main : `${styles.main} ${styles.plain}`}>
         {picture && <Picture
           ref={table}

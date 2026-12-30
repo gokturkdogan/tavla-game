@@ -75,17 +75,6 @@
   white-space: nowrap;
 }
 
-/* Satırın tamamını kaplayan saydam düğme, dokunma alanı bütün satırdır. */
-.open {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  cursor: pointer;
-}
-
 @media (hover: hover) {
   .match:hover .rival {
     text-decoration: underline;
