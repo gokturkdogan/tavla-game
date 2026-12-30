@@ -135,9 +135,17 @@ const beside = (part: (side: 1 | -1) => void) => { for (const side of [1, -1] as
 
 // Hane: x -0.5..0.5, y 0 tabanı, 4.54 ucu. Uca doğru daralır.
 const TIP = 4.54
-const half = (y: number) => 0.435 * (1 - y / TIP)
 const contour = (pen: Pen, inset: number, tone: string, width: number) =>
   shape(pen, [[-0.435 + inset, inset * 0.9], [0.435 - inset, inset * 0.9], [0, TIP - inset * 10.4]], { line: tone, width })
+/**
+ * Hane pulun zeminidir: düz renk, ince kenar çizgisi ve en çok bir ton üstüne ton süs.
+ * Süs uca yakın ve uzundur. Tabanda pulun altında kalır, yuvarlak olursa pul sanılır.
+ */
+const quietPoint = (motif?: Drawing<Tone>): Drawing<Tone> => (pen, tones) => {
+  flood(pen, tones.body)
+  motif?.(pen, tones)
+  contour(pen, 0.07, tones.line, 0.02)
+}
 
 /* --- Gül ağacı --- */
 function bloom(pen: Pen, r: number, inside: string, line: string) {
@@ -152,45 +160,32 @@ function bloom(pen: Pen, r: number, inside: string, line: string) {
 }
 const roseFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
-  grain(pen, second, 3)
+  grain(pen, second, 3, 26)
   rule(pen, -0.195, line, 0.012)
-  pen.beginPath()
-  for (let i = -70; i <= 70; i++) pen.lineTo(i / 40, RIM.row + 0.035 * Math.sin(TURN * i / 40 * 2))
-  paint(pen, { line, width: 0.013 })
-  row(7, x => {
-    for (const side of [1, -1]) at(pen, x + side * 0.13, RIM.row, () => leaf(pen, 0.11, 0.045, { fill: line }), 1, side > 0 ? -0.5 : Math.PI - 0.5)
-    at(pen, x, RIM.row, () => bloom(pen, 0.085, ink, line))
+  row(2, x => {
+    for (const side of [1, -1]) at(pen, x + side * 0.08, RIM.row, () => leaf(pen, 0.15, 0.05, { fill: line }), 1, side > 0 ? 0 : Math.PI)
+    at(pen, x, RIM.row, () => bloom(pen, 0.08, ink, line))
   })
 }
 const roseFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  panels(pen, line, 0.03)
-  panels(pen, second, 0.014, 0.08)
+  panels(pen, line, 0.026)
   beside(side => at(pen, WINGS[1] + side * 0.9, 0, () => {
     pen.beginPath()
     pen.moveTo(0, 0)
-    pen.bezierCurveTo(side * 0.5, -0.35, side * 0.9, 0.35, side * 1.45, 0)
-    paint(pen, { line, width: 0.03 })
-    for (const [x, y, turn] of [[0.35, -0.12, -1.1], [0.55, -0.02, 0.9], [0.85, 0.1, -0.8], [1.1, 0.12, 0.8]] as const) {
+    pen.bezierCurveTo(side * 0.4, -0.3, side * 0.7, 0.3, side * 1.15, 0)
+    paint(pen, { line, width: 0.026 })
+    for (const [x, y, turn] of [[0.35, -0.08, -0.9], [0.75, 0.07, 0.9]] as const) {
       at(pen, side * x, y, () => leaf(pen, 0.26, 0.1, { fill: second }), 1, side > 0 ? turn : Math.PI - turn)
     }
-    at(pen, side * 1.5, 0, () => bloom(pen, 0.17, ink, line))
   }))
   medallion(pen, { body, ink, second, line }, checkerSets['pul-gul'].draw, line)
 }
-const rosePoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  contour(pen, 0.075, line, 0.018)
-  pen.beginPath()
-  for (let i = 0; i <= 40; i++) pen.lineTo(0.05 * (1 - i / 40) * Math.sin(i / 40 * 3 * TURN), 0.75 + 2.7 * i / 40)
-  paint(pen, { line: second, width: 0.028 })
-  for (let i = 0; i < 9; i++) {
-    const y = 1 + i * 0.28
-    at(pen, 0, y, () => leaf(pen, 0.75 * half(y), 0.3 * half(y), { fill: second }), 1, i % 2 ? 0.75 : Math.PI - 0.75)
-  }
-  at(pen, 0, 0.55, () => bloom(pen, 0.24, ink, line))
-}
+const rosePoint = quietPoint((pen, { ink }) => {
+  segment(pen, 0, 1.75, 0, 3.1, ink, 0.024)
+  for (const [y, side] of [[1.95, 1], [2.25, -1], [2.55, 1]] as const) at(pen, 0, y, () => leaf(pen, 0.24, 0.09, { fill: ink }), 1, side > 0 ? 1.05 : Math.PI - 1.05)
+})
 
 /* --- Gece mavisi --- */
 const crescent = (pen: Pen, r: number, tone: string) => {
@@ -199,38 +194,24 @@ const crescent = (pen: Pen, r: number, tone: string) => {
   pen.arc(r * 0.42, 0, r * 0.74, TURN - 1.05, 1.05, true)
   paint(pen, { fill: tone })
 }
-const nightFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
+const nightFrame: Drawing<Tone> = (pen, { body, ink, line }) => {
   flood(pen, body)
   rule(pen, -0.19, line, 0.014)
-  rule(pen, 0.035, line, 0.01)
-  row(7, (x, i) => {
-    at(pen, x, RIM.row, () => (i % 2 ? crescent(pen, 0.07, line) : shape(pen, spokes(8, 0.088, 0.036), { fill: line })))
-    at(pen, x + 0.25, RIM.row, () => shape(pen, spokes(4, 0.045, 0.014), { fill: second }))
-    for (const side of [1, -1]) disc(pen, x + side * 0.15, RIM.row, 0.01, second)
-  })
-  for (let i = 0; i < 60; i++) disc(pen, RIM.half * (hash(i, 1, 5) * 2 - 1), 0.17 + 0.24 * hash(i, 2, 5), 0.004 + 0.006 * hash(i, 3, 5), ink)
+  row(2, (x, i) => at(pen, x, RIM.row, () => (i % 2 ? crescent(pen, 0.065, line) : shape(pen, spokes(8, 0.08, 0.034), { fill: line }))))
+  for (let i = 0; i < 18; i++) disc(pen, RIM.half * (hash(i, 1, 5) * 2 - 1), 0.17 + 0.24 * hash(i, 2, 5), 0.004 + 0.005 * hash(i, 3, 5), ink)
 }
 const nightFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  for (let i = 0; i < 420; i++) disc(pen, -6.7 + 14.9 * hash(i, 1, 8), 11.6 * hash(i, 2, 8) - 5.8, 0.008 + 0.022 * hash(i, 3, 8) ** 3, second)
-  panels(pen, line, 0.028)
+  for (let i = 0; i < 90; i++) disc(pen, -6.7 + 14.9 * hash(i, 1, 8), 11.6 * hash(i, 2, 8) - 5.8, 0.008 + 0.014 * hash(i, 3, 8) ** 3, second)
+  panels(pen, line, 0.026)
   beside(side => {
-    for (const [x, y, r] of [[1.25, 0, 0.2], [1.75, -0.34, 0.09], [1.75, 0.34, 0.09], [2.2, 0, 0.13]] as const) {
-      at(pen, WINGS[1] + side * x, y, () => shape(pen, spokes(r > 0.15 ? 8 : 4, r, r * 0.36), { fill: line }))
-    }
+    for (const [x, r, count] of [[1.3, 0.18, 8], [1.85, 0.1, 4]] as const) at(pen, WINGS[1] + side * x, 0, () => shape(pen, spokes(count, r, r * 0.36), { fill: line }))
   })
   medallion(pen, { body, ink, second: line, line }, checkerSets['pul-yildiz'].draw, line)
 }
-const nightPoint: Drawing<Tone> = (pen, { body, ink, line }) => {
-  flood(pen, body)
-  contour(pen, 0.075, line, 0.016)
-  at(pen, 0, 0.5, () => crescent(pen, 0.2, ink), 1, Math.PI / 2)
-  for (let i = 0; i < 9; i++) {
-    const y = 0.98 + 0.36 * i - 0.012 * i * i
-    at(pen, 0, y, () => shape(pen, spokes(i % 2 ? 4 : 8, 0.62 * half(y), 0.22 * half(y)), { fill: i % 2 ? line : ink }))
-  }
-}
+/** Uca doğru uzayan dört kollu yıldız. */
+const nightPoint = quietPoint((pen, { ink }) => shape(pen, [[0, 1.8], [0.035, 2.24], [0.15, 2.35], [0.035, 2.46], [0, 3.05], [-0.035, 2.46], [-0.15, 2.35], [-0.035, 2.24]], { fill: ink }))
 
 /* --- İznik çinisi --- */
 /** Ucu -y yönünde, boyu 1 olan lale. */
@@ -247,101 +228,63 @@ function tulip(pen: Pen, inside: string, line: string, width: number) {
 }
 const tileFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
-  rule(pen, -0.21, second, 0.05)
-  rule(pen, 0.035, second, 0.014)
-  row(7, (x, i) => {
+  rule(pen, -0.21, second, 0.04)
+  row(2, (x, i) => {
+    for (const side of [1, -1]) at(pen, x + side * 0.07, RIM.row, () => leaf(pen, 0.17, 0.05, { fill: line }), 1, side > 0 ? 0 : Math.PI)
     if (i % 2) {
       at(pen, x, RIM.row, () => {
-        around(pen, 6, () => { pen.beginPath(); pen.ellipse(0, -0.052, 0.024, 0.036, 0, 0, TURN); paint(pen, { fill: second }) })
-        disc(pen, 0, 0, 0.026, ink)
+        around(pen, 6, () => { pen.beginPath(); pen.ellipse(0, -0.046, 0.022, 0.032, 0, 0, TURN); paint(pen, { fill: second }) })
+        disc(pen, 0, 0, 0.024, ink)
       })
-    } else at(pen, x, RIM.row + 0.085, () => tulip(pen, ink, second, 0.05), 0.17)
-    for (const side of [1, -1]) at(pen, x + side * 0.09, RIM.row + 0.05, () => leaf(pen, 0.17, 0.05, { fill: line }), 1, side > 0 ? -0.55 : Math.PI + 0.55)
-  })
-  // Dış yanda kaş kemer dizisi.
-  row(14, x => {
-    pen.beginPath()
-    pen.arc(x, 0.3, 0.1, Math.PI, TURN)
-    paint(pen, { line: second, width: 0.02 })
-    disc(pen, x, 0.27, 0.022, line)
+    } else at(pen, x, RIM.row + 0.08, () => tulip(pen, ink, second, 0.05), 0.16)
   })
 }
 const tileFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  panels(pen, second, 0.04)
-  panels(pen, line, 0.02, 0.09)
+  panels(pen, second, 0.03)
   beside(side => at(pen, WINGS[1] + side * 0.95, 0, () => {
-    for (const lean of [0.5, -0.5]) {
-      pen.beginPath()
-      pen.moveTo(0, 0)
-      pen.quadraticCurveTo(side * 0.6, lean * 0.9, side * 1.15, lean * 0.7)
-      paint(pen, { line, width: 0.03 })
-      at(pen, side * 1.12, lean * 0.7, () => tulip(pen, ink, second, 0.06), 0.36, side * (Math.PI / 2 - lean * 0.3))
-      at(pen, side * 0.42, lean * 0.42, () => leaf(pen, 0.42, 0.12, { fill: line }), 1, side > 0 ? -lean * 0.3 : Math.PI + lean * 0.3)
-    }
-    at(pen, side * 0.35, 0, () => tulip(pen, ink, second, 0.05), 0.5, side * Math.PI / 2)
+    for (const lean of [0.55, -0.55]) at(pen, side * 0.12, 0, () => leaf(pen, 0.5, 0.14, { fill: line }), 1, side > 0 ? lean : Math.PI + lean)
+    at(pen, side * 0.3, 0, () => tulip(pen, ink, second, 0.05), 0.5, side * Math.PI / 2)
   }))
   medallion(pen, { body: second, ink, second: body, line: second }, checkerSets['pul-lale'].draw, line)
 }
-const tilePoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  contour(pen, 0.07, line, 0.022)
-  segment(pen, 0, 0.4, 0, 3.7, second, 0.024)
-  for (const [y, size] of [[0.32, 0.62], [1.28, 0.46], [2.08, 0.34], [2.74, 0.24], [3.26, 0.16]] as const) {
-    for (const side of [1, -1]) at(pen, 0, y - 0.02, () => leaf(pen, size * 0.72, size * 0.2, { fill: second }), 1, side > 0 ? 1.05 : Math.PI - 1.05)
-    at(pen, 0, y, () => tulip(pen, ink, line, 0.05), size, Math.PI)
-  }
-}
+const tilePoint = quietPoint((pen, { ink, second }) => {
+  segment(pen, 0, 1.45, 0, 2.2, second, 0.026)
+  for (const side of [1, -1]) at(pen, 0, 1.6, () => leaf(pen, 0.38, 0.1, { fill: second }), 1, side > 0 ? 1.15 : Math.PI - 1.15)
+  at(pen, 0, 2.15, () => tulip(pen, ink, ink, 0.02), 0.36, Math.PI)
+})
 
 /* --- Sedef kakma --- */
 const diamond = (pen: Pen, x: number, y: number, w: number, h: number, look: Parameters<typeof shape>[2]) => shape(pen, [[x, y - h], [x + w, y], [x, y + h], [x - w, y]], look)
 const inlayFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
-  grain(pen, second, 9, 30)
+  grain(pen, second, 9, 20)
   rule(pen, -0.2, line, 0.012)
-  rule(pen, 0.045, line, 0.012)
-  row(14, (x, i) => {
-    diamond(pen, x, RIM.row, 0.105, 0.1, { fill: i % 2 ? ink : second, line, width: 0.008 })
-    diamond(pen, x, RIM.row, 0.042, 0.04, { fill: i % 2 ? second : ink })
-    for (const side of [1, -1]) shape(pen, [[x + 0.125, RIM.row + side * 0.02], [x + 0.2, RIM.row + side * 0.1], [x + 0.05, RIM.row + side * 0.1]], { fill: side > 0 ? ink : second })
-  })
-  row(28, (x, i) => diamond(pen, x, 0.27, 0.045, 0.045, { fill: i % 2 ? ink : second }))
+  row(7, x => diamond(pen, x, RIM.row, 0.07, 0.05, { fill: ink }))
 }
 const inlayFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  panels(pen, line, 0.026)
-  panels(pen, ink, 0.05, 0.1)
+  panels(pen, line, 0.028)
   beside(side => {
-    for (const [x, r] of [[1.2, 0.3], [1.72, 0.2], [2.08, 0.13], [2.34, 0.08]] as const) {
-      diamond(pen, WINGS[1] + side * x, 0, r * 0.8, r, { fill: ink, line, width: 0.02 })
-      diamond(pen, WINGS[1] + side * x, 0, r * 0.4, r * 0.5, { fill: second })
-    }
+    for (const [x, r] of [[1.2, 0.24], [1.66, 0.13]] as const) diamond(pen, WINGS[1] + side * x, 0, r * 0.8, r, { fill: ink })
   })
   medallion(pen, { body: second, ink: line, second: ink, line: ink }, checkerSets['pul-telkari'].draw, line)
 }
-const inlayPoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  contour(pen, 0.06, line, 0.016)
-  for (let y = 0.34, i = 0; y < 3.9; i++) {
-    const w = 0.66 * half(y)
-    const h = Math.max(0.05, w * 0.92)
-    diamond(pen, 0, y, w, h, { fill: i % 2 ? ink : second, line, width: 0.012 })
-    diamond(pen, 0, y, w * 0.45, h * 0.45, { fill: i % 2 ? second : ink })
-    for (const side of [1, -1]) shape(pen, [[side * w * 0.24, y + h], [side * w * 1.02, y + h * 0.35], [side * w * 0.92, y + h * 1.55]], { fill: ink })
-    y += 2 * h * 0.96
-  }
-}
+const inlayPoint = quietPoint((pen, { ink, second }) => {
+  diamond(pen, 0, 2.35, 0.13, 0.5, { fill: second })
+  diamond(pen, 0, 2.35, 0.055, 0.22, { fill: ink })
+})
 
 /* --- Beyaz mermer --- */
 const stoneFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
   // Damar döşemenin iki ucunda kesilmesin diye bir döşeme sağa ve sola da çizilir.
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 9; i++) {
     for (const shift of [-2, 0, 2]) {
       const [x, y] = [RIM.half * (shift + 2 * hash(i, 1, 4) - 1), RIM.edge * (2 * hash(i, 2, 4) - 1)]
-      veil(pen, 0.45 + 0.4 * hash(i, 5, 4), () => vein(pen, x, y, 0.5 + 0.5 * hash(i, 3, 4), 0.9, i, i % 4 === 0 ? line : ink, 0.006 + 0.022 * hash(i, 4, 4)))
+      veil(pen, 0.2 + 0.3 * hash(i, 5, 4), () => vein(pen, x, y, 0.5 + 0.5 * hash(i, 3, 4), 0.9, i, i % 4 === 0 ? line : ink, 0.006 + 0.016 * hash(i, 4, 4)))
     }
   }
   rule(pen, -0.19, second, 0.012)
@@ -349,57 +292,36 @@ const stoneFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
 const stoneFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  for (let i = 0; i < 46; i++) {
-    veil(pen, 0.25 + 0.5 * hash(i, 5, 6), () => vein(pen, -7 + 15.5 * hash(i, 1, 6), -5.8 + 11.6 * hash(i, 2, 6), 0.4 + 0.7 * hash(i, 3, 6), 2.4, i + 40, i % 5 === 0 ? line : ink, 0.01 + 0.035 * hash(i, 4, 6)))
+  for (let i = 0; i < 20; i++) {
+    veil(pen, 0.15 + 0.3 * hash(i, 5, 6), () => vein(pen, -7 + 15.5 * hash(i, 1, 6), -5.8 + 11.6 * hash(i, 2, 6), 0.4 + 0.7 * hash(i, 3, 6), 2.4, i + 40, i % 5 === 0 ? line : ink, 0.01 + 0.025 * hash(i, 4, 6)))
   }
   panels(pen, second, 0.03)
   medallion(pen, { body, ink, second, line }, checkerSets['pul-mermer'].draw, second)
 }
-const stonePoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  for (let i = 0; i < 9; i++) {
-    veil(pen, 0.35 + 0.4 * hash(i, 5, 2), () => vein(pen, -0.6, 0.5 * i - 0.2, 0.35 + 0.5 * hash(i, 3, 2), 1.5, i + 90, i % 3 === 1 ? line : ink, 0.01 + 0.03 * hash(i, 4, 2)))
-  }
-  contour(pen, 0.075, second, 0.02)
-}
+const stonePoint = quietPoint((pen, { ink, second }) => {
+  for (let i = 0; i < 4; i++) vein(pen, -0.6, 0.9 * i + 0.1, 0.4 + 0.4 * hash(i, 3, 2), 1.5, i + 90, i % 2 ? second : ink, 0.012 + 0.02 * hash(i, 4, 2))
+})
 
 /* --- Neon şehir --- */
-const neonFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
+const neonFrame: Drawing<Tone> = (pen, { body, ink, second }) => {
   flood(pen, body)
   rule(pen, -0.17, ink, 0.022)
-  row(7, (x, i) => {
-    segment(pen, x - 0.17, RIM.row, x + 0.17, RIM.row, i % 2 ? line : second, 0.024)
-    for (const side of [1, -1]) disc(pen, x + side * 0.215, RIM.row, 0.012, i % 2 ? second : line)
-  })
-  rule(pen, 0.02, second, 0.014)
-  // Dış yanda şehrin ışıkları.
-  row(28, (x, i) => {
-    const top = 0.42 - 0.2 * hash(i, 1, 12)
-    for (let y = 0.42; y > top; y -= 0.045) if (hash(i, Math.round(y * 100), 13) > 0.35) segment(pen, x - 0.025, y, x + 0.025, y, i % 3 ? ink : second, 0.014)
-  })
+  rule(pen, 0.02, second, 0.012)
 }
 const neonFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  panels(pen, ink, 0.035)
-  panels(pen, second, 0.02, 0.11)
+  panels(pen, ink, 0.03)
   beside(side => {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const x = WINGS[1] + side * (1.1 + i * 0.32)
-      shape(pen, [[x, -0.34 + i * 0.05], [x + side * 0.24, 0], [x, 0.34 - i * 0.05]], { line: i % 2 ? ink : second, width: 0.045 }, false)
+      shape(pen, [[x, -0.26 + i * 0.05], [x + side * 0.2, 0], [x, 0.26 - i * 0.05]], { line: i % 2 ? ink : second, width: 0.04 }, false)
     }
   })
   medallion(pen, { body, ink, second, line }, checkerSets['pul-neon'].draw, ink)
 }
-const neonPoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  contour(pen, 0.085, line, 0.03)
-  for (let i = 0; i < 9; i++) {
-    const y = 0.42 + i * 0.36
-    const w = 0.62 * half(y)
-    shape(pen, [[-w, y], [0, y + w * 0.9], [w, y]], { line: i % 2 ? second : ink, width: 0.03 }, false)
-  }
-}
+/** Neon tüpü yalnız kenarda yanar. */
+const neonPoint = quietPoint()
 
 /* --- Ejder yuvası --- */
 /** Kiremit gibi üst üste binen pullar. Her sıra bir öncekinin yarı aralığına oturur. */
@@ -417,7 +339,7 @@ function scales(pen: Pen, { x0, x1, y0, y1 }: { x0: number; x1: number; y0: numb
 }
 const scaleFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
-  scales(pen, { x0: -RIM.half, x1: RIM.half, y0: -RIM.edge, y1: RIM.edge }, RIM.half / 24, (i, n) => (hash(n % 24, i, 21) > 0.8 ? ink : body), second)
+  scales(pen, { x0: -RIM.half, x1: RIM.half, y0: -RIM.edge, y1: RIM.edge }, RIM.half / 14, (i, n) => (hash(n % 14, i, 21) > 0.8 ? ink : body), second)
   rule(pen, -0.2, line, 0.014)
 }
 const flame = (pen: Pen, tone: string) => {
@@ -433,21 +355,14 @@ const flame = (pen: Pen, tone: string) => {
 const dragonFelt: Drawing<Tone> = (pen, tones) => {
   const { body, ink, second, line } = tones
   flood(pen, body)
-  panels(pen, line, 0.034)
-  panels(pen, ink, 0.02, 0.09)
+  panels(pen, line, 0.028)
   beside(side => {
-    for (const [x, y, size, turn] of [[1.02, 0, 0.8, 0], [1.3, 0.3, 0.5, 0.35], [1.3, -0.3, 0.5, -0.35], [1.8, 0, 0.5, 0]] as const) {
-      at(pen, WINGS[1] + side * x, y, () => flame(pen, ink), size, side * (Math.PI / 2 + turn))
-      at(pen, WINGS[1] + side * (x + size * 0.04), y, () => flame(pen, second), size * 0.5, side * (Math.PI / 2 + turn))
-    }
+    at(pen, WINGS[1] + side * 1.05, 0, () => flame(pen, ink), 0.75, side * Math.PI / 2)
+    at(pen, WINGS[1] + side * 1.08, 0, () => flame(pen, second), 0.38, side * Math.PI / 2)
   })
   medallion(pen, { body, ink, second, line }, checkerSets['pul-ejder'].draw, line)
 }
-const scalePoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  scales(pen, { x0: -0.48, x1: 0.48, y0: 0, y1: TIP }, 0.12, (i, n) => ((i + n) % 5 === 0 ? ink : body), second)
-  contour(pen, 0.055, line, 0.02)
-}
+const flamePoint = quietPoint((pen, { ink }) => at(pen, 0, 1.95, () => flame(pen, ink), 0.5, Math.PI))
 
 /* --- Derin uzay --- */
 function starfield(pen: Pen, count: number, seed: number, x0: number, y0: number, width: number, depth: number, size: number, tones: readonly string[]) {
@@ -476,10 +391,10 @@ const planet = (pen: Pen, inside: string, stripe: string, ring: string) => {
 }
 const spaceFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
-  starfield(pen, 170, 15, -RIM.half, -RIM.edge, 2 * RIM.half, 2 * RIM.edge, 0.011, [second, line, ink])
+  starfield(pen, 34, 15, -RIM.half, -RIM.edge, 2 * RIM.half, 2 * RIM.edge, 0.011, [second, line, ink])
   rule(pen, -0.19, ink, 0.012)
   // Takımyıldızlar döşemede yan yana gelir.
-  row(5, (x, i) => {
+  row(2, (x, i) => {
     const dots = Array.from({ length: 5 }, (_, n): [number, number] => [x - 0.24 + n * 0.12, RIM.row + 0.13 * (hash(n, i, 18) - 0.5)])
     shape(pen, dots, { line: ink, width: 0.007 }, false)
     dots.forEach(([dx, dy], n) => disc(pen, dx, dy, n % 2 ? 0.011 : 0.018, line))
@@ -488,32 +403,19 @@ const spaceFrame: Drawing<Tone> = (pen, { body, ink, second, line }) => {
 const spaceFelt: Drawing<Tone> = (pen, { body, ink, second, line }) => {
   flood(pen, body)
   // Samanyolu iki kanadı çaprazlama geçer.
-  for (let i = 0; i < 60; i++) {
-    const t = i / 59
-    haze(pen, -7 + 15.4 * t, 2.6 - 5 * t + 2.2 * (hash(i, 1, 31) - 0.5), 0.7 + 1.1 * hash(i, 2, 31), i % 3 ? ink : second, 0.012 + 0.012 * hash(i, 3, 31))
+  for (let i = 0; i < 40; i++) {
+    const t = i / 39
+    haze(pen, -7 + 15.4 * t, 2.6 - 5 * t + 2.2 * (hash(i, 1, 31) - 0.5), 0.7 + 1.1 * hash(i, 2, 31), i % 3 ? ink : second, 0.008 + 0.008 * hash(i, 3, 31))
   }
-  starfield(pen, 900, 33, -6.7, -5.8, 14.9, 11.6, 0.024, [line, line, second])
+  starfield(pen, 150, 33, -6.7, -5.8, 14.9, 11.6, 0.018, [line, line, second])
   panels(pen, ink, 0.022)
-  haze(pen, WINGS[1], 0, 1.25, second, 0.045)
-  at(pen, WINGS[1], 0, () => planet(pen, second, ink, line), 0.56)
-  beside(side => at(pen, WINGS[1] + side * 1.7, side * -0.28, () => {
-    disc(pen, 0, 0, side > 0 ? 0.17 : 0.11, ink)
-    pen.beginPath()
-    pen.arc(0, 0, side > 0 ? 0.28 : 0.2, 0.4, 3.6)
-    paint(pen, { line, width: 0.014 })
-  }))
+  at(pen, WINGS[1], 0, () => planet(pen, second, ink, line), 0.5)
+  disc(pen, WINGS[1] + 1.6, -0.25, 0.12, ink)
 }
-const spacePoint: Drawing<Tone> = (pen, { body, ink, second, line }) => {
-  flood(pen, body)
-  for (let i = 0; i < 14; i++) haze(pen, 0.5 * (hash(i, 1, 41) - 0.5), 0.3 + 0.28 * i, 0.32, i % 2 ? ink : second, 0.03)
-  starfield(pen, 70, 43, -0.45, 0.1, 0.9, 4.3, 0.016, [line])
-  contour(pen, 0.07, line, 0.016)
-  at(pen, 0, 0.56, () => planet(pen, ink, second, line), 0.17)
-  pen.setLineDash([0.02, 0.09])
-  segment(pen, 0, 1.05, 0, 3.6, line, 0.02)
-  pen.setLineDash([])
-  for (const [y, r] of [[1.35, 0.1], [2.1, 0.075], [2.75, 0.055], [3.3, 0.04]] as const) disc(pen, 0, y, r, ink)
-}
+const spacePoint = quietPoint((pen, { ink, second }) => {
+  haze(pen, 0, 0.1, 2.2, second, 0.12)
+  for (const [x, y, r] of [[-0.1, 1.7, 0.02], [0.08, 2.15, 0.028], [-0.04, 2.6, 0.02], [0.03, 3.05, 0.016]] as const) disc(pen, x, y, r, ink)
+})
 
 export const boardSets: Readonly<Record<BoardSetId, BoardSet>> = {
   'tahta-gul': {
@@ -522,10 +424,10 @@ export const boardSets: Readonly<Record<BoardSetId, BoardSet>> = {
       finish: { body: [0.42, 0], ink: SATIN, second: SATIN, line: GOLD }, depth: { body: 0.5, ink: 0.75, second: 0.4, line: 0.7 },
       coat: { clearcoat: 0.5, clearcoatRoughness: 0.25 },
     },
-    felt: { woven: true, draw: roseFelt, tones: { body: '#511a2b', ink: '#c4566e', second: '#3f6a4a', line: '#dda184' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.8, 0], line: THREAD } },
+    felt: { woven: true, draw: roseFelt, tones: { body: '#511a2b', ink: '#983f55', second: '#464c3e', line: '#a86e62' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.8, 0], line: THREAD } },
     points: [
-      { draw: rosePoint, tones: { body: '#b04a5e', ink: '#d3788a', second: '#7a2c40', line: '#e8b9a4' }, finish: all(SATIN) },
-      { draw: rosePoint, tones: { body: '#d6b398', ink: '#cf8b88', second: '#a9a07c', line: '#a8604f' }, finish: all(SATIN) },
+      { draw: rosePoint, tones: { body: '#a84457', ink: '#90374b', second: '#943a4d', line: '#c3777b' }, finish: all(SATIN) },
+      { draw: rosePoint, tones: { body: '#cba588', ink: '#be8c73', second: '#c19177', line: '#ab7560' }, finish: all(SATIN) },
     ],
     trim: { color: '#e0a084', roughness: 0.3 }, screw: '#5b2c22', accent: '#e6b08e', sweep: '#ffb9a0',
   },
@@ -535,22 +437,22 @@ export const boardSets: Readonly<Record<BoardSetId, BoardSet>> = {
       finish: { body: GLOSS, ink: SATIN, second: [0.3, 0.5], line: GOLD }, depth: { body: 0.5, ink: 0.5, second: 0.65, line: 0.75 },
       coat: { clearcoat: 1, clearcoatRoughness: 0.08 },
     },
-    felt: { woven: true, draw: nightFelt, tones: { body: '#17295c', ink: '#3f62ae', second: '#a9bbe6', line: '#dcb05c' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.7, 0], line: THREAD } },
+    felt: { woven: true, draw: nightFelt, tones: { body: '#17295c', ink: '#304c8f', second: '#7284b2', line: '#917d5c' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.7, 0], line: THREAD } },
     points: [
-      { draw: nightPoint, tones: { body: '#4a72b6', ink: '#dfe8fa', second: '#dfe8fa', line: '#f0cf84' }, finish: { ...all(SATIN), line: GOLD } },
-      { draw: nightPoint, tones: { body: '#afc0de', ink: '#33548f', second: '#33548f', line: '#a77a2c' }, finish: { ...all(SATIN), line: GOLD } },
+      { draw: nightPoint, tones: { body: '#4066a8', ink: '#5678b3', second: '#5376b2', line: '#838e9a' }, finish: all(SATIN) },
+      { draw: nightPoint, tones: { body: '#9fb2d4', ink: '#869cc4', second: '#8aa0c7', line: '#6c86b4' }, finish: all(SATIN) },
     ],
     trim: { color: '#dcae55', roughness: 0.3 }, screw: '#4b3315', accent: '#e3b75f', sweep: '#cfdcff',
   },
   'tahta-cini': {
     frame: {
-      draw: tileFrame, tones: { body: '#eef1ec', ink: '#cc3b2a', second: '#1f4aa6', line: '#2b8f8e' },
+      draw: tileFrame, tones: { body: '#c3cfd2', ink: '#cc3b2a', second: '#1f4aa6', line: '#2b8f8e' },
       finish: all(GLOSS), depth: { body: 0.4, ink: 0.65, second: 0.6, line: 0.6 }, coat: { clearcoat: 1, clearcoatRoughness: 0.06 },
     },
-    felt: { woven: true, draw: tileFelt, tones: { body: '#17408f', ink: '#d64a36', second: '#eef1ec', line: '#46b3b0' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.8, 0], line: [0.8, 0] } },
+    felt: { woven: true, draw: tileFelt, tones: { body: '#17408f', ink: '#8d4658', second: '#9caec9', line: '#3487a3' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.8, 0], line: [0.8, 0] } },
     points: [
-      { draw: tilePoint, tones: { body: '#c2402d', ink: '#f0ddca', second: '#8c2419', line: '#f6e9da' }, finish: all([0.3, 0]) },
-      { draw: tilePoint, tones: { body: '#7cc4c0', ink: '#cc3f2e', second: '#1f4aa6', line: '#1f4aa6' }, finish: all([0.3, 0]) },
+      { draw: tilePoint, tones: { body: '#b33a29', ink: '#bd5644', second: '#9f2f21', line: '#c97463' }, finish: all([0.3, 0]) },
+      { draw: tilePoint, tones: { body: '#74bab6', ink: '#62a2b3', second: '#65a6b3', line: '#4f89af' }, finish: all([0.3, 0]) },
     ],
     trim: { color: '#d8b468', roughness: 0.32 }, screw: '#4b3315', accent: '#eef1ec', sweep: '#bfeaff',
   },
@@ -560,22 +462,22 @@ export const boardSets: Readonly<Record<BoardSetId, BoardSet>> = {
       finish: { body: [0.3, 0], ink: [0.16, 0.05], second: [0.35, 0], line: [0.25, 1] }, depth: { body: 0.5, ink: 0.66, second: 0.6, line: 0.72 },
       coat: { clearcoat: 0.7, clearcoatRoughness: 0.12, iridescence: 0.7, iridescenceIOR: 1.6 },
     },
-    felt: { woven: true, draw: inlayFelt, tones: { body: '#14473a', ink: '#e6ddcf', second: '#1c2723', line: '#c3c9d1' }, finish: { body: CLOTH, ink: [0.4, 0], second: [0.9, 0], line: THREAD } },
+    felt: { woven: true, draw: inlayFelt, tones: { body: '#14473a', ink: '#96a496', second: '#19332c', line: '#809898' }, finish: { body: CLOTH, ink: [0.4, 0], second: [0.9, 0], line: THREAD } },
     points: [
-      { draw: inlayPoint, tones: { body: '#8a5131', ink: '#d9c6a8', second: '#5d3119', line: '#cfd3d8' }, finish: { body: SATIN, ink: [0.2, 0], second: SATIN, line: [0.3, 1] } },
-      { draw: inlayPoint, tones: { body: '#cdbfa6', ink: '#a98f6d', second: '#f1eadc', line: '#8f959e' }, finish: { body: [0.25, 0], ink: SATIN, second: [0.16, 0], line: [0.3, 1] }, coat: { iridescence: 0.6, iridescenceIOR: 1.6 } },
+      { draw: inlayPoint, tones: { body: '#8a5131', ink: '#976545', second: '#794528', line: '#a47d68' }, finish: all(SATIN) },
+      { draw: inlayPoint, tones: { body: '#bfb096', ink: '#ad9a7e', second: '#cfc3ac', line: '#94846d' }, finish: { ...all(SATIN), second: [0.2, 0] }, coat: { iridescence: 0.4, iridescenceIOR: 1.6 } },
     ],
     trim: { color: '#cdd2d9', roughness: 0.26 }, screw: '#454a52', accent: '#e6ddcf', sweep: '#e6f0ff',
   },
   'tahta-mermer': {
     frame: {
-      draw: stoneFrame, tones: { body: '#efece6', ink: '#8f9297', second: '#c89a45', line: '#cda866' },
+      draw: stoneFrame, tones: { body: '#cbc4b7', ink: '#8f9297', second: '#c89a45', line: '#cda866' },
       finish: { body: [0.16, 0], ink: [0.2, 0], second: GOLD, line: [0.3, 0.6] }, coat: { clearcoat: 0.9, clearcoatRoughness: 0.06 },
     },
-    felt: { woven: false, draw: stoneFelt, tones: { body: '#1f4038', ink: '#4f7a6c', second: '#d2a653', line: '#c9b37c' }, finish: { body: [0.34, 0], ink: [0.36, 0], second: GOLD, line: [0.35, 0.4] } },
+    felt: { woven: false, draw: stoneFelt, tones: { body: '#1f4038', ink: '#3d6458', second: '#8e7f49', line: '#888762' }, finish: { body: [0.34, 0], ink: [0.36, 0], second: GOLD, line: [0.35, 0.4] } },
     points: [
-      { draw: stonePoint, tones: { body: '#8c4a3c', ink: '#b9796a', second: '#e0b665', line: '#5f2a22' }, finish: { ...all([0.28, 0]), second: GOLD } },
-      { draw: stonePoint, tones: { body: '#cdbfa8', ink: '#a5988a', second: '#b5832f', line: '#c9a86a' }, finish: { ...all([0.28, 0]), second: GOLD } },
+      { draw: stonePoint, tones: { body: '#8c4a3c', ink: '#9c5c4e', second: '#7b3e32', line: '#ad744c' }, finish: all([0.28, 0]) },
+      { draw: stonePoint, tones: { body: '#c0b19a', ink: '#a99c88', second: '#b29f82', line: '#a08351' }, finish: all([0.28, 0]) },
     ],
     trim: { color: '#dcb161', roughness: 0.24 }, screw: '#5a4119', accent: '#e0b665', sweep: '#fff0c8',
   },
@@ -584,22 +486,22 @@ export const boardSets: Readonly<Record<BoardSetId, BoardSet>> = {
       draw: neonFrame, tones: { body: '#0b0d18', ink: '#12d8f0', second: '#ff3fa8', line: '#ffe14d' },
       finish: { ...all(GLOSS), body: [0.28, 0.2] }, glow: { ink: '#0fc9e6', second: '#ff2f9c', line: '#e6b800' }, coat: { clearcoat: 0.8, clearcoatRoughness: 0.12 },
     },
-    felt: { woven: false, draw: neonFelt, tones: { body: '#0f1233', ink: '#12d8f0', second: '#ff3fa8', line: '#ffe14d' }, finish: { ...all(SATIN), body: [0.85, 0] }, glow: { ink: '#0bb4d0', second: '#e82a8c', line: '#c79a00' } },
+    felt: { woven: false, draw: neonFelt, tones: { body: '#0f1233', ink: '#118da8', second: '#a42e7c', line: '#a49243' }, finish: { ...all(SATIN), body: [0.85, 0] }, glow: { ink: '#0bb4d0', second: '#e82a8c', line: '#c79a00' } },
     points: [
-      { draw: neonPoint, tones: { body: '#a3287a', ink: '#ff7cc8', second: '#5d1a6a', line: '#ff8ad0' }, finish: all(SATIN), glow: { body: '#2a0820', ink: '#d83a94', line: '#e8469e' } },
-      { draw: neonPoint, tones: { body: '#4fb9c9', ink: '#e8ffff', second: '#146f8a', line: '#d9ffff' }, finish: all(SATIN), glow: { body: '#08262c', ink: '#3fb8cc', line: '#4fd0e2' } },
+      { draw: neonPoint, tones: { body: '#a3287a', ink: '#b83b8c', second: '#8a2374', line: '#c957a1' }, finish: all(SATIN), glow: { body: '#2a0820', line: '#b03a7c' } },
+      { draw: neonPoint, tones: { body: '#4fb9c9', ink: '#3da3b6', second: '#41a7ba', line: '#b4e7ed' }, finish: all(SATIN), glow: { body: '#08262c', line: '#3a9fb0' } },
     ],
     trim: { color: '#0b2a33', roughness: 0.3, metalness: 0.4, glow: '#12cbe4' }, screw: '#ff3fa8', accent: '#ffe14d', sweep: '#7df3ff',
   },
   'tahta-ejder': {
     frame: {
-      draw: scaleFrame, tones: { body: '#241012', ink: '#7a1c18', second: '#0b0506', line: '#e0a03f' },
-      finish: { body: [0.3, 0.3], ink: [0.28, 0.3], second: [0.7, 0], line: GOLD }, depth: { body: 0.75, ink: 0.85, second: 0.1, line: 0.8 }, coat: { clearcoat: 0.5, clearcoatRoughness: 0.2 },
+      draw: scaleFrame, tones: { body: '#2a1214', ink: '#431715', second: '#180a0b', line: '#e0a03f' },
+      finish: { body: [0.3, 0.3], ink: [0.28, 0.3], second: [0.7, 0], line: GOLD }, depth: { body: 0.7, ink: 0.74, second: 0.45, line: 0.8 }, coat: { clearcoat: 0.5, clearcoatRoughness: 0.2 },
     },
-    felt: { woven: true, draw: dragonFelt, tones: { body: '#1c0f12', ink: '#c0321f', second: '#f0962e', line: '#d99a3c' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.8, 0], line: THREAD }, glow: { ink: '#3a0a04', second: '#5a2a04' } },
+    felt: { woven: true, draw: dragonFelt, tones: { body: '#1c0f12', ink: '#82251a', second: '#9f6323', line: '#91652c' }, finish: { body: CLOTH, ink: [0.8, 0], second: [0.8, 0], line: THREAD }, glow: { ink: '#3a0a04', second: '#5a2a04' } },
     points: [
-      { draw: scalePoint, tones: { body: '#a53022', ink: '#c24a2c', second: '#5e140f', line: '#e8b052' }, finish: { ...all([0.34, 0.1]), line: GOLD }, depth: { body: 0.75, ink: 0.85, second: 0.2, line: 0.9 } },
-      { draw: scalePoint, tones: { body: '#d3a85c', ink: '#e3c27e', second: '#8f6426', line: '#7c1d14' }, finish: { ...all([0.36, 0.25]), line: SATIN }, depth: { body: 0.75, ink: 0.85, second: 0.2, line: 0.9 } },
+      { draw: flamePoint, tones: { body: '#a53022', ink: '#8a251b', second: '#8f271c', line: '#c26538' }, finish: all([0.34, 0.1]) },
+      { draw: flamePoint, tones: { body: '#cba056', ink: '#b68b45', second: '#ba8f49', line: '#ad6e3d' }, finish: all([0.36, 0.25]) },
     ],
     trim: { color: '#dc9a38', roughness: 0.3 }, screw: '#4a160f', accent: '#e8b052', sweep: '#ff9a4a',
   },
@@ -608,10 +510,10 @@ export const boardSets: Readonly<Record<BoardSetId, BoardSet>> = {
       draw: spaceFrame, tones: { body: '#1b1842', ink: '#7c6cf0', second: '#ff9fd8', line: '#eef4ff' },
       finish: { ...all(SATIN), body: [0.3, 0.2] }, glow: { ink: '#3d30a8', second: '#8a4a72', line: '#9fb4e0' }, coat: { clearcoat: 0.7, clearcoatRoughness: 0.1, specularColor: '#b9a4ff' },
     },
-    felt: { woven: false, draw: spaceFelt, tones: { body: '#0d0c30', ink: '#5b4be0', second: '#d1489c', line: '#eaf2ff' }, finish: { ...all(SATIN), body: [0.9, 0] }, glow: { ink: '#1d1660', second: '#4a1438', line: '#8fa6d8' } },
+    felt: { woven: false, draw: spaceFelt, tones: { body: '#0d0c30', ink: '#3d339d', second: '#873173', line: '#969bb0' }, finish: { ...all(SATIN), body: [0.9, 0] }, glow: { ink: '#1d1660', second: '#4a1438', line: '#8fa6d8' } },
     points: [
-      { draw: spacePoint, tones: { body: '#6a55c4', ink: '#c65fb4', second: '#4233a0', line: '#e4dcff' }, finish: all([0.35, 0.1]), glow: { ink: '#2a0c26', line: '#6a5fb0' } },
-      { draw: spacePoint, tones: { body: '#a4c1de', ink: '#5f86c9', second: '#d9e8f6', line: '#40539e' }, finish: all([0.35, 0.1]) },
+      { draw: spacePoint, tones: { body: '#6a55c4', ink: '#7c69cd', second: '#995abc', line: '#9282d7' }, finish: all([0.35, 0.1]) },
+      { draw: spacePoint, tones: { body: '#98b4d2', ink: '#839dc6', second: '#afc6df', line: '#6e85b9' }, finish: all([0.35, 0.1]) },
     ],
     trim: { color: '#a9b6ff', roughness: 0.22 }, screw: '#2a2658', accent: '#d9e2ff', sweep: '#b9a4ff',
   },

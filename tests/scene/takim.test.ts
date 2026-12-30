@@ -36,10 +36,19 @@ describe('takım renkleri', () => {
     for (const point of [odd, even]) {
       expect(contrast(point, felt.tones.body)).toBeGreaterThan(1.6)
       for (const set of checkerSetIds) {
-        expect(contrast(checkerSets[set].tones.A.body, point), set).toBeGreaterThan(1.45)
+        expect(contrast(checkerSets[set].tones.A.body, point), set).toBeGreaterThan(1.75)
         expect(contrast(checkerSets[set].tones.B.body, point), set).toBeGreaterThan(2.3)
       }
     }
+  })
+
+  it.each(boardSetIds)('%s: hane süsü ton üstüne tondur, beyaz pul orta bölmede de seçilir', id => {
+    const { points, frame } = boardSets[id]
+    for (const { tones } of points) {
+      for (const tone of [tones.ink, tones.second]) expect(contrast(tone, tones.body)).toBeLessThan(1.35)
+      expect(contrast(tones.line, tones.body)).toBeLessThan(1.8)
+    }
+    for (const set of checkerSetIds) expect(contrast(checkerSets[set].tones.A.body, frame.tones.body), set).toBeGreaterThan(1.3)
   })
 
   it('zarda 21 benek vardır', () => expect(pipPlaces()).toHaveLength(21))

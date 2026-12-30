@@ -87,7 +87,7 @@ export function specialBoard(id: BoardSetId, { anisotropy, cloth, environment }:
       color: trim.color, metalness: trim.metalness ?? 1, roughness: trim.roughness, envMap: environment, envMapIntensity: SHINE, ...(trim.glow && { emissive: trim.glow, emissiveIntensity: 0.9 }),
     }),
     dark: new MeshStandardMaterial({ color: screw, metalness: 1, roughness: 0.5 }),
-    arrow: new MeshStandardMaterial({ color: accent, roughness: 0.75, transparent: true, opacity: 0.75, depthWrite: false }),
+    arrow: new MeshStandardMaterial({ color: accent, roughness: 0.75, transparent: true, opacity: 0.55, depthWrite: false }),
   }
   return {
     materials, accent, sweep,

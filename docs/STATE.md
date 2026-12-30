@@ -1,8 +1,8 @@
 # Çalışma durumu
 
 - Tamamlanan · Faz 01–15. Faz 16 kodda ve belgede bitti, canlı doğrulaması bekliyor. Faz dışı işlerin hepsi gönderildi: kayıt ve giriş, puan, altın, dükkân, ikram, söz ve ifade, takımlar, özel tahtalar, arkadaşlık, zil, telefon bildirimi, ayar paneli (`f6b1525`), günlük sandık (`89c468e`)
-- Son iş · Geliştirme düzeni yenilendi, commit edilmedi: dört yeni skill (`tavla-gelistir`, `tavla-urun`, `tavla-ekran`, `tavla-canli`), `harita`, `konu`, `check:degisen`, `db:altin`, `pnpm shots` adımları, Docker yoksa gömülü PostgreSQL. Ürün kodu değişmedi. Yollar docs/YOLLAR.md içinde, `node scripts/konu.mjs <konu>` ile gelir
-- Doğrulandı · 30 Aralık 2026: lint, tip, 463 birim testi, 231 veritabanı testi (gömülü PostgreSQL 17, projenin 18'i değil), hesaplı davet testi Chromium'da. Ekran testlerinin tamamı bu işte yeniden koşulmadı, ürün kodu değişmedi. `db:altin` canlıda denenmedi, `shots --sahte` yanıtının ekrana yansıdığı görülmedi. Yeni oturumun ilk bağlamı 25,9K'dan 11,6K token'a indi
+- Son iş · Sekiz özel tahta sadeleşti, commit edilmedi: haneler düz renk ve ton üstüne ton süs, çerçeve ve zemin seyrek, oynama oku soluk, dükkân resimleri yeni. README görselleri (`pnpm marka:vitrin`) eski tahtaları gösterir
+- Doğrulandı · 30 Aralık 2026: lint, tip, 471 birim testi, masa ve dükkân ekran testleri (36). Tahta işinden önce 231 veritabanı testi (gömülü PostgreSQL 17, projenin 18'i değil). `db:altin` canlıda denenmedi, `shots --sahte` yanıtının ekrana yansıdığı görülmedi
 - Önceki kanıt · Günlük sandıkla 289 ekran testi (6 atlandı), üretim derlemesi temiz. Hesaplı tarayıcı testleri: 70 geçti, 3 atlandı, 4 kaldı. Üç takım aynı anda koşuyordu, tek başına tekrarda dördü de geçti
 - Başarısız · `repo:check` ve `test:repo`, çünkü `.claude/settings.json` içinde `.env` okuma yasakları yok. `pnpm check` ve CI bu yüzden geçmez
 - Çalıştırılamadı · Docker motoru 500 döndürüyor: 2 yedek testi (`tests/db/yedek.db.ts`), PostgreSQL 18 koşusu, `pnpm tanitim`. README kayıtları bu yüzden eski üst çubuğu gösterir
