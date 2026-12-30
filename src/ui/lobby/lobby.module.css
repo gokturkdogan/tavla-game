@@ -21,6 +21,11 @@
   justify-content: center;
 }
 
+/* 320 px'te üç bağlantı iki satıra sığar. */
+.links button {
+  padding-inline: var(--space-3);
+}
+
 .timer {
   color: var(--color-text);
   font-variant-numeric: tabular-nums;

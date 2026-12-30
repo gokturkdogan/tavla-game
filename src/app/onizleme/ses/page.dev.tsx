@@ -2,7 +2,7 @@
 
 import { sound, type Effect } from '@/audio/sound'
 import { Button } from '@/ui/button'
-import { SoundMenu } from '@/ui/sound-menu'
+import { SettingsMenu } from '@/ui/settings/settings-menu'
 import { useSoundReady } from '@/ui/use-sound'
 import styles from './page.module.css'
 
@@ -18,7 +18,7 @@ export default function SoundPreview() {
     <main className={styles.page}>
       <header>
         <h1>Sesler</h1>
-        <SoundMenu />
+        <SettingsMenu />
       </header>
       {Object.entries(effects).map(([name, label]) => (
         <Button key={name} tone="ikincil" onClick={() => sound().play(name as Effect)}>{label}</Button>

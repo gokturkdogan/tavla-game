@@ -54,7 +54,7 @@ beforeEach(async () => {
   heard = []
   services = {
     database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret),
-    mailer: null, provider: null, notify: change => { heard.push(change) }, baseUrl,
+    mailer: null, provider: null, notify: change => { heard.push(change) }, push: null, later: () => {}, baseUrl,
   };
   [ali, vera] = [await signUp(), await signUp()]
   id = await transact(db.app, tx => createMatch(tx, { A: ali.userId, B: vera.userId }))

@@ -20,6 +20,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 - Node 26 LTS ve pnpm 10. Node sürümü `pnpm-workspace.yaml`, pnpm sürümü `package.json` içinde sabit. Vercel ikisini de destekler.
 - TypeScript 6.0 ve ESLint 9. Next lint eklentileri TypeScript 7 ve ESLint 10'u henüz tam desteklemiyor. Destek gelince yükselt.
+- Maç dışındaki her ekranın üst çubuğunda tek ayar düğmesi vardır. Panelinde zemini bayrak olan dil düğmeleri, ses ayarları ve lobide, Profilim'de ayrıca ad, avatar ve çıkış durur. Kaydedince panel kapanır, oyuncu bulunduğu ekranda kalır. Bayraklar satır içi SVG'dir, telefon emojisine bağlı değildir. Maçta ses maç menüsündedir.
 - Dil URL'de değil, `sedef-dil` çerezinde. Seçim yoksa tarayıcı dili, o da yoksa TR. Dil değişince sayfa yenilenmez. Çerez yalnız açık seçimde yazılır, girişten sonra da profil dilinden önce gelir ve profile yazılır.
 - Metinler `src/i18n/messages/` altında ekran bazlı kataloglarda. Ayrı i18n paketi yok, çoğul, sayı ve tarih `Intl` ile. Ekran yalnız kendi kataloğunu `useText` ile alır, hata metin değil anahtar olarak tutulur.
 - Maç dışı ekranlar `src/ui/screen.tsx` iskeletini kullanır. Çalışmayan eylem yayına çıkmaz, önizlemede kalır. Parmakla yakınlaştırma, uçta esneme ve çekerek yenileme her ekranda kapalıdır (`globals.css`, `gesture-guard.ts`). Büyütme tarayıcı menüsü, klavye ve sistem yazı boyuyla yapılır, `user-scalable=no` yazılmaz. Masa görseli `pnpm marka:masa` ile gerçek 3D sahneden çekilir, elle çizilmez.
@@ -125,8 +126,21 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Ekran açılırken bilinen veya 12 saniyeden eski söz balon açmaz. Kendi sözü de sunucudan dönünce görünür.
 - İfadelerin çizimi `scripts/marka/ifadeler.mjs` içindedir, `pnpm marka` üretir. Azaltılmış harekette `-sabit` eşi gösterilir, balon oynamaz.
 
+## Arkadaşlık
+
+- İki oyuncu arasında tek satır vardır (`friendships`), yönü isteği gönderendir. Karşılıklı istek kabul sayılır. Ret, geri çekme ve çıkarma satırı siler, karşı tarafa söylenmez.
+- İstek iki yoldan gider: oyuncu adını yazarak veya birlikte oynanan maçtan. Ad aramasında liste veya öneri çıkmaz, yalnız tam ad eşleşir.
+- İstemciye arkadaşlığın kimliği gider, kullanıcı kimliği ve e-posta gitmez. Listedekilerin puanı görünür, sıralamada da herkese açıktır.
+- Bildirimler lobide ve Profilim'de sağ üstteki zilden açılan paneldedir, sayı zilin içinde yazar. Ayrı tablo yoktur, liste `friendships` satırlarından çıkar: bekleyen istekler ve son 30 günde kabul edilen isteklerim, en çok 50 satır. İstek yanıtlanana kadar, kabul haberi panel açılana kadar (`seen_at`) sayılır.
+- Sağdan kayan panel `Sheet`'in `side` biçimidir, bildirimler ve ayarlar bunu kullanır. Kapanış `closeSheet` ile olur: panel önce kayar, sonra kapanır, çünkü CSS'in `allow-discrete` geçişi WebKit'te çalışmaz. `Sheet` kendi formunu taşımaz, içine profil formu girer.
+- Anlık haber içerik taşımaz, lobi ve Arkadaşlarım bölümü durumu uçtan yeniden okur. Masadaki oyuncu bölünmez, isteği lobiye dönünce görür. Oyun kapalıyken haberi telefon bildirimi ve e-posta verir.
+- İstek e-postası alıcının dilinde ve onay e-postasının şablonuyla (`src/server/mail/letter.ts`) yanıttan sonra gider. Posta giderken sorun çıkarsa istek yine durur.
+- Sınırlar günlüktür: üye başına 30 istek, aynı kişiye 3 istek ve 1 e-posta, alıcı başına 10 e-posta, toplam 200 istek e-postası. Gmail'in günlük 500 hakkı giriş kodlarıyla ortaktır.
+
 ## PWA ve telefon
 
+- Telefon bildirimi tarayıcının kendi yoludur (Web Push). Gönderici `node:crypto` ile yazıldı ve RFC 8291 örneğiyle sınanır, ek paket ve üçüncü taraf hesabı yoktur. Anahtar yoksa özellik görünmez.
+- Bildirim kaydı kullanıcıya değil oturuma bağlıdır, çıkan oyuncunun telefonu çalmaz. İzin yalnız oyuncu dokununca sorulur. Sunucu yalnız bilinen bildirim adreslerine istek atar.
 - Servis çalışanı yalnız `src/pwa/policy.ts` listesindeki genel dosyaları ve yazı tiplerini saklar. HTML, RSC, API ve oyuncu verisi hiçbir zaman saklanmaz. Hazır bir PWA paketi kullanılmaz.
 - Yeni sürüm kendiliğinden devreye girmez ve süren maçta duyurulmaz. Oyuncu maç bitince veya lobide yeniler.
 - Kurulum yalnız destekleyen tarayıcıda, lobide sessiz bir bağlantıdır. Oyuna giriş şartı değildir.

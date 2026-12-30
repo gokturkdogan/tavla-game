@@ -1,0 +1,46 @@
+.languages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.language {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  height: 6rem;
+  padding: 0 0 0.25rem;
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.flag {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Yazı bayrağın üstünde okunsun diye koyu bir etikette durur. Etiket küçüktür, bayrak tanınır kalır. */
+.name {
+  position: relative;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-pill);
+  background: rgb(4 14 15 / 0.8);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.language[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+/* Seçim yalnız renkle değil işaretle de görünür. */
+.language[aria-pressed='true'] .name::after {
+  content: ' ✓';
+  color: var(--color-accent);
+}

@@ -99,8 +99,8 @@ test('arka planda bağlam durur, dönüşte kaçan ses çalmaz', async ({ page }
 
 test('sessiz mod kalıcıdır ve aynı bilgi ekranda kalır', async ({ page }) => {
   await open(page, '/onizleme/oyun?sahne=son&zar=21')
-  await button(page, 'Ses ayarları').click()
-  const sheet = page.getByRole('dialog', { name: 'Ses ayarları' })
+  await button(page, 'Ayarlar').click()
+  const sheet = page.getByRole('dialog', { name: 'Ayarlar' })
   await sheet.getByRole('slider', { name: 'Efektler' }).press('ArrowLeft')
   await expect(sheet.getByText('%95')).toBeVisible()
   await sheet.getByRole('switch', { name: 'Sesler açık' }).uncheck()
@@ -110,7 +110,10 @@ test('sessiz mod kalıcıdır ve aynı bilgi ekranda kalır', async ({ page }) =
 
   await page.reload()
   await expect(page.locator('[data-hazir="true"] canvas')).toHaveCount(1, { timeout: 20_000 })
-  await expect(button(page, 'Ses ayarları')).toHaveAttribute('data-sessiz', 'true')
+  await button(page, 'Ayarlar').click()
+  await expect(sheet.getByRole('switch', { name: 'Sesler açık' })).not.toBeChecked()
+  await button(page, 'Kapat').click()
+  await expect(sheet).toBeHidden()
   await roll(page)
   await expect(status(page)).toContainText('2 ve 1 geldi')
   await tap(page, 2)

@@ -8,7 +8,7 @@ import { Button } from '../button'
 import { useText } from '../locale-provider'
 import { RulesSheet } from '../rules'
 import { Sheet } from '../sheet'
-import { SoundSheet } from '../sound-menu'
+import { SoundSheet } from '../sound-settings'
 import styles from './match-menu.module.css'
 
 type Props = {

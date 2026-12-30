@@ -14,10 +14,12 @@ Vercel her push'ta yayınlar: `main` dalı Production, diğer dallar Preview. Mi
 | `BETTER_AUTH_URL` | `http://localhost:3000` | Preview'ın sabit dal adresi | Sitenin tam HTTPS kökü |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | İsteğe bağlı | İkisi birlikte | İkisi birlikte |
 | `ABLY_API_KEY` | İsteğe bağlı | İsteğe bağlı, ayrı anahtar | İsteğe bağlı |
+| `VAPID_PRIVATE_KEY` | İsteğe bağlı | İsteğe bağlı, ayrı anahtar | İsteğe bağlı |
 
 - Preview'da `PREVIEW_DATABASE_URL` yoksa veya canlı veritabanını gösteriyorsa uygulama bağlantı kurmaz. Canlı veriye yanlışlıkla yazılamaz. Bu koruma Vercel'in `VERCEL_ENV` değerine dayanır, projede "Automatically expose System Environment Variables" açık kalsın.
 - `BETTER_AUTH_URL` ile tarayıcıdaki adres aynı değilse giriş ve her yazma reddedilir. Joker adres yoktur.
 - `ABLY_API_KEY` yoksa oyun sorguyla çalışır ([CANLI.md](CANLI.md)).
+- `VAPID_PRIVATE_KEY` yoksa oyun kapalıyken bildirim gitmez ve izin düğmesi görünmez. Üretme komutu [PWA.md](PWA.md) içinde.
 - Değişken değişince yeni bir yayın gerekir. Eski yayın eski değerleri taşır.
 
 ## Proje ayarları
@@ -74,6 +76,7 @@ Yalnız kendi iki hesabınla, iki cihazda dene. Oyuncu verisine dokunma.
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`, Vercel, yeni yayın | Herkes yeniden girer, açık davet kodları düşer |
 | Gmail uygulama şifresi | Google hesabında yenisini aç, Vercel, yeni yayın, eskisini sil | Arada kod gitmeyebilir |
 | `ABLY_API_KEY` | Panelde yenisini aç, Vercel, yeni yayın, eskisini sil | Oyun sorguyla sürer |
+| `VAPID_PRIVATE_KEY` | Yenisini üret, Vercel, yeni yayın | Telefon, oyuncu lobiyi veya Arkadaşlarım bölümünü bir kez açana kadar bildirim almaz |
 
 ## İzleme
 

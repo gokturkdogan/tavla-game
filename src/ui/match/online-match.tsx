@@ -8,7 +8,7 @@ import type { Health } from '@/live/feed'
 import { livePolicy } from '@/live/policy'
 import { createTurnClock } from '@/live/turn-clock'
 import { alreadyHeard, hearSays, saidCount } from '@/play/hearing'
-import { ordersOf, type MatchNews, type MatchView, type Rematch, type Say, type Serving, type Standings, type Treat } from '@/play/match-view'
+import { ordersOf, type MatchNews, type MatchView, type Rematch, type Say, type Serving, type Treat } from '@/play/match-view'
 import { latest, receive, settle, skip, startPlayback } from '@/play/playback'
 import { SAY_GAP_MS, type SayId } from '@/says'
 import type { TreatId } from '@/shop'
@@ -19,8 +19,8 @@ import { endSession, justSignedIn } from '../session-notes'
 import { Spoken } from '../spoken'
 import { useFeed } from '../use-feed'
 import { MatchMenu } from './match-menu'
+import { matchProfiles } from './match-profiles'
 import { MatchTable } from './match-table'
-import type { StandingsAnswer } from './player-sheet'
 import { TalkMenu } from './talk-menu'
 import { TreatMenu } from './treat-menu'
 import { useCommand } from './use-command'
@@ -193,12 +193,6 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
     return failure.seconds ?? 0
   }
 
-  async function loadStandings(): Promise<StandingsAnswer> {
-    const { data, failure } = await call<{ standings: Standings }>('GET', `${path}/players`, undefined, TIMEOUT_MS)
-    if (signedOut(failure)) leaveForLogin()
-    return data.standings ? { standings: data.standings, failure: null } : { standings: null, failure: failure ?? { key: 'beklenmeyen' } }
-  }
-
   const turn: Color | null = !over && 'player' in known.state ? known.state.player : null
   const weak = slow || (health === 'weak' && turn !== known.seat)
   const problem = health === 'lost' ? t('baglantiKoptu') : weak ? t('baglantiZayif') : refused?.revision === known.revision ? failureText(refused.failure) : null
@@ -212,7 +206,7 @@ export function OnlineMatch({ initial, initialRematch, initialGold, live }: { in
       route={match.path}
       base={match.base}
       scores={match.scores}
-      loadStandings={loadStandings}
+      profiles={matchProfiles(match.id, leaveForLogin)}
       gains={match.gains}
       treats={treats}
       heard={heard}

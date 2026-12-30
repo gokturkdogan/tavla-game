@@ -9,7 +9,7 @@ import { account, profiles, rateLimit, session, user, verification } from '@/ser
 import { createDigest } from '@/server/digest'
 import { silent } from '@/server/live/notify'
 import { serve } from '@/server/http'
-import type { Mail } from '@/server/mail/login-code'
+import type { Mail } from '@/server/mail/letter'
 import { testDatabase } from './ortam'
 
 const db = testDatabase()
@@ -29,7 +29,7 @@ beforeEach(async () => {
     auth: createAuth({ database: db.app, secret, baseUrl }),
     limiter: createLimiter(db.app, secret), digest: createDigest(secret),
     provider: null, notify: silent, mailer: async mail => { if (mailFails) throw new Error('kapalı'); outbox.push(mail) },
-    baseUrl,
+    push: null, later: () => {}, baseUrl,
   }
   await db.app.delete(rateLimit)
 })

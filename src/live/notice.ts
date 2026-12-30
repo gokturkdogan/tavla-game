@@ -5,9 +5,9 @@
 export type Notice =
   | { readonly type: 'match'; readonly id: string; readonly revision: number }
   | { readonly type: 'rematch' | 'treat' | 'say'; readonly id: string }
-  | { readonly type: 'place' }
+  | { readonly type: 'place' | 'friend' }
 
-/** Ekranın dinlediği tek konu: oyuncunun yeri veya katıldığı maç. */
+/** Ekranın dinlediği tek konu: oyuncunun kendisi (yeri ve arkadaşlık istekleri) veya katıldığı maç. */
 export type Topic = { readonly type: 'place' } | { readonly type: 'match'; readonly id: string }
 
 /** Dışarıdan gelen mesajı okur, tanımadığını atar. */
@@ -22,7 +22,7 @@ export function parseNotice(value: unknown): Notice | null {
   }
   if (typeof data !== 'object' || data === null) return null
   const { type, id, revision } = data as Record<string, unknown>
-  if (type === 'place') return { type }
+  if (type === 'place' || type === 'friend') return { type }
   if (typeof id !== 'string') return null
   if (type === 'rematch' || type === 'treat' || type === 'say') return { type, id }
   return type === 'match' && typeof revision === 'number' && Number.isSafeInteger(revision) ? { type, id, revision } : null

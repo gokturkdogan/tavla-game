@@ -12,7 +12,7 @@ import { matches, matchPlayers, playerSlots, queueEntries, rematchVotes, rooms }
 import { createDigest } from '@/server/digest'
 import { silent } from '@/server/live/notify'
 import { serve } from '@/server/http'
-import { deletePlace, getPlace, postJoin, postQueue, postRoom } from '@/server/lobby/api'
+import { deletePlace, getLobby, postJoin, postQueue, postRoom } from '@/server/lobby/api'
 import { readPlace } from '@/server/lobby/place'
 import { joinQueue, leaveWait, refreshQueue } from '@/server/lobby/queue'
 import { readRematch, voteRematch } from '@/server/lobby/rematch'
@@ -291,7 +291,7 @@ describe('rövanş', () => {
 
 describe('istek denetimi', () => {
   const baseUrl = 'https://sedef.example'
-  const services = (): Services => ({ database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest, mailer: null, provider: null, notify: silent, baseUrl })
+  const services = (): Services => ({ database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest, mailer: null, provider: null, notify: silent, push: null, later: () => {}, baseUrl })
   async function session(profile = true) {
     const email = `lobi${++count}@example.test`
     const { auth } = services()
@@ -312,7 +312,7 @@ describe('istek denetimi', () => {
       expect(await call(handler, unfinished.cookie, { code: 'AAAAAAAA' })).toEqual({ status: 403, body: { hata: 'profilEksik' } })
       expect((await call(handler, ready.cookie, { code: 'AAAAAAAA' }, { origin: 'https://kotu.test' })).status).toBe(403)
     }
-    expect(await call(getPlace, ready.cookie)).toEqual({ status: 200, body: { place: { kind: 'idle' } } })
+    expect(await call(getLobby, ready.cookie)).toEqual({ status: 200, body: { place: { kind: 'idle' }, alerts: [] } })
   })
 
   test('kod iki klavyeyle de yazılır, yanlış denemeler sınırlanır', async () => {

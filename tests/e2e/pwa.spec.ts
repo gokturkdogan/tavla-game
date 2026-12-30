@@ -161,6 +161,67 @@ test.describe('servis çalışanı', () => {
   })
 })
 
+test.describe('telefon bildirimi', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Çalışana ileti yalnız CDP ile verilir')
+  test.use({ locale: 'tr-TR' })
+
+  test('gelen ileti bildirim olarak çıkar, içeriği okunamasa da başlıkla gösterilir', async ({ page, context }) => {
+    const cdp = await context.newCDPSession(page)
+    const registered = new Promise<string>(resolve => cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+      if (registrations[0]) resolve(registrations[0].registrationId)
+    }))
+    await cdp.send('ServiceWorker.enable')
+    await page.goto('/')
+    await workerReady(page)
+    const [registrationId, origin, worker] = [await registered, new URL(page.url()).origin, context.serviceWorkers()[0]!]
+    // Penceresiz tarayıcı bildirim iznini hep reddeder. Bildirim gösterilmek yerine yazılır.
+    await worker.evaluate(() => {
+      const scope = self as unknown as { registration: { showNotification: unknown }; shown: unknown[] }
+      scope.shown = []
+      scope.registration.showNotification = async (title: string, options: object) => { scope.shown.push({ title, ...options }) }
+    })
+    const deliver = async (data: string) => {
+      await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data })
+      const take = () => worker.evaluate(() => (self as unknown as { shown: unknown[] }).shown.splice(0))
+      let shown: unknown[] = []
+      await expect.poll(async () => (shown = await take()).length).toBe(1)
+      return shown[0]
+    }
+    const images = { icon: '/icons/icon-192.png', badge: '/icons/rozet-96.png' }
+    expect(await deliver(JSON.stringify({ text: 'Вера sana arkadaşlık isteği gönderdi.', path: '/profil?bolum=arkadaslar', locale: 'tr' })))
+      .toEqual({ title: 'Tavla', body: 'Вера sana arkadaşlık isteği gönderdi.', lang: 'tr', silent: true, data: { path: '/profil?bolum=arkadaslar' }, ...images })
+    expect(await deliver('bozuk')).toMatchObject({ title: 'Tavla', body: '', ...images })
+    for (const image of Object.values(images)) expect((await page.request.get(image)).headers()['content-type']).toBe('image/png')
+    // Bildirim önbelleğe hiçbir şey koymaz.
+    await expectOnlyPublicFiles(page)
+  })
+
+  test('dokununca açık oyun öne gelip bölüme geçer, süren maç bölünmez, kapalı oyun açılır', async ({ page, context }) => {
+    await page.goto('/')
+    await workerReady(page)
+    const worker = context.serviceWorkers()[0]!
+    const tap = (open: string | null, path: string) => worker.evaluate(async ([open, path]) => {
+      const scope = self as unknown as { clients: Record<string, unknown>; registration: ServiceWorkerRegistration; dispatchEvent: (event: Event) => void }
+      const steps: string[] = []
+      const local = (address: unknown) => String(address).replace(location.origin, '')
+      scope.clients.matchAll = async () => (open === null ? [] : [{
+        url: location.origin + open, visibilityState: 'hidden',
+        focus: async () => { steps.push('öne') }, navigate: async (address: unknown) => { steps.push(local(address)) },
+      }])
+      scope.clients.openWindow = async (address: unknown) => { steps.push('aç ' + local(address)) }
+      const Click = (globalThis as unknown as { ExtendableEvent: new (type: string) => Event }).ExtendableEvent
+      scope.dispatchEvent(Object.assign(new Click('notificationclick'), { notification: { data: { path }, close: () => { steps.push('kapat') } } }))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return steps
+    }, [open, path] as const)
+    const path = '/profil?bolum=arkadaslar'
+    expect(await tap('/', path)).toEqual(['kapat', 'öne', path])
+    expect(await tap('/mac/abc', path)).toEqual(['kapat', 'öne'])
+    expect(await tap(null, path)).toEqual(['kapat', 'aç ' + path])
+    expect(await tap(null, 'https://kotu.test/')).toEqual(['kapat'])
+  })
+})
+
 test('klavye ekranın yarısını kaplasa da giriş alanı ve düğmesi erişilir kalır', async ({ page }) => {
   await page.goto('/')
   await page.locator('input[type=email]').focus()

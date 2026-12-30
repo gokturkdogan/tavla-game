@@ -1,5 +1,7 @@
 import { locales } from '@/i18n/locale'
-import { loginCodeMail, logoCid, type Mail } from '@/server/mail/login-code'
+import { friendRequestMail } from '@/server/mail/friend-request'
+import { logoCid, type Mail } from '@/server/mail/letter'
+import { loginCodeMail } from '@/server/mail/login-code'
 import { capturedMail } from '@/server/mail/mailer'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +15,7 @@ function Letter({ mail }: { mail: Mail }) {
   )
 }
 
-/** Yalnız geliştirmede açılan posta kutusu. Gmail ayarı yokken gönderilen kodlar burada görünür, altında iki dilin örneği durur. */
+/** Yalnız geliştirmede açılan posta kutusu. Gmail ayarı yokken gönderilen e-postalar burada görünür, altında iki dilin örnekleri durur. */
 export default function MailboxPreview() {
   const mails = capturedMail()
   return (
@@ -28,6 +30,7 @@ export default function MailboxPreview() {
       ))}
       <h1>Örnekler</h1>
       {locales.map(locale => <article key={locale} data-ornek={locale}><Letter mail={loginCodeMail('ornek@example.test', '482913', locale)} /></article>)}
+      {locales.map(locale => <article key={locale} data-ornek={`istek-${locale}`}><Letter mail={friendRequestMail('ornek@example.test', 'Şakir Usta', locale)} /></article>)}
     </main>
   )
 }

@@ -1,9 +1,11 @@
 import 'server-only'
+import type { Profiles } from '@/friends'
 import { MAX_FRAMES } from '@/play/playback'
-import type { MatchNews, Standings } from '@/play/match-view'
+import type { MatchNews } from '@/play/match-view'
 import { requirePlayer, requireUser } from '@/server/account/api'
 import type { Limit } from '@/server/account/limits'
 import type { Services } from '@/server/account/services'
+import { readBond, readRival } from '@/server/friends/store'
 import { readJson, reply, RequestError, requireSameOrigin } from '@/server/http'
 import { readRematch, voteRematch } from '@/server/lobby/rematch'
 import { parseCommand, UUID } from './command'
@@ -53,12 +55,14 @@ export async function getHistory(services: Services, request: Request): Promise<
   return reply(await readHistory(services.database, userId, after))
 }
 
-/** `GET /api/matches/{id}/players`. İki oyuncunun karnesi, yalnız maçın katılımcısına. */
+/** `GET /api/matches/{id}/players`. İki oyuncunun karnesi ve arkadaşlıkları, yalnız maçın katılımcısına. Biten maçta da açılır. */
 export async function getPlayers(services: Services, request: Request, matchId: string): Promise<Response> {
   const userId = await requireUser(services, request.headers)
-  const standings = UUID.test(matchId) ? await readStandings(services.database, matchId, userId) : null
-  if (!standings) throw notFound()
-  return reply({ standings } satisfies { standings: Standings })
+  const { database } = services
+  const rivalId = UUID.test(matchId) ? await readRival(database, matchId, userId) : null
+  if (!rivalId) throw notFound()
+  const [standings, bond] = await Promise.all([readStandings(database, matchId, userId), readBond(database, userId, rivalId)])
+  return reply({ standings: standings!, bond } satisfies Profiles)
 }
 
 /** `POST /api/matches/{id}/rematch`. İstek ekranda beklerken yenilenir, `accept: false` geri çeker. Bekleyen ekran başka sorgu yapmaz, son sözler de bununla gelir. */

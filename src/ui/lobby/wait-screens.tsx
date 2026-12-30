@@ -8,7 +8,6 @@ import type { Failure } from '../api'
 import { Button } from '../button'
 import { useText } from '../locale-provider'
 import { Screen } from '../screen'
-import { SoundMenu } from '../sound-menu'
 import { useSoundReady } from '../use-sound'
 import styles from './lobby.module.css'
 import { copyText } from './copy-text'
@@ -18,7 +17,7 @@ import { useRunning } from './use-running'
 /** Maç kuruldu, masa sayfası yükleniyor. */
 export function OpeningScreen() {
   const t = useText(lobi)
-  return <Screen title={t('bulundu')} text={<span role="status">{t('aciliyor')}</span>} profile={<SoundMenu />} />
+  return <Screen title={t('bulundu')} text={<span role="status">{t('aciliyor')}</span>} />
 }
 
 type Waiting = { failure?: Failure | null; busy?: boolean; onCancel: () => void }
@@ -28,7 +27,7 @@ export function QueueScreen({ waitedMs, failure = null, busy = false, onCancel }
   const elapsed = useRunning(waitedMs, 1)
   useSoundReady()
   return (
-    <Screen title={t('araniyor')} text={<StatusText failure={failure}>{t('aramaMetin')}</StatusText>} profile={<SoundMenu />}>
+    <Screen title={t('araniyor')} text={<StatusText failure={failure}>{t('aramaMetin')}</StatusText>}>
       <p role="timer" className={styles.timer}>{t('gecenSure', { sure: elapsed })}</p>
       <Button tone="ikincil" disabled={busy} onClick={onCancel}>{t('vazgec')}</Button>
     </Screen>
@@ -71,7 +70,6 @@ export function RoomScreen({ code, remainingMs, failure = null, busy = false, on
         <span role="status">{note && t(note)}</span>
         {!note && (code ? t('odaMetin', { sure: remaining }) : t('kodYok'))}
       </StatusText>}
-      profile={<SoundMenu />}
     >
       {code ? (
         <>

@@ -136,11 +136,13 @@ export async function saveProfile(services: Services, request: Request): Promise
 }
 
 /** Yalnız oturum. Maç sorgusu bununla yetinir, koltuğu olan üyenin profili de vardır. */
-export async function requireUser({ auth }: Services, headers: Headers): Promise<string> {
+export async function requireSession({ auth }: Services, headers: Headers): Promise<{ readonly id: string; readonly userId: string }> {
   const session = await auth.api.getSession({ headers })
   if (!session) throw new RequestError(401, 'oturumYok')
-  return session.user.id
+  return { id: session.session.id, userId: session.user.id }
 }
+
+export const requireUser = async (services: Services, headers: Headers): Promise<string> => (await requireSession(services, headers)).userId
 
 /** Eşleşme, oda ve maç rotalarının girişi. Profili bitmemiş üye buradan geçemez. */
 export async function requirePlayer(services: Services, headers: Headers): Promise<{ readonly userId: string; readonly profile: Profile }> {

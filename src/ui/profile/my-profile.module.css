@@ -1,8 +1,0 @@
-.settings {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.settings > p {
-  color: var(--color-text-muted);
-}

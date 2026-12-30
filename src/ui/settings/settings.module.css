@@ -1,0 +1,28 @@
+.gear {
+  width: 1.625rem;
+  height: 1.625rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.settings,
+.settings section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.settings section + section {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-surface);
+}
+
+.settings h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.settings p {
+  color: var(--color-text-muted);
+}

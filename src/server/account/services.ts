@@ -6,6 +6,7 @@ import { readAccountEnv } from '@/server/env'
 import { createAbly, type Provider } from '@/server/live/ably'
 import { createNotify, type Notify } from '@/server/live/notify'
 import { createMailer, type Mailer } from '@/server/mail/mailer'
+import { createPush, type PushSender } from '@/server/push/sender'
 import { createAuth, type Auth } from './auth'
 import { createLimiter, type Limiter } from './limits'
 
@@ -18,6 +19,10 @@ export type Services = {
   /** `ABLY_API_KEY` yoksa null. Oyun o zaman yalnız sürüm sorgusuyla eşitlenir. */
   readonly provider: Provider | null
   readonly notify: Notify
+  /** `VAPID_PRIVATE_KEY` yoksa null. Oyun kapalıyken telefona bildirim gitmez. */
+  readonly push: PushSender | null
+  /** Yanıtı bekletmeyen iş. Hatasını kendi yakalar, yanıt gittikten sonra da sürer. */
+  readonly later: (work: Promise<void>) => void
   readonly baseUrl: string
 }
 
@@ -30,6 +35,7 @@ export function getServices(): Services {
     const database = getDatabase()
     const digest = createDigest(env.secret)
     const provider = createAbly(process.env.ABLY_API_KEY)
+    const later = (work: Promise<void>) => after(work)
     services = {
       database,
       auth: createAuth({ database, secret: env.secret, baseUrl: env.baseUrl }),
@@ -37,7 +43,9 @@ export function getServices(): Services {
       digest,
       mailer: createMailer(env),
       provider,
-      notify: createNotify(provider, digest, work => after(work)),
+      notify: createNotify(provider, digest, later),
+      push: createPush(process.env.VAPID_PRIVATE_KEY, env.baseUrl),
+      later,
       baseUrl: env.baseUrl,
     }
   }

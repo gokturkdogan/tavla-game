@@ -42,7 +42,7 @@ export async function readHistory(database: Database, userId: string, after: str
     won: totals!.won,
     // Biten maçın sonuç sütunları veritabanı kısıtıyla doludur.
     matches: page.map(({ id, finishedAt, winner, seat, kind, points, reason, revision, earnedPoints, earnedGold, rival }) => ({
-      id, finishedAt: finishedAt!.toISOString(), won: winner === seat, kind: kind!, points: points!, reason: reason!, rival,
+      id, finishedAt: finishedAt!.toISOString(), seat, won: winner === seat, kind: kind!, points: points!, reason: reason!, rival,
       earned: earnedPoints === null || revision <= MIN_EVENTS ? null : { points: earnedPoints, gold: earnedGold ?? 0 },
     })),
     next: rows.length > HISTORY_PAGE ? page.at(-1)!.id : null,
@@ -63,13 +63,13 @@ export async function readStandings(database: Database, matchId: string, userId:
     .where(and(eq(past.userId, matchPlayers.userId), eq(past.matchStatus, 'finished'))).as('karne')
   // Sıra, sıralama listesindeki gibi hesaplanır: eşit puan aynı sırayı paylaşır, puanı olmayanın sırası yoktur.
   const rank = sql<number | null>`case when ${wallets.points} > 0 then (select count(*)::int + 1 from ${wallets} onde where onde.points > ${wallets.points}) end`
-  const rows = await database.select({ userId: matchPlayers.userId, seat: matchPlayers.seat, rank, played: record.played, won: record.won, recent: record.recent })
+  const rows = await database.select({ userId: matchPlayers.userId, seat: matchPlayers.seat, points: sql<number>`coalesce(${wallets.points}, 0)`, rank, played: record.played, won: record.won, recent: record.recent })
     .from(matchPlayers).leftJoin(wallets, eq(wallets.userId, matchPlayers.userId)).innerJoinLateral(record, sql`true`)
     .where(eq(matchPlayers.matchId, matchId))
   if (!rows.some(row => row.userId === userId)) return null
   const of = (color: Color): Standing => {
-    const { rank, played, won, recent } = rows.find(({ seat }) => seat === color)!
-    return { rank, played, won, recent }
+    const { points, rank, played, won, recent } = rows.find(({ seat }) => seat === color)!
+    return { points, rank, played, won, recent }
   }
   return { A: of('A'), B: of('B') }
 }

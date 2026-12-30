@@ -58,6 +58,7 @@ Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kö
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | 09'da güvenli oturum sırrı ve uygulama adresi |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | 09'da kodları gönderen Gmail hesabı ve uygulama şifresi |
 | `ABLY_API_KEY` | 12'de isteğe bağlı bildirim sağlayıcısı. Boşsa HTTP ile sürüm sorgulanır. Kurulum `docs/CANLI.md` |
+| `VAPID_PRIVATE_KEY` | İsteğe bağlı telefon bildirimi. Boşsa kapalıdır. Kurulum `docs/PWA.md` |
 
 DB alanlarına yalnız bağlantı URI'si girilir. `psql` komutunu ve etrafındaki kabuk tırnaklarını ekleme. Bu paketi açmak veya repo testlerini çalıştırmak dış servise bağlanmaz.
 

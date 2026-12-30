@@ -146,9 +146,11 @@ test.describe('dükkân', () => {
         }
         await page.goto('/onizleme/profil')
         await expect(tabs).toHaveAttribute('data-sabit', 'false')
-        for (const name of ['Sıralama', 'Maçlar', 'Ayarlar', 'Dükkân']) {
+        for (const name of ['Arkadaşlarım', 'Sıralama', 'Maçlar', 'Dükkân']) {
           await toEnd(page)
           await expect(tabs, name).toHaveAttribute('data-sabit', 'true')
+          // Oyuncu da görünmeyen sekme için önce satırı kaydırır. Playwright'a kalırsa bütün sayfa da kayabilir.
+          await page.getByRole('tab', { name }).evaluate(tab => tab.parentElement!.scrollTo({ left: (tab as HTMLElement).offsetLeft - 16, behavior: 'instant' }))
           await page.getByRole('tab', { name }).click()
           await expectOpen(name)
         }
@@ -159,8 +161,8 @@ test.describe('dükkân', () => {
         await page.getByRole('tab', { name: 'Dükkân' }).focus()
         expect(await page.evaluate(() => scrollY)).toBe(before)
         await page.keyboard.press('ArrowRight')
-        await expect(page.getByRole('tab', { name: 'Sıralama' })).toBeFocused()
-        await expectOpen('Sıralama')
+        await expect(page.getByRole('tab', { name: 'Arkadaşlarım' })).toBeFocused()
+        await expectOpen('Arkadaşlarım')
         await toStart(page)
         await expect(tabs).toHaveAttribute('data-sabit', 'false')
       })
@@ -179,7 +181,7 @@ test.describe('dükkân', () => {
     await page.goto('/onizleme/profil')
     // Bölümler ok tuşuyla da gezilir.
     await page.getByRole('tab', { name: 'Dükkân' }).focus()
-    await page.keyboard.press('ArrowRight')
+    for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowRight')
     await expect(page.getByRole('tab', { name: 'Sıralama' })).toBeFocused()
     const rows = page.getByRole('tabpanel').getByRole('listitem')
     await expect(rows).toHaveCount(6)

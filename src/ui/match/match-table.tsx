@@ -28,9 +28,10 @@ import { Clock } from './clock'
 import { contactSound, cueOf } from './cues'
 import { DiceTray } from './dice-tray'
 import { MatchIntro, type Players } from './match-intro'
+import type { ProfileSource } from './match-profiles'
 import styles from './match-table.module.css'
 import { MoveOptions } from './move-options'
-import { PlayerSheet, type StandingsAnswer } from './player-sheet'
+import { PlayerSheet } from './player-sheet'
 import { SayBubble } from './say-bubble'
 import { placeOf, spotOf } from './spots'
 import { TableNews, type News } from './table-news'
@@ -50,7 +51,7 @@ type Props = {
   /** Oyuncuların bu maçta kazandıkları. */
   scores?: Scores
   /** Oyuncuların karnesini okur. Verilirse avatarlar profil kutusunu açar. */
-  loadStandings?: () => Promise<StandingsAnswer>
+  profiles?: ProfileSource
   /** Bu sürümün kazandırdıkları. Hareket bitince masada bir kez gösterilir. */
   gains?: readonly Gain[]
   /** Masadaki ikramlar. Yeni gelen yukarıdan iner. */
@@ -160,7 +161,7 @@ const endText = { resign: ['teslimOldun', 'rakipTeslim'], timeout: ['surenDoldu'
 const winText = { normal: 'kazancNormal', mars: 'kazancMars', katmerli: 'kazancKatmerli' } as const
 
 /** Oynanan maç ekranı: masa, zarlar, taslak hamle ve onay. Zar, pas ve sonuç yalnız dışarıdan gelir. */
-export function MatchTable({ id, players, announce = false, state, route, revision, base, scores, loadStandings, gains, treats, heard, talk, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
+export function MatchTable({ id, players, announce = false, state, route, revision, base, scores, profiles, gains, treats, heard, talk, roll, notice, viewer, seats, waiting, ending = null, sending = false, locked = false, clock = null, still = false, problem = null, onRoll, onSubmit, onRestart, onSettled, after, menu, onScene }: Props) {
   const t = useText(mac)
   const reward = useText(odul)
   const scene = useRef<TableScene | null>(null)
@@ -293,7 +294,7 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
     return [...(points > 0 ? [reward('puan', { sayi: points })] : []), ...(gold > 0 ? [reward('altin', { sayi: gold })] : [])]
   }
   const points = base && tally.scores && totalPoints(base, tally.scores, tally.revision ?? 0, over)
-  const openProfiles = loadStandings && (() => setProfiled(true))
+  const openProfiles = profiles && (() => setProfiled(true))
   const status = () => {
     if (rolling && !problem) return t('zarlarHavada')
     if (result) {
@@ -389,8 +390,8 @@ export function MatchTable({ id, players, announce = false, state, route, revisi
           </>
         )}
       </section>
-      {profiled && players && points && loadStandings && (
-        <PlayerSheet players={players} viewer={viewer} points={points} load={loadStandings} onClose={() => setProfiled(false)} />
+      {profiled && players && points && profiles && (
+        <PlayerSheet players={players} viewer={viewer} points={points} source={profiles} onClose={() => setProfiled(false)} />
       )}
       {over && <UpdateNotice floating />}
     </main>

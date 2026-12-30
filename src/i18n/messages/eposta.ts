@@ -1,7 +1,7 @@
 import { brand } from '@/brand'
 import { defineCatalog } from '../catalog'
 
-/** Onay kodu e-postası. Bağlantı taşımaz, tek görseli gömülü logodur. */
+/** E-posta metinleri. Hiçbiri bağlantı taşımaz, tek görsel gömülü logodur. */
 export const eposta = defineCatalog(
   {
     konu: `{kod} · ${brand.name} onay kodun`,
@@ -9,6 +9,11 @@ export const eposta = defineCatalog(
     yonerge: 'Bu kodu Tavla ekranındaki kutuya yaz, sonra masaya otur.',
     sure: { one: 'Kod {sayi} dakika geçerli ve bir kez kullanılır.', other: 'Kod {sayi} dakika geçerli ve bir kez kullanılır.' },
     uyari: 'Bu kodu sen istemediysen e-postayı yok say. Kodu kimseyle paylaşma.',
+    istekKonu: '{ad} sana arkadaşlık isteği gönderdi',
+    istekBaslik: 'Yeni arkadaşlık isteği',
+    istekGiris: 'Bu oyuncu seninle arkadaş olmak istiyor:',
+    istekYol: 'Yanıtlamak için Tavla’yı aç, profilindeki Arkadaşlarım sekmesine gir.',
+    istekUyari: 'Tanımıyorsan isteği silebilirsin. E-posta adresin kimseye gösterilmez.',
   },
   {
     konu: `{kod} — код подтверждения ${brand.name}`,
@@ -21,5 +26,10 @@ export const eposta = defineCatalog(
       other: 'Код действует {sayi} минуты и подходит только один раз.',
     },
     uyari: 'Если вы не запрашивали код, просто удалите это письмо. Никому не сообщайте код.',
+    istekKonu: 'Заявка в друзья от {ad}',
+    istekBaslik: 'Новая заявка в друзья',
+    istekGiris: 'Этот игрок хочет добавить вас в друзья:',
+    istekYol: 'Чтобы ответить, откройте игру и зайдите в раздел «Друзья» в профиле.',
+    istekUyari: 'Если вы не знакомы, заявку можно удалить. Ваш адрес почты никому не виден.',
   },
 )

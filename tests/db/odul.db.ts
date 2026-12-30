@@ -54,7 +54,7 @@ beforeEach(async () => {
   heard = []
   services = {
     database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret),
-    mailer: null, provider: null, notify: change => { heard.push(change) }, baseUrl,
+    mailer: null, provider: null, notify: change => { heard.push(change) }, push: null, later: () => {}, baseUrl,
   };
   [ali, vera] = [await signUp(), await signUp()]
   id = await transact(db.app, tx => createMatch(tx, { A: ali.userId, B: vera.userId }))
@@ -315,7 +315,7 @@ test('karne iki katılımcıya aynı gelir, son beş maçı yeniden eskiye taş�
   const read = (person: Person, match = id) => person.call(getPlayers, undefined, { id: match })
   await db.app.update(wallets).set({ points: 0 })
   await vera.give(250, 80)
-  expect((await read(ali)).body).toEqual({ standings: { A: { rank: null, played: 0, won: 0, recent: [] }, B: { rank: 1, played: 0, won: 0, recent: [] } } })
+  expect((await read(ali)).body).toEqual({ standings: { A: { rank: null, points: 0, played: 0, won: 0, recent: [] }, B: { rank: 1, points: 80, played: 0, won: 0, recent: [] } }, bond: 'none' })
 
   // Altı kısa maç biter, kazananı sırayla yazılır. En eskisi son beşin dışında kalır.
   const losers: Color[] = ['A', 'B', 'B', 'A', 'B', 'B']
@@ -330,8 +330,8 @@ test('karne iki katılımcıya aynı gelir, son beş maçı yeniden eskiye taş�
   const { body } = await read(ali)
   // Süren maç sayılmaz.
   expect(body.standings).toEqual({
-    A: { rank: null, played: 6, won: 4, recent: won.toReversed().slice(0, 5) },
-    B: { rank: 1, played: 6, won: 2, recent: won.map(value => !value).toReversed().slice(0, 5) },
+    A: { rank: null, points: 0, played: 6, won: 4, recent: won.toReversed().slice(0, 5) },
+    B: { rank: 1, points: 80, played: 6, won: 2, recent: won.map(value => !value).toReversed().slice(0, 5) },
   })
   expect((await read(vera)).body).toEqual(body)
 

@@ -47,9 +47,8 @@ async function expectNoClipping(page: Page, size: { width: number; height: numbe
 }
 
 export const missingImages = (page: Page) => page.evaluate(async () => {
-  const images = [...document.images]
-  // Ekranın altındaki tembel görsel kaydırmadan inmez, burada hemen istenir.
-  for (const image of images) image.loading = 'eager'
+  // Ekranın altındaki tembel görsel kaydırmadan inmez, eşi hemen istenir. Sayfanın kendi görseline dokunmak React'in ilk karşılaştırmasını bozardı.
+  const images = [...document.images].map(({ src, currentSrc }) => Object.assign(new Image(), { src: currentSrc || src }))
   await Promise.all(images.map(image => image.decode().catch(() => {})))
   return images.filter(image => image.naturalWidth === 0).map(image => image.src)
 })
@@ -67,4 +66,16 @@ export async function watchPolicy(page: Page): Promise<string[]> {
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', event =>
     (window as unknown as { kuralBildir: (text: string) => void }).kuralBildir(`${event.violatedDirective} · ${event.blockedURI} · ${event.sourceFile}`)))
   return blocked
+}
+
+/** Üst çubuktaki tek ayar düğmesi ve açtığı panel: dil, ses, üyede profil. */
+export const settingsButton = (page: Page) => page.getByRole('button', { name: /^(Ayarlar|Настройки)$/ })
+export const settingsPanel = (page: Page) => page.getByRole('dialog', { name: /^(Ayarlar|Настройки)$/ })
+
+export async function chooseLanguage(page: Page, name: 'Türkçe' | 'Русский') {
+  const panel = settingsPanel(page)
+  await settingsButton(page).click()
+  await panel.getByRole('button', { name }).click()
+  await panel.getByRole('button', { name: /^(Kapat|Закрыть)$/ }).click()
+  await expect(panel).toBeHidden()
 }

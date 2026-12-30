@@ -3,17 +3,26 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ortak } from '@/i18n/messages/ortak'
 import { Emblem } from './emblem'
-import { LanguageSwitch } from './language-switch'
 import { useText } from './locale-provider'
 import { Picture } from './picture'
 import { UpdateNotice } from './pwa/update-notice'
 import styles from './screen.module.css'
+import { SettingsMenu, type Account } from './settings/settings-menu'
 import { leaveTable } from './table-handoff'
 
-type Props = { title: string; text?: ReactNode; back?: ReactNode; profile?: ReactNode; picture?: boolean; children?: ReactNode }
+type Props = {
+  title: string
+  text?: ReactNode
+  back?: ReactNode
+  profile?: ReactNode
+  /** Verilirse ad, avatar ve çıkış da ayar panelinde durur. */
+  account?: Account
+  picture?: boolean
+  children?: ReactNode
+}
 
-/** Maç dışındaki ekranların iskeleti: üstte varsa geri düğmesi, amblem, dil ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
-export function Screen({ title, text, back, profile, picture = true, children }: Props) {
+/** Maç dışındaki ekranların iskeleti: üstte varsa geri düğmesi, amblem, ayarlar ve profil, ortada masa ve metin, altta eylemler. Uzun formlar masasız açılır. */
+export function Screen({ title, text, back, profile, account, picture = true, children }: Props) {
   const t = useText(ortak)
   const table = useRef<HTMLImageElement>(null)
   // Ekran kapanırken masanın yeri maça kalır.
@@ -28,7 +37,7 @@ export function Screen({ title, text, back, profile, picture = true, children }:
           {back}
           <Emblem size={40} />
         </div>
-        <LanguageSwitch />
+        <SettingsMenu account={account} />
         {profile}
       </header>
       <UpdateNotice />

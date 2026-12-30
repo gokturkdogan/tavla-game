@@ -7,7 +7,7 @@ import { avatarIds } from '../../../avatars.ts'
 import { locales } from '../../../i18n/locale.ts'
 import { sayIds } from '../../../says.ts'
 import { boardSetIds, checkerSetIds, diceSetIds, effectIds, frameIds, HOOKAH_SLOT, hookahIds, itemIds, treatIds, type ItemId } from '../../../shop.ts'
-import { user } from './auth.ts'
+import { session, user } from './auth.ts'
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
 const createdAt = () => at('created_at').defaultNow().notNull()
@@ -84,6 +84,36 @@ export const profiles = pgTable('profiles', {
   check('profiles_avatar_id_check', oneOf(table.avatarId, avatarIds)),
   check('profiles_locale_check', oneOf(table.locale, locales)),
 ])
+
+/**
+ * İki oyuncunun arkadaşlığı veya bekleyen isteği. Bir ikilinin yönü ne olursa olsun tek satırı vardır.
+ * Reddedilen, geri çekilen ve biten arkadaşlık silinir. Ekrana kullanıcı kimliği değil `id` gider.
+ */
+export const friendships = pgTable('friendships', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  senderId: userId('sender_id'),
+  receiverId: userId('receiver_id'),
+  /** Boşsa istek yanıt bekler. */
+  acceptedAt: at('accepted_at'),
+  /** İsteği gönderen, kabul haberini gördü. Boşsa haber zilde sayılır. */
+  seenAt: at('seen_at'),
+  createdAt: createdAt(),
+}, table => [
+  uniqueIndex('friendships_pair_key').on(sql`least(${table.senderId}, ${table.receiverId})`, sql`greatest(${table.senderId}, ${table.receiverId})`),
+  index('friendships_sender_idx').on(table.senderId),
+  index('friendships_receiver_idx').on(table.receiverId),
+  check('friendships_pair_check', sql`${table.senderId} <> ${table.receiverId}`),
+])
+
+/** Oyun kapalıyken de bildirim alan cihaz. Oturuma bağlıdır, çıkış yapınca kendiliğinden silinir. */
+export const pushDevices = pgTable('push_devices', {
+  sessionId: text('session_id').primaryKey().references(() => session.id, { onDelete: 'cascade' }),
+  /** Tarayıcının bildirim servisindeki adresi. Bilen o cihaza ileti yollamayı deneyebilir, ekrana ve kayda yazılmaz. */
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  createdAt: createdAt(),
+})
 
 /**
  * `state` tahta, sıra ve zar için tek doğruluk kaynağıdır (`encodeState` biçimi, `v` kural sürümü).

@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { expectFits, expectReachable, missingImages, screenSizes } from './yardimci'
+import { chooseLanguage, expectFits, expectReachable, missingImages, screenSizes } from './yardimci'
 
 for (const locale of ['tr-TR', 'ru-RU']) {
   test.describe(locale, () => {
     test.use({ locale })
 
     const lobby = ['lobi', 'mac', 'arama', 'oda', 'kodsuz', 'davet', 'aciliyor', 'arkadas'].map(screen => `/onizleme/lobi?ekran=${screen}`)
-    const profile = ['bolum=dukkan', 'bolum=siralama', 'bolum=maclar', 'bolum=ayarlar', 'ekran=kur'].map(query => `/onizleme/profil?${query}`)
+    const profile = ['bolum=dukkan', 'bolum=arkadaslar', 'bolum=arkadaslar&arkadas=yok', 'bolum=siralama', 'bolum=maclar', 'ekran=kur'].map(query => `/onizleme/profil?${query}`)
     // Lobinin en uzun hatası açıklamanın yerine geçince de düğmeler yerinde kalmalı.
-    for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/lobi?ekran=arkadas&hata=davetBitti', ...profile]) {
+    for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/lobi?istek=1', '/onizleme/lobi?istek=12', '/onizleme/lobi?ekran=arkadas&hata=davetBitti', ...profile]) {
       test(`${path} her boyutta sığar, görseller yüklenir`, async ({ page }) => {
         const problems: string[] = []
         page.on('pageerror', error => problems.push(error.message))
@@ -85,7 +85,7 @@ test.describe('dil değişimi', () => {
 
     await email.fill('ışıl@')
     await page.getByRole('button', { name: 'Giriş yap' }).click()
-    await page.getByRole('button', { name: 'Русский' }).click()
+    await chooseLanguage(page, 'Русский')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Садитесь за доску')
     await expect(email).toHaveValue('ışıl@')
     await expect(email).toHaveAccessibleName('Ваша электронная почта')
@@ -93,7 +93,7 @@ test.describe('dil değişimi', () => {
 
     await email.fill('deneme@example.com')
     await expect(email).toHaveAttribute('aria-invalid', 'false')
-    await page.getByRole('button', { name: 'Türkçe' }).click()
+    await chooseLanguage(page, 'Türkçe')
     await expect(email).toHaveValue('deneme@example.com')
   })
 })

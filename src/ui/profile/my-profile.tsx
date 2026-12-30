@@ -1,26 +1,24 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { freeAvatarIds, specialAvatarIds } from '@/avatars'
+import { arkadas } from '@/i18n/messages/arkadas'
 import { odul } from '@/i18n/messages/odul'
 import { profil } from '@/i18n/messages/profil'
 import type { SeatedPlayer } from '@/play/match-view'
+import { profileTabs, type ProfileTab } from '@/profile-tabs'
 import type { ItemId, Ranking, Wallet } from '@/shop'
 import { BackButton } from '../back-button'
 import { useText } from '../locale-provider'
-import { ProfileForm, type ProfileActions } from '../profile-screen'
 import { Screen } from '../screen'
-import { SoundMenu } from '../sound-menu'
+import type { Account } from '../settings/settings-menu'
 import { useSoundReady } from '../use-sound'
-import styles from './my-profile.module.css'
 import { RankingList } from './ranking'
 import { Shop, type ShopActions } from './shop'
 import { Tabs } from './tabs'
 import { WalletCard } from './wallet-card'
 
-const tabs = ['dukkan', 'siralama', 'maclar', 'ayarlar'] as const
-export type ProfileTab = (typeof tabs)[number]
-type Props = ProfileActions & ShopActions & {
+type Props = ShopActions & {
+  account: Account
   player: SeatedPlayer
   wallet: Wallet
   owned: readonly ItemId[]
@@ -29,28 +27,31 @@ type Props = ProfileActions & ShopActions & {
   firstTab?: ProfileTab
   /** Biten maçlar. */
   history: ReactNode
+  /** Arkadaş listesi ve istekler. */
+  friends: ReactNode
+  /** Yanıt bekleyen istek sayısı, sekmede yazar. */
+  requests: number
+  /** Bildirim zili. Panelden Arkadaşlarım bölümüne geçilir. */
+  bell: (openFriends: () => void) => ReactNode
 }
 
-/** Profilim: üstte görünüş ve birikim, altında dükkân, sıralama, maçlar ve ayarlar. */
-export function MyProfile({ player, wallet, owned, ranking, onBack, firstTab = 'dukkan', history, save, signOut, take, wear }: Props) {
+/** Profilim: üstte görünüş ve birikim, altında dükkân, arkadaşlar, sıralama ve maçlar. Ad ve avatar üstteki ayar panelinde değişir. */
+export function MyProfile({ account, player, wallet, owned, ranking, onBack, firstTab = 'dukkan', history, friends, requests, bell, take, wear }: Props) {
   const t = useText(odul)
   const p = useText(profil)
+  const f = useText(arkadas)
   const [tab, setTab] = useState<ProfileTab>(firstTab)
   useSoundReady()
+  const badge = requests > 0 ? { count: requests, label: f('rozet', { sayi: requests }) } : undefined
   const rank = (ranking.own ?? ranking.top.find(({ own }) => own))?.rank ?? null
   return (
-    <Screen title={p('duzenleBaslik')} picture={false} back={<BackButton label={p('geri')} onClick={onBack} />} profile={<SoundMenu />}>
+    <Screen title={p('duzenleBaslik')} picture={false} back={<BackButton label={p('geri')} onClick={onBack} />} account={account} profile={bell(() => setTab('arkadaslar'))}>
       <WalletCard player={player} wallet={wallet} rank={rank} />
-      <Tabs label={t('bolumler')} tabs={tabs.map(id => ({ id, title: t(id) }))} open={tab} onOpen={setTab}>
+      <Tabs label={t('bolumler')} tabs={profileTabs.map(id => ({ id, title: t(id), badge: id === 'arkadaslar' ? badge : undefined }))} open={tab} onOpen={setTab}>
         {tab === 'dukkan' && <Shop player={player} gold={wallet.gold} owned={owned} take={take} wear={wear} />}
+        {tab === 'arkadaslar' && friends}
         {tab === 'siralama' && <RankingList ranking={ranking} />}
         {tab === 'maclar' && history}
-        {tab === 'ayarlar' && (
-          <div className={styles.settings}>
-            <p>{p('kurAciklama')}</p>
-            <ProfileForm initial={player} avatars={[...freeAvatarIds, ...specialAvatarIds.filter(id => owned.includes(id))]} submitText={p('kaydet')} save={save} signOut={signOut} />
-          </div>
-        )}
       </Tabs>
     </Screen>
   )

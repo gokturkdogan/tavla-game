@@ -7,6 +7,7 @@ describe('bildirim okuma', () => {
     expect(parseNotice('{"type":"rematch","id":"a"}')).toEqual({ type: 'rematch', id: 'a' })
     expect(parseNotice({ type: 'say', id: 'a', say: 'selam' })).toEqual({ type: 'say', id: 'a' })
     expect(parseNotice({ type: 'place', userId: 'x' })).toEqual({ type: 'place' })
+    expect(parseNotice({ type: 'friend', userId: 'x' })).toEqual({ type: 'friend' })
   })
 
   it('tanımadığını atar', () => {

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { expectFits, phoneSizes, watchPolicy } from './yardimci'
+import { chooseLanguage, expectFits, phoneSizes, watchPolicy } from './yardimci'
 
 test.use({ locale: 'tr-TR' })
 
@@ -25,7 +25,7 @@ test('her sayfa kendi betik iznini taşır, enjekte edilen betik çalışmaz', a
   const blocked = await watchPolicy(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Masaya otur')
-  await page.getByRole('button', { name: 'Русский' }).click()
+  await chooseLanguage(page, 'Русский')
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Masaya otur')
   expect(blocked).toEqual([])
   const ran = await page.evaluate(async () => {

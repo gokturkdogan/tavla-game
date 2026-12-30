@@ -1,0 +1,75 @@
+.friends {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.note {
+  color: var(--color-text-muted);
+}
+
+.failure {
+  color: var(--color-error);
+}
+
+.friends [role='status'] {
+  outline: none;
+}
+
+/* Boşken yer tutmaz. Gizlenseydi ne odak alır ne de sonraki yazısı okunurdu. */
+.friends [role='status']:empty {
+  position: absolute;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.group h2 {
+  font-size: 1.25rem;
+}
+
+.group ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Dar ekranda düğmeler alt satıra iner, ad ve puan kesilmez. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding-block: 0.625rem;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-surface);
+}
+
+.name {
+  flex: 1 1 6rem;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.points {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}

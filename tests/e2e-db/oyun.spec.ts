@@ -6,6 +6,7 @@ import { winRates } from '@/play/rewards'
 import { getDatabase, transact } from '@/server/db/client'
 import { matches, wallets } from '@/server/db/schema'
 import { createMatch, databaseNow, lockMatch, recordEvents } from '@/server/match/store'
+import { chooseLanguage } from '../e2e/yardimci'
 import { seeded } from '../game/yardimci'
 import { expectSynced, newPair, playTurn, readMatch, record, seatAt, seatedAt, table } from './masa'
 import { signIn } from './yardimci'
@@ -242,7 +243,7 @@ test('geçmişte yalnız kendi biten maçları sayfa sayfa durur, dil değişinc
   await ali.getByRole('button', { name: 'Daha fazla göster' }).click()
   await expect(rows(ali, b.name)).toHaveCount(12)
   await expect(rows(ali, b.name).last()).toContainText('Kaybettin')
-  await ali.getByRole('button', { name: 'Русский' }).click()
+  await chooseLanguage(ali, 'Русский')
   await expect(ali.getByText('12 партий · 7 побед')).toBeVisible()
   await expect(rows(ali, b.name)).toHaveCount(12)
   await vera.context().close()

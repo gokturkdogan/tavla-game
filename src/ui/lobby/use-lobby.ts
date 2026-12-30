@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
+import type { Alert, Alerts, FriendAnswer } from '@/friends'
 import { livePolicy } from '@/live/policy'
 import { lobbyPolicy } from '@/lobby-policy'
 import type { Place } from '@/play/match-view'
@@ -8,21 +9,24 @@ import { endSession } from '../session-notes'
 import { useFeed } from '../use-feed'
 import { keepRoomCode } from './stores'
 
-type Reply = { place: Place; code: string | null }
+type Reply = Alerts & { place: Place; code: string | null }
 
 /** Kuyruk kaydının ömrü bunun altına inince yenilenir. Bir iki kayıp istek bekleyişi düşürmez. */
 const RENEW_MS = lobbyPolicy.queueSeconds * 1000 * 2 / 3
 const TIMEOUT_MS = 8_000
 
-/** Oyuncunun yerini sunucuyla eşit tutar. Karar her zaman sunucunundur, ekran yalnız gelen yeri gösterir. */
-export function useLobby(initial: Place, live: boolean) {
+/** Oyuncunun yerini ve bildirimlerini sunucuyla eşit tutar. Karar her zaman sunucunundur, ekran yalnız geleni gösterir. */
+export function useLobby(initial: Place, initialAlerts: readonly Alert[], live: boolean) {
   const router = useRouter()
   const [place, setPlace] = useState(initial)
+  const [alerts, setAlerts] = useState(initialAlerts)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [busy, setBusy] = useState(false)
   const [entering, setEntering] = useState(false)
   /** Her yer değişikliğinde artar. Daha önce yola çıkmış sorgunun yanıtı yeni yeri ezmez. */
   const changes = useRef(0)
+  /** Bildirime verilen her yanıtta artar, aynı işi bildirim listesi için yapar. */
+  const alertChanges = useRef(0)
   /** Geri tuşuyla dönülen sayfa eski yeri taşıyabilir. İlk yanıt gelene kadar ondan sonuç çıkarılmaz. */
   const confirmed = useRef(false)
   const waiting = place.kind === 'queue' || place.kind === 'room'
@@ -48,12 +52,14 @@ export function useLobby(initial: Place, live: boolean) {
     isNews: () => !entering,
     onHealth: health => { if (health === 'lost' && waiting) setFailure({ key: 'baglanti' }) },
     load: async () => {
-      const started = changes.current
+      const [started, alertsStarted] = [changes.current, alertChanges.current]
       const renew = place.kind === 'queue' && place.remainingMs <= RENEW_MS + 1_000
       const { data, failure: failed } = await (renew ? call<Reply>('PUT', '/api/lobby/queue', undefined, TIMEOUT_MS) : call<Reply>('GET', '/api/lobby', undefined, TIMEOUT_MS))
-      return unanswered(failed) ? null : { started, next: data.place, failed }
+      return unanswered(failed) ? null : { started, alertsStarted, next: data.place, news: data.alerts, failed }
     },
-    apply: ({ started, next, failed }) => {
+    apply: ({ started, alertsStarted, next, news, failed }) => {
+      // Bildirimler yerden bağımsızdır. Kaydı yenileyen yanıt onları taşımaz.
+      if (news && alertsStarted === alertChanges.current) setAlerts(news)
       if (started !== changes.current || entering) return
       if (!next) {
         if (signedOut(failed)) leaveForLogin()
@@ -92,8 +98,25 @@ export function useLobby(initial: Place, live: boolean) {
     return failed
   }
 
+  /** Zil panelindeki eylem. Yanıt listenin son halini taşır. */
+  async function answerAlert(method: 'PUT' | 'DELETE', path: '/api/bildirimler' | `/api/arkadaslar/${string}`): Promise<Failure | null> {
+    alertChanges.current++
+    const { data, failure: failed } = await call<Alerts & FriendAnswer>(method, path)
+    alertChanges.current++
+    if (signedOut(failed)) leaveForLogin()
+    const next = data.alerts ?? data.book?.alerts
+    if (next) setAlerts(next)
+    return failed
+  }
+
   return {
     place, failure, busy, entering, enter,
+    bell: {
+      alerts,
+      accept: (id: string) => answerAlert('PUT', `/api/arkadaslar/${id}`),
+      remove: (id: string) => answerAlert('DELETE', `/api/arkadaslar/${id}`),
+      seen: () => void answerAlert('PUT', '/api/bildirimler'),
+    },
     search: () => change('POST', '/api/lobby/queue'),
     openRoom: () => change('POST', '/api/lobby/room'),
     join: (code: string) => change('POST', '/api/lobby/join', { code }),

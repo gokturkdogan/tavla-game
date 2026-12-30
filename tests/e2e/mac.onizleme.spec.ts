@@ -701,8 +701,8 @@ for (const locale of ['tr-TR', 'ru-RU'] as const) {
 }
 
 const standings: Standings = {
-  A: { rank: 12, played: 41, won: 23, recent: [true, false, true, true, false] },
-  B: { rank: null, played: 2, won: 0, recent: [false, false] },
+  A: { rank: 12, points: 1_840, played: 41, won: 23, recent: [true, false, true, true, false] },
+  B: { rank: null, points: 0, played: 2, won: 0, recent: [false, false] },
 }
 
 for (const locale of ['tr-TR', 'ru-RU']) {

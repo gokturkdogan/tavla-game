@@ -82,7 +82,7 @@ test('PNG simgeler gerçek boyutta, iOS ve maskable zemini opak', async () => {
     const { format, width, height } = await sharp(veri).metadata()
     assert.deepEqual([format, width, height], ['png', boyut, boyut], yol)
     const { isOpaque } = await sharp(veri).stats()
-    assert.equal(isOpaque, !yol.includes('/icon-'), yol)
+    assert.equal(isOpaque, !/\/(icon|rozet)-/.test(yol), yol)
   }
 })
 

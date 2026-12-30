@@ -2,7 +2,7 @@ import 'server-only'
 import { createTransport } from 'nodemailer'
 import { brand } from '@/brand'
 import type { AccountEnv } from '@/server/env'
-import { logoCid, type Mail } from './login-code'
+import { logoCid, type Mail } from './letter'
 import { readLogo } from './logo'
 
 /** Teslim edilemeyen her durumda hata atar. */

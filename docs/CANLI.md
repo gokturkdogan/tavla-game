@@ -8,6 +8,7 @@
 | Rakibi bekleyen ekran | 1,5–2,5 saniyede bir sorar | Bildirim gelince sorar |
 | Sırası gelen ekran | Yaklaşık 5 saniyede bir | Bildirim gelince |
 | Eşleşme, davet ve rövanş | Yaklaşık 3 saniyede bir | Bildirim gelince |
+| Arkadaşlık isteği | Lobi açılınca ve odaklanınca | Bildirim gelince |
 | Tutarlılık denetimi | Gerekmez | Yaklaşık 15 saniyede bir, odaklanınca ve yeniden bağlanınca |
 | Kanal koparsa | | Temel moda döner |
 

@@ -9,6 +9,7 @@ import { takeItem } from '@/server/shop/store'
 import { HOOKAH_SLOT, treatPrices, type ItemId, type TreatId } from '@/shop'
 import { join, newEmail, texts } from '../e2e-db/yardimci'
 import { readMatch, resign, seatAt, table, type Account } from '../e2e-db/masa'
+import { settingsButton, settingsPanel } from '../e2e/yardimci'
 import { seeded } from '../game/yardimci'
 import { develop, film, type Track } from './film'
 
@@ -185,12 +186,15 @@ test('dil · lobi Türkçeden Rusçaya geçer', async () => {
   const stop = await film(ali)
   await ali.waitForTimeout(300)
   const from = Date.now()
-  await ali.waitForTimeout(1300)
+  await ali.waitForTimeout(900)
+  await settingsButton(ali).click()
+  await ali.waitForTimeout(900)
   await ali.locator('button[lang=ru]').click()
+  await ali.waitForTimeout(900)
+  await ali.locator('dialog[open] h2 + button').click()
+  await expect(settingsPanel(ali)).toBeHidden()
   await expect(ali.getByRole('heading', { name: texts.ru.lobby })).toBeVisible()
   await ali.waitForTimeout(1500)
-  await ali.locator('button[lang=tr]').click()
-  await ali.waitForTimeout(900)
   keep('languages', [await stop()], from)
 })
 

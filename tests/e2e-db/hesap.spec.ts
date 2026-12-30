@@ -4,6 +4,7 @@ import { createLimiter } from '@/server/account/limits'
 import { getDatabase } from '@/server/db/client'
 import { user, wallets } from '@/server/db/schema'
 import { itemPrices } from '@/shop'
+import { chooseLanguage, settingsButton, settingsPanel } from '../e2e/yardimci'
 import { join, lastCode, mailsTo, newEmail, newName, password, signIn, signUp, texts } from './yardimci'
 
 test.describe('Türkçe', () => {
@@ -99,8 +100,7 @@ test.describe('Türkçe', () => {
   test('şifresini unutan oyuncu kodla yenisini belirler ve aynı hesaba döner', async ({ page, browser }) => {
     const [email, name] = [newEmail(), newName('Unutkan ')]
     await join(page, email, name)
-    await page.getByRole('button', { name: `${name}, profilini aç` }).click()
-    await page.getByRole('tab', { name: 'Ayarlar' }).click()
+    await settingsButton(page).click()
     await page.getByRole('button', { name: 'Çıkış yap' }).click()
     // Yeniden kod isteme beklemesi yalnız burada, testin sınırında atlanır.
     await createLimiter(getDatabase(), process.env.BETTER_AUTH_SECRET!).release({ name: 'kod-bekleme', max: 1, seconds: 60 }, email)
@@ -131,7 +131,8 @@ test.describe('Türkçe', () => {
     const name = newName('Usta ')
     await join(page, newEmail(), name)
     await page.getByRole('button', { name: `${name}, profilini aç` }).click()
-    await page.getByRole('tab', { name: 'Ayarlar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Profilim' })).toBeVisible()
+    await settingsButton(page).click()
     await expect(page.getByLabel('Takma ad')).toHaveValue(name)
     await page.getByLabel('Takma ad').fill(taken.toUpperCase())
     await page.getByRole('button', { name: 'Kaydet' }).click()
@@ -139,14 +140,20 @@ test.describe('Türkçe', () => {
 
     await page.getByLabel('Takma ad').fill(name)
     await page.getByRole('radio', { name: 'Kasketli usta' }).check()
-    await page.getByRole('button', { name: 'Ses ayarları' }).click()
-    await expect(page.getByRole('dialog', { name: 'Ses ayarları' })).toBeVisible()
-    await page.getByRole('button', { name: 'Kapat' }).click()
     await page.getByRole('button', { name: 'Kaydet' }).click()
+    // Kayıt paneli kapatır, oyuncu bulunduğu sayfada kalır.
+    await expect(settingsPanel(page)).toBeHidden()
+    await expect(page.getByRole('main').locator('img[src="/avatars/usta.svg"]').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Geri dön' }).click()
     await expect(page.getByRole('button', { name: `${name}, profilini aç` }).locator('img')).toHaveAttribute('src', '/avatars/usta.svg')
 
-    await page.getByRole('button', { name: `${name}, profilini aç` }).click()
-    await page.getByRole('tab', { name: 'Ayarlar' }).click()
+    // Lobideki panel de kaydeder, üst çubuk yeni avatarı hemen gösterir.
+    await settingsButton(page).click()
+    await page.getByRole('radio', { name: 'Atkılı tilki' }).check()
+    await page.getByRole('button', { name: 'Kaydet' }).click()
+    await expect(settingsPanel(page)).toBeHidden()
+    await expect(page.getByRole('button', { name: `${name}, profilini aç` }).locator('img')).toHaveAttribute('src', '/avatars/tilki.svg')
+    await settingsButton(page).click()
     await page.getByRole('button', { name: 'Çıkış yap' }).click()
     await expect(page.getByLabel('E-posta adresin')).toBeVisible()
     await page.goto('/profil')
@@ -204,7 +211,7 @@ test.describe('Rusça', () => {
     const second = await other.newPage()
     await second.goto('/')
     await expect(second.locator('html')).toHaveAttribute('lang', 'ru')
-    await second.getByRole('button', { name: 'Türkçe' }).click()
+    await chooseLanguage(second, 'Türkçe')
     const synced = second.waitForResponse(response => response.url().endsWith('/api/oturum') && response.ok())
     await second.reload()
     await synced

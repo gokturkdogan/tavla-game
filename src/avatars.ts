@@ -16,6 +16,9 @@ export type FreeAvatarId = (typeof freeAvatarIds)[number]
 export type SpecialAvatarId = (typeof specialAvatarIds)[number]
 export type AvatarId = (typeof avatarIds)[number]
 
+/** Oyuncunun seçebildiği avatarlar: ücretsizler ve aldıkları. */
+export const ownAvatars = (owned: readonly string[]): readonly AvatarId[] => [...freeAvatarIds, ...specialAvatarIds.filter(id => owned.includes(id))]
+
 export function isAvatarId(value: unknown): value is AvatarId {
   return avatarIds.some(id => id === value)
 }

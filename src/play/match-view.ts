@@ -78,6 +78,8 @@ export type Rematch = {
 export type PastMatch = {
   readonly id: string
   readonly finishedAt: string
+  /** Oyuncunun oturduğu koltuk. */
+  readonly seat: Color
   readonly won: boolean
   readonly kind: WinKind
   readonly points: number
@@ -99,10 +101,10 @@ export type MatchHistory = {
 export const RECENT_MATCHES = 5
 /**
  * Masadaki oyuncunun rakibine de açık karnesi. Altın ve ürünler burada yer almaz.
- * `rank` puanı olmayanda null. `recent` son maçlardır, yeniden eskiye, kazanılan true.
+ * `points` genel puandır, `rank` puanı olmayanda null. `recent` son maçlardır, yeniden eskiye, kazanılan true.
  */
-export type Standing = { readonly rank: number | null; readonly played: number; readonly won: number; readonly recent: readonly boolean[] }
-/** `GET /api/matches/{id}/players` yanıtı. */
+export type Standing = { readonly points: number; readonly rank: number | null; readonly played: number; readonly won: number; readonly recent: readonly boolean[] }
+/** Koltuklara göre iki oyuncunun karnesi. */
 export type Standings = Readonly<Record<Color, Standing>>
 
 /** Oyuncunun tek yeri. Süreler sunucunun saatine göredir. */

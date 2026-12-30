@@ -57,6 +57,7 @@ export const pngDosyalari = {
   'public/icons/icon-512.png': [amblemler.uygulama, 512],
   'public/icons/maskable-192.png': [amblemler.maskable, 192],
   'public/icons/maskable-512.png': [amblemler.maskable, 512],
+  'public/icons/rozet-96.png': [amblemler.rozet, 96],
 }
 export const icoBoyutlari = [16, 32, 48]
 

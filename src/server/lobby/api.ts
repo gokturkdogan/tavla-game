@@ -1,9 +1,11 @@
 import 'server-only'
+import type { LobbyNews } from '@/friends'
 import type { Place } from '@/play/match-view'
 import { parseCode } from '@/room-code'
 import { requirePlayer } from '@/server/account/api'
 import type { Limit } from '@/server/account/limits'
 import type { Services } from '@/server/account/services'
+import { readAlerts } from '@/server/friends/store'
 import { clientIp, readFields, reply, RequestError, requireSameOrigin } from '@/server/http'
 import { readPlace } from './place'
 import { joinQueue, leaveWait, refreshQueue } from './queue'
@@ -28,10 +30,11 @@ const change = (work: (services: Services, userId: string) => Promise<Place>): H
   return reply({ place: await work(services, userId) })
 }
 
-/** `GET /api/lobby`. Yalnız okur, bekleyen ekran bunu düzenli sorar. */
-export const getPlace: Handler = async (services, request) => {
+/** `GET /api/lobby`. Oyuncunun yeri ve zilin satırları. Yalnız okur, bekleyen ekran bunu düzenli sorar. */
+export const getLobby: Handler = async (services, request) => {
   const { userId } = await requirePlayer(services, request.headers)
-  return reply({ place: await readPlace(services.database, userId) })
+  const [place, alerts] = await Promise.all([readPlace(services.database, userId), readAlerts(services.database, userId)])
+  return reply({ place, alerts } satisfies LobbyNews)
 }
 
 /** `POST /api/lobby/queue`. */

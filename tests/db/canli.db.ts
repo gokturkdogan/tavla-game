@@ -69,7 +69,7 @@ async function signUp() {
 
 let ali: Player, vera: Player, id: string
 beforeEach(async () => {
-  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest, mailer: null, provider: null, notify: listen, baseUrl };
+  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest, mailer: null, provider: null, notify: listen, push: null, later: () => {}, baseUrl };
   [ali, vera] = [await signUp(), await signUp()]
   id = (await transact(db.app, tx => startMatch(tx, { A: ali.userId, B: vera.userId }))).id
   told = []

@@ -26,6 +26,13 @@ export async function readLocaleByEmail(database: Database, email: string): Prom
   return row?.locale ?? null
 }
 
+/** Oyuncuya gidecek e-postanın adresi ve dili. Yalnız postayı hazırlayan sunucu kodu okur, hiçbir yanıta girmez. */
+export async function readAddress(database: Database, userId: string): Promise<{ email: string; locale: Locale } | null> {
+  const [row] = await database.select({ email: user.email, locale: profiles.locale })
+    .from(user).innerJoin(profiles, eq(profiles.userId, user.id)).where(eq(user.id, userId))
+  return row ?? null
+}
+
 export async function writeProfile(database: Database, userId: string, input: Record<'ad' | 'avatar' | 'dil', string>): Promise<void> {
   const displayName = cleanName(input.ad)
   const problem = nameError(displayName)

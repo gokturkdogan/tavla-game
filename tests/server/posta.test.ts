@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { brand } from '@/brand'
 import { readAccountEnv } from '@/server/env'
 import { clientIp, readFields, RequestError, requireSameOrigin } from '@/server/http'
-import { loginCodeMail, logoCid } from '@/server/mail/login-code'
+import { friendRequestMail } from '@/server/mail/friend-request'
+import { logoCid } from '@/server/mail/letter'
+import { loginCodeMail } from '@/server/mail/login-code'
 import { readLogo } from '@/server/mail/logo'
 import { capturedMail, createMailer, gmailMailer } from '@/server/mail/mailer'
 import { fakeGmail, type SentMail } from '../sahte-gmail.ts'
@@ -34,6 +36,24 @@ describe('giriş e-postası', () => {
     }
     expect(tr.html).not.toMatch(/[а-яё]/i)
     expect(ru.html).not.toMatch(/[çğıöşü]/i)
+  })
+
+  test('arkadaşlık isteği alıcının dilindedir, adı kaçışlı taşır ve bağlantı içermez', () => {
+    const tr = friendRequestMail('a@example.test', 'Deniz', 'tr')
+    const ru = friendRequestMail('a@example.test', 'Deniz', 'ru')
+    expect([tr.subject, ru.subject]).toEqual(['Deniz sana arkadaşlık isteği gönderdi', 'Заявка в друзья от Deniz'])
+    expect(tr.text).toContain('Arkadaşlarım')
+    expect(ru.text).toContain('«Друзья»')
+    for (const mail of [tr, ru]) {
+      for (const body of [mail.html, mail.text]) expect(body).toContain('Deniz')
+      expect(mail.html).not.toMatch(/https?:|url\(|<a |<script|\{\w+\}|undefined/)
+      expect(mail.html.match(/ src="[^"]*"/g)).toEqual([` src="cid:${logoCid}"`])
+      expect(Buffer.byteLength(mail.html)).toBeLessThan(20_000)
+    }
+    expect(tr.html).not.toMatch(/[а-яё]/i)
+    expect(ru.html).not.toMatch(/[çğıöşü]/i)
+    // Ad kuralı bu harfleri zaten geçirmez, kaçış ikinci engeldir.
+    expect(friendRequestMail('a@example.test', '<img src=x>', 'tr').html).not.toContain('<img src=x>')
   })
 
   test('logo hareketlidir, sonlu döner ve postayı şişirmez', async () => {

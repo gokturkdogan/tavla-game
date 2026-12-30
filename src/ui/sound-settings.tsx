@@ -1,41 +1,28 @@
 'use client'
 
-import { useRef, type Ref } from 'react'
+import type { Ref } from 'react'
 import { sound } from '@/audio/sound'
 import { ortak } from '@/i18n/messages/ortak'
 import { useLocale, useText } from './locale-provider'
 import { Sheet } from './sheet'
-import styles from './sound-menu.module.css'
+import styles from './sound-settings.module.css'
 import { useSoundSettings } from './use-sound'
 
 const channels = [['master', 'genelSes'], ['effects', 'efektSesi'], ['ambience', 'ortamSesi']] as const
 
-/** Ses düğmesi ve ayarları. Simge kapalıyken çizgiyle de ayrılır, yalnız renge dayanmaz. */
-export function SoundMenu() {
+/** Maç menüsünden açılan ses kutusu. */
+export function SoundSheet({ ref }: { ref: Ref<HTMLDialogElement> }) {
   const t = useText(ortak)
-  const settings = useSoundSettings()
-  const dialog = useRef<HTMLDialogElement>(null)
-  const silent = settings.muted || settings.master === 0
-  return (
-    <>
-      <button type="button" className={styles.open} aria-label={t('sesAyarlari')} data-sessiz={silent} onClick={() => dialog.current?.showModal()}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path className={styles.body} d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5z" />
-          {silent ? <path d="m16 9.5 5 5m0-5-5 5" /> : <path d="M15.5 9a4.5 4.5 0 0 1 0 6m2.7-8.7a8.3 8.3 0 0 1 0 11.4" />}
-        </svg>
-      </button>
-      <SoundSheet ref={dialog} />
-    </>
-  )
+  return <Sheet ref={ref} title={t('sesAyarlari')}><SoundSettings /></Sheet>
 }
 
-export function SoundSheet({ ref }: { ref: Ref<HTMLDialogElement> }) {
+export function SoundSettings() {
   const t = useText(ortak)
   const { locale } = useLocale()
   const settings = useSoundSettings()
   const percent = new Intl.NumberFormat(locale, { style: 'percent' })
   return (
-    <Sheet ref={ref} title={t('sesAyarlari')}>
+    <>
       <label className={styles.mute}>
         <span>{t('seslerAcik')}</span>
         <input
@@ -66,6 +53,6 @@ export function SoundSheet({ ref }: { ref: Ref<HTMLDialogElement> }) {
           />
         </label>
       ))}
-    </Sheet>
+    </>
   )
 }

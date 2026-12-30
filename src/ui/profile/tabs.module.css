@@ -1,5 +1,7 @@
+/* Sığmayan sekme satırı kutuyu genişletmez, kendi içinde kayar. */
 .section {
   position: relative;
+  min-width: 0;
   margin-top: var(--space-2);
 }
 
@@ -12,16 +14,29 @@
   pointer-events: none;
 }
 
-/* Dört bölüm dar ekranda da tek satırdır. Sabitlenince yükseklik değişmez, içerik zıplamaz. Bir piksel, özetin alt çizgisini örter. */
+/* Bölümler tek satırdır, dar ekranda ekranın iki kenarına kadar yana kayar. Sabitlenince yükseklik değişmez, içerik zıplamaz. Bir piksel, özetin alt çizgisini örter. */
 .tabs {
   position: sticky;
   z-index: 3;
   top: calc(var(--profil-ozet) - 1px);
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  gap: 0.25rem;
+  display: flex;
+  gap: var(--space-2);
   height: var(--profil-sekme);
-  padding-bottom: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4) var(--space-2);
+  overflow: auto hidden;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tabs {
+    scroll-behavior: smooth;
+  }
 }
 
 /* Zemin ekranın iki kenarına uzanır, sayfayı yana kaydırmaz. */
@@ -30,29 +45,38 @@
 }
 
 .tabs button {
+  flex: 1 0 auto;
   min-height: var(--tap-target);
-  padding: 0 0.25rem;
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   background: none;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-@media (min-width: 24rem) {
-  .tabs {
-    gap: var(--space-2);
-  }
-
-  .tabs button {
-    font-size: 0.875rem;
-  }
+/* Satır kendi içinde kaydığı için dışarı taşan çerçeve kesilirdi. */
+.tabs button:focus-visible {
+  outline-offset: -5px;
 }
 
-@media (min-width: 30rem) {
+.tabs b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  margin-left: 0.375rem;
+  padding: 0 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 36rem) {
   .tabs button {
-    padding: 0 var(--space-3);
     font-size: 1rem;
   }
 }
@@ -61,6 +85,15 @@
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-on-accent);
+}
+
+.tabs [aria-selected='true']:focus-visible {
+  outline-color: var(--color-on-accent);
+}
+
+.tabs [aria-selected='true'] b {
+  background: var(--color-on-accent);
+  color: var(--color-accent);
 }
 
 /* Kısa bölüme geçince sayfa kısalıp sekmeleri yerinden oynatmaz. */

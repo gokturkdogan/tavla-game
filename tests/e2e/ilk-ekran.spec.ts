@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectFits, missingImages, phoneSizes } from './yardimci'
+import { expectFits, missingImages, phoneSizes, settingsButton, settingsPanel } from './yardimci'
 
 test.describe('Türkçe tarayıcı', () => {
   test.use({ locale: 'tr-TR' })
@@ -25,15 +25,19 @@ test.describe('Türkçe tarayıcı', () => {
   test('dil seçimi sayfa yenilenmeden değişir ve saklanır', async ({ page }) => {
     await page.goto('/')
     await page.evaluate(() => { document.body.dataset.iz = 'aynı sayfa' })
+    await settingsButton(page).click()
     await page.getByRole('button', { name: 'Русский' }).click()
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
     await expect(page).toHaveTitle('Tavla · Короткие нарды')
+    // Panel açık kalır, oyuncu yeni dili orada görür.
+    await expect(settingsPanel(page)).toHaveAccessibleName('Настройки')
     await expect(page.getByRole('group', { name: 'Язык' })).toBeVisible()
     await expect(page.locator('body')).toHaveAttribute('data-iz', 'aynı sayfa')
 
     const response = await page.reload()
     expect(await response?.text()).toContain('<html lang="ru"')
+    await settingsButton(page).click()
     await expect(page.getByRole('button', { name: 'Русский' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

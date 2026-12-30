@@ -26,6 +26,12 @@
   color: #fff6e6;
 }
 
+.ikincil:disabled {
+  background: none;
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 .button:active {
   filter: brightness(0.92);
 }
@@ -35,7 +41,7 @@
     filter: brightness(1.06);
   }
 
-  .ikincil:hover {
+  .ikincil:hover:enabled {
     background: var(--color-surface);
   }
 }

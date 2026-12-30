@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { cacheContents, expectOnlyPublicFiles, workerReady } from '../onbellek'
-import { phoneSizes } from '../e2e/yardimci'
+import { phoneSizes, settingsButton } from '../e2e/yardimci'
 import { openProxy } from '../vekil'
 import { expectSynced, newPair, readMatch, resign, seatAt, seatedAt, table } from './masa'
 import { join, newEmail, newName, texts } from './yardimci'
@@ -28,11 +28,11 @@ test('hesap, oda ve profil gezilince önbellekte yalnız genel dosyalar durur, �
   await expect.poll(() => tabStores(waiting)).toContain('sedef-oda')
 
   await page.getByRole('button', { name: `${name}, profilini aç` }).click()
-  const settings = page.getByRole('tab', { name: 'Ayarlar' })
-  await settings.click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Profilim' })).toBeVisible()
+  await settingsButton(page).click()
   await expect(page.getByLabel('Takma ad')).toHaveValue(name)
   await page.reload()
-  await settings.click()
+  await settingsButton(page).click()
   await expect(page.getByLabel('Takma ad')).toHaveValue(name)
   await expectOnlyPublicFiles(page)
 

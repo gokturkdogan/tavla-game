@@ -55,7 +55,7 @@ const submit = (steps: readonly Step[], expectedRevision: number, commandId: str
 
 let ali: Player, vera: Player, id: string
 beforeEach(async () => {
-  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret), mailer: null, provider: null, notify: silent, baseUrl };
+  services = { database: db.app, auth: createAuth({ database: db.app, secret, baseUrl }), limiter: createLimiter(db.app, secret), digest: createDigest(secret), mailer: null, provider: null, notify: silent, push: null, later: () => {}, baseUrl };
   [ali, vera] = [await signUp(), await signUp()]
   load(3, 1)
   id = (await transact(db.app, tx => startMatch(tx, { A: ali.userId, B: vera.userId }))).id

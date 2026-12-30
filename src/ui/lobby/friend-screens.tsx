@@ -8,7 +8,6 @@ import { Button } from '../button'
 import { Field } from '../field'
 import { useText } from '../locale-provider'
 import { Screen } from '../screen'
-import { SoundMenu } from '../sound-menu'
 import { useSoundReady } from '../use-sound'
 import styles from './lobby.module.css'
 import { StatusText } from './status-text'
@@ -20,7 +19,7 @@ export function InviteScreen({ code, failure = null, busy = false, onJoin, onDec
   const t = useText(davet)
   useSoundReady()
   return (
-    <Screen title={t('cagriBaslik')} text={<StatusText failure={failure}>{t('cagriMetin', { kod: formatCode(code) })}</StatusText>} profile={<SoundMenu />}>
+    <Screen title={t('cagriBaslik')} text={<StatusText failure={failure}>{t('cagriMetin', { kod: formatCode(code) })}</StatusText>}>
       <Button tone="ana" disabled={busy} onClick={onJoin}>{t('otur')}</Button>
       <Button tone="ikincil" disabled={busy} onClick={onDecline}>{t('vazgec')}</Button>
     </Screen>
@@ -52,7 +51,7 @@ export function FriendScreen({ failure = null, busy = false, onFailure, onCreate
   }
 
   return (
-    <Screen title={t('baslik')} text={<StatusText failure={wrongCode ? null : failure}>{t('aciklama')}</StatusText>} profile={<SoundMenu />}>
+    <Screen title={t('baslik')} text={<StatusText failure={wrongCode ? null : failure}>{t('aciklama')}</StatusText>}>
       <Button tone="ana" disabled={busy} onClick={onCreate}>{t('olustur')}</Button>
       <form method="post" className={styles.join} onSubmit={submit} noValidate>
         <Field

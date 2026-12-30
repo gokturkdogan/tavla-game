@@ -48,6 +48,10 @@ const tekRenk = `<mask id="t"><rect width="96" height="96" fill="#fff"/><g trans
   `<rect x="-15" y="-15" width="30" height="30" rx="6" transform="translate(48 48) rotate(14)"/>${daire(22.6, 25, 11, 'currentColor')}${daire(73.4, 71, 11, 'currentColor')}</g></g>` +
   `<rect x="3" y="3" width="90" height="90" rx="18" fill="none" stroke="currentColor" stroke-width="5"/>`
 
+/** Android durum çubuğunda yalnız saydamlık görünür. 24 pikselde seçilen tek biçim zardır. */
+const rozet = `<mask id="r"><rect width="96" height="96" fill="#fff"/>${BENEK.map(([x, y]) => daire(48 + 2.35 * x, 48 + 2.35 * y, 8.4, '#000')).join('')}</mask>` +
+  '<rect x="9" y="9" width="78" height="78" rx="19" fill="#fff" mask="url(#r)" transform="rotate(14 48 48)"/>'
+
 export const amblemler = {
   /** Koyu zemin üstünde kullanılan amblem. */
   koyu: svg(zemin(21, CEVIZ_ACIK) + ic),
@@ -62,4 +66,6 @@ export const amblemler = {
   apple: svg(zemin(0, CEVIZ_ACIK) + olcek(0.97, ic)),
   /** Android maskesi için içerik ortadaki %80'lik güvenli dairededir. */
   maskable: svg(zemin(0, CEVIZ_ACIK) + olcek(0.75, ic)),
+  /** Telefon bildiriminin küçük simgesi. */
+  rozet: svg(rozet),
 }

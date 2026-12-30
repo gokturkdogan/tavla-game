@@ -43,6 +43,27 @@
       "when": 1798561737421,
       "tag": "0005_sozler",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798579534186,
+      "tag": "0006_arkadaslar",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798581481231,
+      "tag": "0007_cihazlar",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798582631931,
+      "tag": "0008_bildirimler",
+      "breakpoints": true
     }
   ]
 }
