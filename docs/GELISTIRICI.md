@@ -39,10 +39,21 @@ Komut görünmüyorsa klasörü ve proje güvenini kontrol et. Claude Code'u kö
 ## Bağlam ve token kullanımı
 
 - Kısa `CLAUDE.md` yüklenir. Fazların, kararların ve README'nin tamamı otomatik içe aktarılmaz. İlerleme için [STATE](STATE.md), ürün varsayımları için [DECISIONS](DECISIONS.md) kullanılır.
-- Altı `paths` kuralı ilgili dosyalarla çalışırken devreye girer. Üç manuel skill çağrılana kadar görev metnini bağlama eklemez. Aynı talimatları her oturumda yeniden yapıştırman gerekmez.
-- Proje ayarları otomatik belleği ve hazır Git bağlamını bu repoda kapatır. Bu nedenle kısa Git durumu gerektiğinde alınır. Başarılı uzun kabuk çıktılarında desteklenen sürümler için 6.000 karakter sınırı seçildi. Ayar eski sürümde tanınmıyorsa 01'de uyarlanır. Hatalarda yalnız ilgili satırları incele.
-- Bu repoda claude.ai bağlayıcıları, ilgisiz skill'ler ve kullanılmayan araçlar kapalıdır. Bir bağlayıcı gerekirse `.claude/settings.json` içindeki `disableClaudeAiConnectors` alanını kaldır. Bağlam 200.000 token'a yaklaşınca otomatik özetlenir.
-- `/tavla-faz` durum, kısa Git özeti ve faz metnini tek adımda getirir. Ekran görüntülerini `gorsel-kontrol` ajanı ayrı bağlamda inceler. Faz sonunda commit önerilir, onayın olmadan atılmaz.
+- Altı `paths` kuralı ilgili dosyalarla çalışırken devreye girer. Skill'lerin yalnız tek satırlık açıklaması yüklenir, metni kullanılınca gelir.
+
+| Skill | Ne zaman |
+| --- | --- |
+| `tavla-gelistir` | Faz dışı özellik, değişiklik, hata. Düz cümleyle istemen yeterli |
+| `tavla-urun` | Dükkâna ürün, masaya ikram, yeni söz veya ifade |
+| `tavla-ekran` | Ekranı veya animasyonu gerçek tarayıcıda görme ve ölçme |
+| `tavla-canli` | Canlı migration, altın verme, veri silme, yayın denetimi. Yalnız sen isteyince |
+| `/tavla-faz NN` · `/tavla-kontrol NN` · `/tavla-devir` | Faz uygulama, fazı denetleme, oturum devri. Yalnız elle çağrılır |
+
+- Büyük dosyayı okumak yerine `node scripts/harita.mjs <yol>` satır aralıklarını, `-s <sembol>` yalnız o kodu verir. `node scripts/konu.mjs <konu>` [YOLLAR](YOLLAR.md) ve [DECISIONS](DECISIONS.md) içinden yalnız o konuyu getirir.
+- Yeni bir konu eklenince YOLLAR'a kısa bölüm aç. `repo:check` olmayan yolu ve kararı, uzayan STATE'i ve skill'i bildirir.
+- Proje ayarları otomatik belleği, hazır Git bağlamını, claude.ai bağlayıcılarını, Artifact sayfalarını ve kullanılmayan araçlarla skill'leri bu repoda kapatır. Artifact gerekirse `.claude/settings.json` içinde `enableArtifact` alanını, bağlayıcı gerekirse `disableClaudeAiConnectors` alanını kaldır. Başarılı kabuk çıktısı 6.000 karakterle sınırlıdır, bağlam 200.000 token'a yaklaşınca otomatik özetlenir.
+- 30 Aralık 2026 ölçümü (`/context`, yeni oturum): 25,9K token'dan 11,6K'ya indi. Ayar değiştirince aynı komutla yeniden ölç.
+- Tasarım kararını Claude görüntüye kendisi bakarak verir. Boyut ve dil taramasını `gorsel-kontrol` ajanı ayrı bağlamda yapar. Commit önerilir, onayın olmadan atılmaz.
 - Bağlam büyüdüğünde görevi devret ve yeni oturum aç. Gerçek kullanımı Claude Code'da `/context` ve `/usage` ile izle. Karakter sayısı token sayısı değildir. Model ve global kullanıcı ayarları değiştirilmez.
 
 ## Neon ve diğer servisler
@@ -74,7 +85,11 @@ pnpm dev                                       # http://localhost:3000
 
 | Komut | İş |
 | --- | --- |
-| `pnpm check` | Repo denetimi, betik testleri, lint, tür ve birim testleri |
+| `pnpm check` | Repo denetimi, betik testleri, lint, tür ve birim testleri, hepsi aynı anda |
+| `pnpm check:degisen` | İş sırasında: tür, değişen dosyalarda lint, değişikliğin ulaştığı birim testleri |
+| `pnpm test:db` · `pnpm test:e2e:db` · `pnpm dev:yerel` | Geçici PostgreSQL ile testler ve anahtarsız deneme. Docker yoksa [gömülü sürüm](VERITABANI.md) |
+| `pnpm harita` · `pnpm konu` | Kod haritası, konunun yolları ve kararları |
+| `pnpm db:altin <e-posta> <miktar>` | Oyuncuya altın. İlk koşu yalnız okur, yazma komutunu kendisi gösterir |
 | `pnpm lint` · `pnpm typecheck` · `pnpm test` | Tek tek kalite kontrolleri |
 | `pnpm build` · `pnpm start` | Üretim derlemesi ve yerelde sunma |
 | `pnpm test:e2e` | Üretim derlemesiyle mobil Chromium ve WebKit. Tek tarayıcı için `--project=mobil-chromium` |
@@ -83,7 +98,7 @@ pnpm dev                                       # http://localhost:3000
 | `pnpm tanitim` | README'deki altı oyun kaydını üretim derlemesinden çeker. Docker ister, iki dakika sürer. `CI=1` derlemeyi atlar |
 | `pnpm marka:vitrin` | README'nin afiş, tahta, pul, zar ve ikram görsellerini kare kare çeker. Tek parça için adını ekle: `afis`, `tahta`, `pul`, `zar`, `ikram` |
 | `pnpm marka` | Simge, amblem, avatar ve README'nin logo, hamle yolu ve imza çizimlerini ana çizimden yeniden üretir. [Kaynak ve lisanslar](VARLIKLAR.md) |
-| `pnpm shots` | Ekranları boyut ve dile göre tek karede toplar. Örnek: `pnpm shots --yol /onizleme/marka --boyut 390x844 --dil ru --ad marka --tam`. İki oyuncunun aynı andaki ekranı için `--cift`, yollar dillerle sırayla eşlenir |
+| `pnpm shots` | Ekranları boyut ve dile göre tek karede toplar. Örnek: `pnpm shots --yol /onizleme/marka --boyut 390x844 --dil ru --ad marka --tam`. İki oyuncunun aynı andaki ekranı için `--cift`, yollar dillerle sırayla eşlenir. Dokunma, yazma, sürükleme, kare kare animasyon ve taşma denetimi: `--adim`, `--anlar`, `--denetle`, örnekleri `scripts/ekran.mjs` başında |
 | `pnpm phase 03` | Tek fazın metni |
 
 Telefona kurulum, çevrimdışı ekran, sürüm yenileme ve gerçek telefonda bakılacaklar [PWA](PWA.md) belgesindedir.

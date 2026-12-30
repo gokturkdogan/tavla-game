@@ -35,7 +35,7 @@ Vercel her push'ta yayınlar: `main` dalı Production, diğer dallar Preview. Mi
 
 ```bash
 pnpm check          # repo düzeni, lint, tür ve birim testleri
-pnpm test:db        # Docker'da geçici PostgreSQL
+pnpm test:db        # Docker'da geçici PostgreSQL 18, yayından önce gömülü sürümle yetinme
 pnpm test:e2e       # üretim derlemesi
 pnpm test:e2e:db    # iki oturumla tam maçlar
 pnpm db:preflight   # canlı veritabanı, salt okunur: şema, yetki, bölge

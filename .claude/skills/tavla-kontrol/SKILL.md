@@ -9,6 +9,6 @@ Hedef `$ARGUMENTS`. Yalnız 01–16 arasında iki rakam kabul et. Başka girdiyi
 
 !`node scripts/faz.mjs "$ARGUMENTS"`
 
-- Yukarıdaki fazın kabul kısmını, ilgili dosyaları ve test komutlarını incele. Faz dosyasını yeniden okuma.
+- Yukarıdaki fazın kabul kısmını, ilgili dosyaları ve test komutlarını incele. Faz dosyasını yeniden okuma. Yeri `node scripts/harita.mjs <yol>` ile bul.
 - Kod, belge veya canlı veri değiştirme. Kapsam içindeki yerel kontrolleri çalıştır. Harici gönderim ve deploy yapma.
 - Başarısız ve doğrulanamayan maddeleri ayır. Önemli bulguya dosya ve satır ekle. En çok 8 satırda Türkçe raporla.

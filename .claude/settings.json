@@ -4,9 +4,13 @@
   "bashOutputMaxChars": 6000,
   "respectGitignore": true,
   "disableClaudeAiConnectors": true,
+  "enableArtifact": false,
   "deniedMcpServers": [
     {
       "serverName": "localization-mcp"
+    },
+    {
+      "serverName": "claude-artifacts"
     }
   ],
   "autoCompactWindow": 200000,
@@ -31,7 +35,16 @@
     "plugin-authoring": "off",
     "keybindings-help": "off",
     "schedule": "off",
-    "loop": "off"
+    "loop": "off",
+    "artifact-design": "off",
+    "artifact-diagramming": "off",
+    "artifact-capabilities": "off",
+    "workflow-authoring": "off",
+    "init": "user-invocable-only",
+    "fewer-permission-prompts": "user-invocable-only",
+    "security-review": "user-invocable-only",
+    "steward": "user-invocable-only",
+    "ship-local": "user-invocable-only"
   },
   "permissions": {
     "deny": [

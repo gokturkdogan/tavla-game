@@ -29,5 +29,5 @@ Bağlantılar yalnız `.env.local` ve Vercel gizli ayarlarında durur. Sohbete, 
 
 1. `src/server/db/schema` dosyasını değiştir, `pnpm db:generate --name <konu>` çalıştır ve SQL'i oku.
 2. Yeni tablo için aynı migration'a `sedef_uygulama` yetkisini ekle.
-3. `pnpm test:db` Docker'da geçici PostgreSQL 18 ile sınar. Uygulanmış SQL dosyası değiştirilmez.
+3. `pnpm test:db` Docker'da geçici PostgreSQL 18 ile sınar. Docker çalışmıyorsa `node_modules` içindeki gömülü PostgreSQL 17 kullanılır ve uyarı yazılır, yedek testleri o durumda kalır. Uygulanmış SQL dosyası değiştirilmez.
 4. Yeni sürümü yayına almadan önce `pnpm db:migrate canli` çalıştır. Kod yeni tabloları bekler, eski şemada profil ve maç açılmaz.

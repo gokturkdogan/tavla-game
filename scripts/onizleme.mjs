@@ -1,7 +1,7 @@
 // Önizleme sayfalarını çeken betiklerin ortak sunucusu ve tarayıcısı.
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
+import { chromium, webkit } from '@playwright/test'
 
 const kok = fileURLToPath(new URL('../', import.meta.url))
 const PORT = 3200
@@ -25,7 +25,7 @@ export async function sunucuAc(adres) {
 }
 
 /** Mac'te 3D masa ekran kartıyla, diğer ortamlarda Chromium'un yazılım çizicisiyle çizilir. */
-export const tarayiciAc = () => chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] })
+export const tarayiciAc = (motor = 'chromium') => motor === 'webkit' ? webkit.launch() : chromium.launch({ args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] })
 
 /** Yazı tipleri ve varsa 3D masa yüklenene kadar bekler, geliştirici düğmesini gizler. */
 export async function sayfaHazir(sayfa) {

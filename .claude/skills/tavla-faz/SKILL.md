@@ -19,7 +19,7 @@ allowed-tools: Bash(node scripts/faz.mjs *)
 ## Adımlar
 1. Yukarıdaki durum, Git özeti ve faz metni günceldir. Aynı dosyaları yeniden okuma. Yapılmış işi sakla.
 2. Faz bölümü seçili fazın uygulama talimatıdır. Boş veya hatalıysa sadece docs/phases/NN.md dosyasını oku.
-3. Eksik gerçek önkoşulları belirle. Yalnız ilgili sembol, karar ve testleri oku. Önceki fazları yeniden tarama.
-4. Fazı kodla, test et, bulduğun hataları düzelt ve tekrar dene. Sadece plan veya örnek kod bırakma. Sonraki faza geçme.
+3. Eksik gerçek önkoşulları belirle. Kararları `node scripts/konu.mjs <konu>`, kodu `node scripts/harita.mjs <yol>` ile bul, yalnız ilgili aralığı ve testleri oku. Önceki fazları yeniden tarama.
+4. Fazı kodla, `pnpm -s check:degisen` ve hedefli testle dene, bulduğun hataları düzelt, sonunda `pnpm -s check` koş. Görünen değişiklikte `tavla-ekran` skill'ini kullan. Sadece plan veya örnek kod bırakma. Sonraki faza geçme.
 5. docs/STATE.md dosyasını en fazla 14 satıra yenile. Doğrulanan işi, bekleyen kontrolü ve en yakın adımı ayır. Tamamlanmadıysa aynı numarayı öner.
 6. Türkçe kısa rapor ver. Kabul geçtiyse bu fazın dosyaları için tek commit mesajı öner. Onay gelmeden commit atma. 16 tamamlandığında hayali bir sonraki faz önerme.

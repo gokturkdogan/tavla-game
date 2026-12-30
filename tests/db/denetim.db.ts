@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import type { Connection } from '@/server/env'
 import { AdminError, applyMigrations, inspect, withClient } from '../../scripts/db/admin.ts'
-import { createDatabase, testDatabase } from './ortam'
+import { addUser, createDatabase, testDatabase } from './ortam'
 
 const db = testDatabase()
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -100,5 +100,43 @@ describe('komut satırı', () => {
     const empty = await createDatabase({ empty: true })
     expect((await cli('migrate', ['canli'], { DATABASE_URL_DIRECT: url(empty) })).output).toMatch(/^OK · canli · \d+ migration uygulandı/)
     expect((await cli('migrate', ['canli'], { DATABASE_URL_DIRECT: url(empty) })).output).toMatch(/^OK · canli · 0 migration uygulandı/)
+  })
+})
+
+describe('altın verme betiği', () => {
+  const gold = async (id: string) => (await query(db.admin, `select gold from wallets where user_id = '${id}'`)).rows.map(row => (row as { gold: number }).gold)
+  const altin = (...args: string[]) => cli('altin', args, { DATABASE_URL: url(db.appConnection) })
+
+  test('önce yalnız okur, gösterilen bakiyeyle bir kez yazar', async () => {
+    const id = await addUser(db.app)
+    const email = `${id}@example.test`
+
+    const look = await altin(email.toUpperCase(), '500')
+    expect(look).toMatchObject({ code: 0, output: expect.stringContaining('--yaz 0') })
+    expect(await gold(id)).toEqual([])
+
+    expect(await altin(email, '500', '--yaz', '0')).toMatchObject({ code: 0, output: expect.stringContaining('sonra 500') })
+    expect(await gold(id)).toEqual([500])
+
+    // Aynı komutun yinelenmesi ikinci kez eklemez.
+    expect(await altin(email, '500', '--yaz', '0')).toMatchObject({ code: 1, output: expect.stringContaining('Bakiye değişmiş') })
+    expect(await gold(id)).toEqual([500])
+    expect(await altin(email, '250', '--yaz', '500')).toMatchObject({ code: 0 })
+    expect(await gold(id)).toEqual([750])
+  })
+
+  test('cüzdanı olmayana yanlış bakiyeyle yazmaz', async () => {
+    const id = await addUser(db.app)
+    expect(await altin(`${id}@example.test`, '10', '--yaz', '40')).toMatchObject({ code: 1 })
+    expect(await gold(id)).toEqual([])
+  })
+
+  test('bilinmeyen adresi ve geçersiz miktarı reddeder, adresi yazmaz', async () => {
+    const unknown = await altin('yok@example.test', '10')
+    expect(unknown.code).toBe(1)
+    expect(unknown.output).not.toContain('yok@example.test')
+    for (const args of [[], ['adres'], ['a@example.test', '0'], ['a@example.test', '-5'], ['a@example.test', '1.5'], ['a@example.test', '10', '--yaz'], ['a@example.test', '10', '--sil', '0']]) {
+      expect((await altin(...args)).code).toBe(2)
+    }
   })
 })
