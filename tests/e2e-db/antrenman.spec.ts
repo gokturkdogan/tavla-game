@@ -28,7 +28,7 @@ test('antrenman hızlı oyunun hemen altından açılır, oyuncunun adıyla oyna
 })
 
 test('süren maçı olan oyuncu antrenman yerine lobide maçını görür', async ({ page: ali, browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, locale: 'ru-RU' })
+  const context = await browser.newContext({ baseURL, locale: 'tr-TR' })
   await seatTwo(ali, await context.newPage())
   await ali.goto('/antrenman')
   await expect(ali).toHaveURL('/')

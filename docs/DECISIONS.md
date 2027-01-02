@@ -10,7 +10,7 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 
 ## Başlangıç varsayımları
 
-- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, ödeme, serbest metinli sohbet ve bot kapsam dışında. Maçta yalnız hazır sözler ve ifadeler gönderilir. Altın parayla alınmaz, bahse konmaz, oyuncular arasında aktarılmaz.
+- Oyunun adı yalnız Tavla, amblemde harf bulunmaz. `sedef` ile başlayan rol, çerez, depo ve önbellek adları teknik addır. Oturum çerezinin öneki marka adından türemez, değişirse herkes oturumdan düşer. İlk sürüm kısa tavla, tek el, küpsüz. Normal, mars, katmerli mars. Bahis, ödeme ve serbest metinli sohbet kapsam dışında. Bilgisayar yalnız antrenmanda oynar, kuyrukta boş yeri doldurmaz. Maçta yalnız hazır sözler ve ifadeler gönderilir. Altın parayla alınmaz, bahse konmaz, oyuncular arasında aktarılmaz.
 - Hızlı eşleşme, özel kod/bağlantı ve iki taraflı rövanş. Tur başına 90 saniye. Süre ve marka tek ayardan değişir.
 - Giriş e-posta ve şifreyle, Better Auth. E-posta kodu yalnız kayıtta adresi onaylar ve unutulan şifreyi yeniler, gönderim Gmail SMTP ile. Takma ad, 16 ücretsiz ve altınla alınan 8 hareketli yerel avatar.
 - Next.js App Router, pnpm, TypeScript, Drizzle ve Neon. Gerçek zamanlı bildirim için isteğe bağlı Ably. Anahtarsız ortamda sürüm sorgulama ile maç çalışır.
@@ -75,6 +75,14 @@ Bu kayıt değişen kararların tek özeti. Yeni bir karar öncekinin yerini als
 - Oyuncuya maç daveti de bir odadır (`rooms`): kod yerine çağrılan oyuncuyu (`guest_id`) taşır, ikisinden yalnız biri dolu olur. Arkadaş olmayana da atılır, 5 dakika geçerlidir. Masadaki oyuncu davet edilemez, maç sırasında kutuda davet düğmesi yoktur.
 - Karşılıklı davet kabul sayılır ve maçı başlatır. Ret ile süre sonu davet edene aynı sözle bildirilir. Davet bildirim ve telefon bildirimiyle gider, e-posta gitmez. Sınır 10 dakikada 30 davet, aynı kişiye 5.
 - Bilinen eksik: oda sahibi veya davet eden uygulamayı kapatırsa karşı taraf yine oturabilir ve sahibinin tur süresi işler.
+
+## Antrenman
+
+- Bilgisayara karşı el bütünüyle telefonda döner, sunucuya gitmez ve saklanmaz. Puan, altın, sandık ve geçmişe yazılmaz. Sunucu otoritesi yalnız iki oyunculu maç içindir, antrenman sonucu hiçbir ödüle bağlanamaz.
+- Sayfa yenilenirse el kaybolur. Süren maçı olan oyuncu antrenmana oturamaz. Kuyrukta beklerken düğme görünmez.
+- Zorluk tek değerlendirmenin üstüne eklenen rastgele paydır: kolay 70, orta 25, zor 0 adım. Zor ayrıca en iyi 4 adayda rakibin 21 zarına bakar. Payı değiştiren `tests/play/bilgisayar.test.ts` içindeki güç sırasını korur.
+- Bilgisayar da oyuncuyla aynı yasal turlardan seçer ve zarı aynı kaynaktan gelir, hiçbir düzeyde gelecek zarı görmez.
+- Bilgisayar ancak sahne durunca (`onSettled`) oynar, hareketler üst üste binmez.
 
 ## Canlı eşitleme
 

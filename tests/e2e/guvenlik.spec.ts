@@ -20,7 +20,7 @@ test('her sayfa kendi betik iznini taşır, enjekte edilen betik çalışmaz', a
     expect(response.headers(), path).toMatchObject({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' })
     expect(response.headers()['x-powered-by']).toBeUndefined()
   }
-  expect(nonces.size).toBe(5)
+  expect(nonces.size).toBe(6)
 
   const blocked = await watchPolicy(page)
   await page.goto('/')

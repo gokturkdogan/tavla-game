@@ -67,6 +67,13 @@
   gap: var(--space-3);
 }
 
+/* Kısa telefonda davet veya sürüm duyurusu açıkken üç düğme masa resmiyle birlikte sığmaz, resim çekilir. */
+@media (max-aspect-ratio: 1/1) and (max-height: 36rem) {
+  .screen:has(> aside):has(.actions > button:nth-of-type(3)) .table {
+    display: none;
+  }
+}
+
 /* Dik tablette başparmak alt kenara uzanmaz. Metin ve eylemler ayrılmadan birlikte ortalanır. */
 @media (max-aspect-ratio: 1/1) and (min-width: 40rem) {
   .intro {
@@ -125,6 +132,11 @@
 
   .actions {
     gap: var(--space-2);
+  }
+
+  /* Alçak ekranda duyuru ve üç düğme varken açıklama satırı yer bırakır. Hata yazıyorsa kalır. */
+  .screen:has(> aside):has(.actions > button:nth-of-type(3)) .intro p:not(:has([role='alert']:not(:empty))) {
+    display: none;
   }
 }
 

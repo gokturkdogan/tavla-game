@@ -16,6 +16,11 @@
 - `src/server/lobby`, `src/ui/lobby`. Önizleme `/onizleme/lobi`
 - Oyuncuya maç daveti `src/server/lobby/rooms.ts`, `src/app/api/lobby/invite`, gelen davet kutusu `src/ui/alerts/invite-banner.tsx`. Önizleme `/onizleme/lobi?cagri=1`, `?ekran=cagrildi`, `?ekran=arkadas`
 
+## Antrenman
+- Bilgisayar `src/play/bot.ts`, testi `tests/play/bilgisayar.test.ts`. Yasal turlar `distinctTurns` ile `src/game/moves.ts` içinden gelir.
+- Ekran `src/ui/practice`, sayfa `src/app/antrenman`, metin `src/i18n/messages/antrenman.ts`. Yerel el `src/ui/practice/use-local-match.ts`, `/onizleme/oyun` da bunu kullanır
+- Önizleme `/onizleme/antrenman?sahne=son&zar=61,52`, zarlara bilgisayarınkiler de dahildir
+
 ## Canlı eşitleme
 - `src/live`, `src/server/live`, belge `docs/CANLI.md`
 

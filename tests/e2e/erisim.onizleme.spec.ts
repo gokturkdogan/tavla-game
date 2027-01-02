@@ -17,9 +17,11 @@ for (const locale of ['tr-TR', 'ru-RU']) {
     test.use({ locale })
 
     test('giriş, lobi ve profil', async ({ page }) => {
+      // On beşten çok sayfa sırayla açılır, makine yüklüyken 30 saniye yetmez.
+      test.setTimeout(60_000)
       await page.route('**/api/matches', route => route.fulfill({ json: { played: 0, won: 0, next: null, matches: [] } }))
       const found: string[] = []
-      for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', ...profile, '/onizleme/profil?ekran=kur']) {
+      for (const path of ['/onizleme/giris', ...lobby, '/onizleme/lobi?hata=baglanti', '/onizleme/antrenman', ...profile, '/onizleme/profil?ekran=kur']) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         found.push(...(await audit(page)).map(text => `${path} · ${text}`))
