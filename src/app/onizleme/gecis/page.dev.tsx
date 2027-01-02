@@ -15,5 +15,5 @@ const players = { A: { name: 'Işıl Щукина', avatar: 'tilki', frame: null
 export default function TransitionPreview() {
   const [found, setFound] = useState(false)
   if (found) return <LocalMatch start={initialState} script={[]} delay={0} initialSeat="A" players={players} />
-  return <LobbyScreen player={players.A} gold={0} account={{ ...account, player: players.A }} bell={null} onQuickMatch={() => setFound(true)} onPlayFriend={nothing} onOpenProfile={nothing} />
+  return <LobbyScreen player={players.A} gold={0} account={{ ...account, player: players.A }} bell={null} onQuickMatch={() => setFound(true)} onPractice={nothing} onPlayFriend={nothing} onOpenProfile={nothing} />
 }

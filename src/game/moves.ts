@@ -76,6 +76,27 @@ export function legalTurns(board: Board, color: Color, dice: Dice): Step[][] {
   return extend(board, usesOf(dice)).filter(turn => turn.length > 0)
 }
 
+export type Outcome = { readonly steps: readonly Step[]; readonly board: Board }
+
+/** Ulaşılabilen her son tahta için tek bir tam yasal tur. Aynı yere çıkan sıralar bir kez sayılır, çift zarda da küçük kalır. */
+export function distinctTurns(board: Board, color: Color, dice: Dice): Outcome[] {
+  let reached: (Outcome & { readonly remaining: readonly Die[] })[] = [{ steps: [], board, remaining: usesOf(dice) }]
+  for (;;) {
+    const further = new Map<string, (typeof reached)[number]>()
+    for (const turn of reached) {
+      for (const step of nextSteps(turn.board, color, turn.remaining)) {
+        const after = applyStep(turn.board, color, step)
+        const remaining = without(turn.remaining, step.die)
+        const key = [after.points, after.bar.A, after.bar.B, remaining].join()
+        if (!further.has(key)) further.set(key, { steps: [...turn.steps, step], board: after, remaining })
+      }
+    }
+    // En çok zar zorunlu olduğundan bütün turlar aynı adımda biter.
+    if (further.size === 0) return reached.filter(turn => turn.steps.length > 0)
+    reached = [...further.values()]
+  }
+}
+
 /** Yarım veya tam tur: varılan tahta, kalan zarlar ve oynanabilecek adımlar. `next` boşsa tur tamdır. */
 export type Draft = { readonly board: Board; readonly remaining: readonly Die[]; readonly next: readonly Step[] }
 export type DraftResult = { ok: true; draft: Draft } | { ok: false; error: { code: 'illegalStep'; index: number } }

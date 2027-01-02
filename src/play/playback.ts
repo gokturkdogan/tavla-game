@@ -24,7 +24,8 @@ export type Playback = {
 export const startPlayback = (shown: MatchView): Playback => ({ shown, next: [], moving: true, still: false })
 export const latest = ({ shown, next }: Playback): Frame => next.at(-1) ?? shown
 
-function pathOf(state: GameState, event: MatchEvent): { path?: readonly Board[] } {
+/** Hamlenin ara tahtaları, hamle öncesinden son tahtaya. Hamle olmayan olayda boştur. */
+export function pathOf(state: GameState, event: MatchEvent): { path?: readonly Board[] } {
   if (event.type !== 'turn' || state.phase !== 'move') return {}
   const { board, player, dice } = state
   const path = [board]

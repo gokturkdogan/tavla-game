@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyAction, encodeState, initialBoard, initialState, legalTurns, parseAction, parseState, pipCount, playSteps, replay,
+  applyAction, distinctTurns, encodeState, initialBoard, initialState, legalTurns, parseAction, parseState, pipCount, playSteps, replay,
   type Action, type Board, type Color, type Dice, type GameState,
 } from '@/game'
-import { mirrorBoard, mirrorStep, otherColor, position, read, write } from './yardimci'
+import { mirrorBoard, mirrorStep, otherColor, position, read, seeded, write } from './yardimci'
 
 /** Senaryolar A için yazılır, B için aynalanıp sonuç A gözüne geri çevrilir. */
 const sides = (['A', 'B'] as const).map(color => {
@@ -262,5 +262,35 @@ describe('kayıt', () => {
       turn(null), turn([null]), turn([{ ...step, from: 0 }]), turn([{ ...step, to: 25 }]), turn([{ ...step, die: 7 }]),
       turn([{ ...step, from: 'off' }]), turn([step, step, step, step, step]),
     ].map(parseAction).filter(parsed => parsed !== null)).toEqual([])
+  })
+})
+
+describe.each(['A', 'B'] as const)('%s için tekrarsız turlar', color => {
+  const key = (board: Board) => JSON.stringify(board)
+  const after = (board: Board, dice: Dice, steps: ReturnType<typeof read>) => {
+    const played = playSteps(board, color, dice, steps)
+    if (!played.ok || played.draft.next.length > 0) throw new Error('Tam yasal olmayan tur')
+    return key(played.draft.board)
+  }
+
+  it('bütün yasal turlarla aynı son tahtaları, her birini bir kez verir', () => {
+    const random = seeded(color === 'A' ? 11 : 12)
+    let state: GameState = initialState
+    for (let turn = 0; turn < 60; turn++) {
+      if (state.phase === 'over') state = initialState
+      const dice = random.dice()
+      const all = new Set(legalTurns(state.board, color, dice).map(steps => after(state.board, dice, steps)))
+      const distinct = distinctTurns(state.board, color, dice)
+      expect(distinct.map(({ board }) => key(board)).sort()).toEqual([...all].sort())
+      expect(distinct.map(({ steps }) => after(state.board, dice, [...steps]))).toEqual(distinct.map(({ board }) => key(board)))
+      // Konum iki renk sırayla oynadıkça ilerler.
+      const player = turn % 2 ? 'B' : 'A'
+      const next = distinctTurns(state.board, player, dice)
+      const moved: GameState = { phase: 'move', board: state.board, player, dice }
+      if (next.length === 0) continue
+      const result = applyAction(moved, { type: 'turn', player, steps: random.pick(next).steps })
+      if (!result.ok) throw new Error(result.error.code)
+      state = result.state
+    }
   })
 })

@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { applyAction, initialState, type Action, type Color, type Dice, type Die, type GameState, type Step } from '@/game'
+import { applyAction, initialState, type Action, type Board, type Color, type Dice, type Die, type GameState, type Step } from '@/game'
+import { pathOf } from '@/play/playback'
 import type { Roll } from '@/scene/dice'
 
-/** `thrown` şimdiye kadarki atış sayısıdır, yeni elde de artmayı sürdürür. */
-type Local = { state: GameState; roll: Roll | null; notice: 'esit' | 'pas' | null; thrown: number }
+/** `thrown` şimdiye kadarki atış sayısıdır, yeni elde de artmayı sürdürür. `path` son hamlenin ara tahtalarıdır. */
+type Local = { state: GameState; path?: readonly Board[]; roll: Roll | null; notice: 'esit' | 'pas' | null; thrown: number }
 
 function randomDie(): Die {
   const bytes = new Uint8Array(1)
@@ -20,7 +21,7 @@ function randomDie(): Die {
  * `script` sıradaki zarları belirler, bitince rastgele atılır. `delay` sunucu bekleyişini taklit eder.
  */
 export function useLocalMatch(start: GameState, script: readonly Dice[], delay: number) {
-  const [{ state, roll, notice, thrown }, setLocal] = useState<Local>({ state: start, roll: null, notice: null, thrown: 0 })
+  const [{ state, path, roll, notice, thrown }, setLocal] = useState<Local>({ state: start, roll: null, notice: null, thrown: 0 })
   const [waiting, setWaiting] = useState(false)
   const [id] = useState(() => `yerel ${Math.random()}`)
 
@@ -28,7 +29,7 @@ export function useLocalMatch(start: GameState, script: readonly Dice[], delay: 
     const result = applyAction(state, action)
     if (!result.ok) throw new Error(`Yerel el eylemi reddetti: ${result.error.code}`)
     const tied = action.type === 'opening' && result.state.phase === 'opening'
-    setLocal({ state: result.state, roll: next, notice: tied ? 'esit' : result.passed ? 'pas' : null, thrown: next?.id ?? thrown })
+    setLocal({ state: result.state, ...pathOf(state, action), roll: next, notice: tied ? 'esit' : result.passed ? 'pas' : null, thrown: next?.id ?? thrown })
   }
 
   const throwDice = () => {
@@ -50,7 +51,7 @@ export function useLocalMatch(start: GameState, script: readonly Dice[], delay: 
   }, [waiting])
 
   return {
-    id, state, roll, notice, waiting,
+    id, state, route: path, roll, notice, waiting,
     onRoll: () => (delay > 0 ? setWaiting(true) : throwDice()),
     onSubmit: (steps: readonly Step[]) => { if (state.phase === 'move') act({ type: 'turn', player: state.player, steps }, roll) },
     onRestart: () => setLocal({ state: initialState, roll: null, notice: null, thrown }),

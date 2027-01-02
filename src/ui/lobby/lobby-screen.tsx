@@ -34,11 +34,13 @@ type Props = {
   /** Verilirse oyuncunun süren maçı vardır ve tek eylem ona dönmektir. */
   onReturn?: () => void
   onQuickMatch: () => void
+  /** Bilgisayara karşı antrenman. */
+  onPractice: () => void
   onPlayFriend: () => void
   onOpenProfile: () => void
 }
 
-export function LobbyScreen({ player, gold, account, bell, banner, daily, pushKey = null, failure = null, busy = false, onReturn, onQuickMatch, onPlayFriend, onOpenProfile }: Props) {
+export function LobbyScreen({ player, gold, account, bell, banner, daily, pushKey = null, failure = null, busy = false, onReturn, onQuickMatch, onPractice, onPlayFriend, onOpenProfile }: Props) {
   const t = useText(lobi)
   useSoundReady()
   return (
@@ -52,6 +54,7 @@ export function LobbyScreen({ player, gold, account, bell, banner, daily, pushKe
       {onReturn ? <Button tone="ana" onClick={onReturn}>{t('macaDon')}</Button> : (
         <>
           <Button tone="ana" disabled={busy} onClick={onQuickMatch}>{t('hemenOyna')}</Button>
+          <Button tone="ikincil" disabled={busy} onClick={onPractice}>{t('antrenman')}</Button>
           <Button tone="ikincil" disabled={busy} onClick={onPlayFriend}>{t('arkadasinlaOyna')}</Button>
         </>
       )}

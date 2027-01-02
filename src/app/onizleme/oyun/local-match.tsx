@@ -5,9 +5,9 @@ import { colors, type Color, type Dice, type GameState } from '@/game'
 import type { TableScene } from '@/scene/table-scene'
 import type { Players } from '@/ui/match/match-intro'
 import { MatchTable } from '@/ui/match/match-table'
+import { turnOwner, useLocalMatch } from '@/ui/practice/use-local-match'
 import { SettingsMenu } from '@/ui/settings/settings-menu'
 import styles from './page.module.css'
-import { turnOwner, useLocalMatch } from './use-local-match'
 
 type Seat = Color | 'sira'
 type Props = { start: GameState; script: readonly Dice[]; delay: number; initialSeat: Seat; players?: Players; announce?: boolean }

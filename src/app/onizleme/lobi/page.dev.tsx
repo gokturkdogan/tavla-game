@@ -16,7 +16,7 @@ import { InvitedScreen, OpeningScreen, QueueScreen, RoomScreen } from '@/ui/lobb
 const nothing = () => {}
 const player = { name: 'Işıl Щукина', avatar: 'hayalet', frame: 'cerceve-neon', effect: 'isim-pembe' } as const
 const account = { player, avatars: ownAvatars([player.avatar]), save: async () => null, signOut: async () => ({ key: 'baglanti' as const }) }
-const lobby = { player, account, gold: 12_345, onQuickMatch: nothing, onPlayFriend: nothing, onOpenProfile: nothing } as const
+const lobby = { player, account, gold: 12_345, onQuickMatch: nothing, onPractice: nothing, onPlayFriend: nothing, onOpenProfile: nothing } as const
 
 const sender = { name: 'Вера Щеглова-Жук', avatar: 'ejder', frame: 'cerceve-alev', effect: null } as const
 const other = { name: 'Çağrı Gümüşoğlu', avatar: 'anka', frame: null, effect: null } as const

@@ -98,6 +98,7 @@ export function LobbyEntry({ player, avatars, gold, daily, place: initial, alert
         pushKey={pushKey}
         onReturn={place.kind === 'match' ? () => lobby.enter(place.id) : undefined}
         onQuickMatch={lobby.search}
+        onPractice={() => router.push('/antrenman')}
         onPlayFriend={() => router.push('/davet')}
         onOpenProfile={() => router.push('/profil')}
       />

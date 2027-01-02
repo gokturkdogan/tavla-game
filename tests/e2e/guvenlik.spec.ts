@@ -7,7 +7,7 @@ test.use({ locale: 'tr-TR' })
 
 test('her sayfa kendi betik iznini taşır, enjekte edilen betik çalışmaz', async ({ page, request }) => {
   const nonces = new Set<string>()
-  for (const path of ['/', '/davet', '/profil', '/mac/yok', '/boyle-bir-sayfa-yok']) {
+  for (const path of ['/', '/davet', '/profil', '/antrenman', '/mac/yok', '/boyle-bir-sayfa-yok']) {
     const response = await request.get(path)
     const policy = response.headers()['content-security-policy']!
     const nonce = /'nonce-([^']+)'/.exec(policy)![1]!

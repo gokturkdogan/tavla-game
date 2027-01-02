@@ -15,15 +15,18 @@ type Props = {
   /** Maç bitti, yalnız ayarlar ve kurallar kalır. */
   over: boolean
   /** Teslimde sayılacak sonuç. Hiç pul toplamayan mars olur. */
-  mars: boolean
+  mars?: boolean
   /** Şu an yeni karar alınamaz. */
-  locked: boolean
+  locked?: boolean
+  /** Lobiye dönünce süren maça ne olacağı. Verilmezse maç sunucuda sürer. */
+  leaveNote?: string
   onLeave: () => void
-  onResign: () => void
+  /** Verilmezse teslim seçeneği yoktur. */
+  onResign?: () => void
 }
 
 /** Maçın tek menüsü. Çıkmak maçı bitirmez, teslim olmak ayrı onay ister. */
-export function MatchMenu({ over, mars, locked, onLeave, onResign }: Props) {
+export function MatchMenu({ over, mars = false, locked = false, leaveNote, onLeave, onResign }: Props) {
   const t = useText(mac)
   const common = useText(ortak)
   const rulesText = useText(kurallar)
@@ -47,8 +50,8 @@ export function MatchMenu({ over, mars, locked, onLeave, onResign }: Props) {
         <Button tone="ikincil" aria-describedby={over ? undefined : 'mac-surer'} onClick={onLeave}>{t('lobiyeDon')}</Button>
         {!over && (
           <>
-            <p id="mac-surer" className={styles.note}>{t('macSurer')}</p>
-            <Button tone="ikincil" disabled={locked} onClick={() => swap(confirm)}>{t('teslimOl')}</Button>
+            <p id="mac-surer" className={styles.note}>{leaveNote ?? t('macSurer')}</p>
+            {onResign && <Button tone="ikincil" disabled={locked} onClick={() => swap(confirm)}>{t('teslimOl')}</Button>}
           </>
         )}
       </Sheet>
@@ -61,7 +64,7 @@ export function MatchMenu({ over, mars, locked, onLeave, onResign }: Props) {
           disabled={locked}
           onClick={() => {
             confirm.current?.close()
-            onResign()
+            onResign?.()
           }}
         >
           {t('teslimOl')}
